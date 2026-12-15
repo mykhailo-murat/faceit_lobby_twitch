@@ -1,0 +1,12 @@
+:root {
+  --surface: #18181b;
+  --text: #f4f4f5;
+  --space: 1rem;
+  --font-family: system-ui, sans-serif;
+  --heading-size: 1rem;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-family);
+}

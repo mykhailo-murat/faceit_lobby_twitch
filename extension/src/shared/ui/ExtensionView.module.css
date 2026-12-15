@@ -1,0 +1,13 @@
+.view {
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: var(--space);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.view h1 {
+  margin: 0;
+  font-size: var(--heading-size);
+}

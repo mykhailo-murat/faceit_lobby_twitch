@@ -1,2 +1,12 @@
 .claude/*.local.md
 .worktrees/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+/backend/build/
+node_modules/
+dist/
+*.sqlite3
+*.sqlite3-*
