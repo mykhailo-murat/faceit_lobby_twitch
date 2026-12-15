@@ -1,0 +1,50 @@
+{
+  "slug": "_scaffold",
+  "tasks": [
+    {
+      "id": "S1",
+      "title": "Create the FastAPI application and both Twitch entry points",
+      "layer": "scaffold",
+      "deps": [],
+      "acs": [],
+      "dod": "Set supported Python and Node.js versions and create reproducible dependency installs. The backend builds as a wheel and boots with a health route. Its application factory wires the planned modules and uses the FastAPI detail field for HTTP errors. The Vite production build emits separate viewer and configuration HTML entries with local assets and a shared CSS token file.",
+      "files_hint": ["backend/pyproject.toml", "backend/app/", "extension/package.json", "extension/vite.config.ts", "extension/viewer.html", "extension/config.html", "extension/src/"]
+    },
+    {
+      "id": "S2",
+      "title": "Add local test and lint entry points",
+      "layer": "scaffold",
+      "deps": ["S1"],
+      "acs": [],
+      "dod": "The backend smoke test boots the FastAPI application and checks the health route. The frontend smoke test loads the view entry code or renders a shared component. The pytest and Vitest commands run successfully, and the Ruff and ESLint commands pass.",
+      "files_hint": ["backend/tests/", "backend/pyproject.toml", "extension/package.json", "extension/eslint.config.js", "extension/src/"]
+    },
+    {
+      "id": "S3",
+      "title": "Set up SQLite and Alembic migrations",
+      "layer": "scaffold",
+      "deps": ["S2"],
+      "acs": [],
+      "dod": "Create the SQLAlchemy database wiring and an empty baseline revision. A local integration test upgrades a fresh temporary SQLite database to head, downgrades it to base, reapplies the migration, and confirms that the backend can start with the migrated database.",
+      "files_hint": ["backend/app/db.py", "backend/alembic.ini", "backend/migrations/", "backend/tests/"]
+    },
+    {
+      "id": "S4",
+      "title": "Verify the scaffold build and boot locally",
+      "layer": "scaffold",
+      "deps": ["S2", "S3"],
+      "acs": [],
+      "dod": "Starting from the documented install steps, build the backend wheel and both extension views, boot the app and check its health route, run both test and lint suites, and confirm that the disposable SQLite migration cycle succeeds.",
+      "files_hint": ["docs/architecture-map.md", "backend/pyproject.toml", "extension/package.json", "backend/tests/"]
+    },
+    {
+      "id": "S5",
+      "title": "Document project conventions and local commands",
+      "layer": "scaffold",
+      "deps": ["S4"],
+      "acs": [],
+      "dod": "The rules document records repository layout, local installation and verification commands, HTTP errors, migrations, and the ID convention. Platform IDs stay opaque strings, and entities that need an internal ID use application-generated UUIDs. Follow the documented commands to reproduce the build, boot, tests, lint, and disposable SQLite migration cycle.",
+      "files_hint": ["CLAUDE.md"]
+    }
+  ]
+}
