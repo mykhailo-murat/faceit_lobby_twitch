@@ -17,7 +17,7 @@ The broadcaster needs a persistent association between a Twitch channel and the 
 
 Real matchmaking tests have validated stable player identification, match discovery through Webhooks for pre-enrolled players, and roster lookup. The owner approved development with manually enrolled test players while automatic enrollment remains a public-release prerequisite. This feature establishes the channel association that the later roster feature will consume.
 
-The agreed approach is a nickname lookup with a profile preview followed by explicit confirmation. Each Twitch channel can have one saved FACEIT profile, and the same profile may be linked to multiple channels independently. A broadcaster can replace or unlink the profile later. A valid profile can be saved during testing even if match-event enrollment has yet to be arranged, with a clear explanation of that prerequisite.
+The agreed approach is a nickname lookup with a profile preview followed by explicit confirmation. Each Twitch channel can have one saved FACEIT profile, and the same profile may be linked to multiple channels independently. A broadcaster can replace or unlink the profile later. A valid profile can be saved during testing regardless of its match-event enrollment, and the configuration presents the same general enrollment prerequisite for every linked profile.
 
 The FACEITSync investigation and our own webhook evidence support separating channel association from match-event enrollment. The independent failure-mode review identified cross-channel configuration and selection of an unintended profile as the highest risks. Authorization and confirmation are therefore part of the configuration experience.
 
@@ -29,7 +29,7 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 ## 3. Non-goals
 
-- Automatic registration and removal of players from FACEIT match-event subscriptions are deferred to roadmap step 7 because the supported enrollment mechanism remains unknown.
+- Automatic registration and removal of players from FACEIT match-event subscriptions, and per-profile enrollment status verification, are deferred to roadmap step 7 because the supported enrollment mechanism remains unknown.
 - FACEIT account sign-in and proof of FACEIT account ownership are deferred. This increment associates a selected public profile with a Twitch channel through the agreed nickname flow.
 - Match discovery, current roster presentation and historical player cards belong to the later viewer features.
 - Club and tournament coverage and automatic player enrollment remain separate release prerequisites.
@@ -98,17 +98,25 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 **Given** an authorized Broadcaster opens their channel's configuration
 
-**When** the Broadcaster searches by a valid FACEIT nickname
+**When** the Broadcaster searches by a FACEIT nickname, after removing leading and trailing whitespace
 
-**Then** the system displays the resolved FACEIT profile with its canonical nickname, a link to its public profile and its CS2 eligibility, ready for explicit confirmation.
+**Then** the system performs an exact FACEIT nickname lookup and displays the resolved profile with the canonical nickname returned by FACEIT, a link to its public profile and its CS2 eligibility, ready for explicit confirmation.
 
 ### AC-02 (US-01) — error
 
 **Given** a Broadcaster is selecting a profile
 
-**When** the submitted nickname is empty or cannot be resolved to a FACEIT profile
+**When** the trimmed nickname is empty, FACEIT rejects its format, or FACEIT confirms that no matching profile exists
 
-**Then** the system explains the relevant reason, permits correction and leaves the existing link state intact.
+**Then** the system identifies the applicable input or profile-not-found reason, permits correction and leaves the existing link state intact.
+
+### AC-02b (US-01) — error
+
+**Given** a Broadcaster searches for a FACEIT profile
+
+**When** the provider is temporarily unavailable, exceeds the verification timeout, or reports a lookup limit
+
+**Then** the system explains the applicable temporary failure or lookup restriction, offers retry guidance, and preserves the existing link state. A profile-not-found result is reserved for a confirmed absence.
 
 ### AC-03 (US-01) — domain invariant
 
@@ -122,17 +130,25 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 **Given** an authorized Broadcaster has selected a resolved and eligible FACEIT profile
 
-**When** the Broadcaster explicitly confirms the selection
+**When** the Broadcaster explicitly confirms the current verified profile selection
 
-**Then** the system saves the channel link to that exact FACEIT Player ID and confirms success after the association is durably saved.
+**Then** the system revalidates that exact FACEIT Player ID and its CS2 eligibility and, on successful verification, saves the channel link and confirms success after the association is durably saved.
+
+### AC-04b (US-02) — error
+
+**Given** a Broadcaster confirms a previously eligible profile selection
+
+**When** the confirmation-time check cannot verify the same FACEIT Player ID or its CS2 eligibility
+
+**Then** the system blocks the save, identifies the applicable reason, provides a correction or retry path, and retains the existing link state.
 
 ### AC-05 (US-02) — cross-context
 
-**Given** a resolved profile is eligible but match-event enrollment is still pending
+**Given** a resolved profile is eligible, regardless of whether match-event enrollment has been arranged
 
 **When** the Broadcaster confirms the profile during the test phase
 
-**Then** the system saves the channel link and explains the separate prerequisite of manual match-event enrollment for live tracking.
+**Then** the system saves the channel link and displays a general explanation of the manual match-event enrollment prerequisite for live tracking. The explanation is identical for all profiles during the test phase.
 
 ### AC-06 (US-02) — domain invariant
 
@@ -142,13 +158,21 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 **Then** the system requires the resolved profile to be confirmed first and retains the current link state.
 
+### AC-06b (US-02) — domain invariant
+
+**Given** a Broadcaster has a successful profile preview
+
+**When** the Broadcaster changes the nickname input, starts a new search, or cancels the selection
+
+**Then** the system invalidates the previous preview and requires a new successful lookup before the player can be confirmed. The saved link remains effective.
+
 ### AC-07 (US-02) — domain invariant
 
 **Given** a channel already links to the selected FACEIT Player ID
 
 **When** the Broadcaster confirms that same profile again
 
-**Then** the channel retains exactly one effective association and the operation succeeds without creating a duplicate.
+**Then** the channel retains exactly one effective association, refreshes its saved profile display information using the successful confirmation, and confirms the operation without creating a duplicate.
 
 ### AC-08 (US-03) — happy
 
@@ -156,7 +180,7 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 **When** the Broadcaster returns on another configuration session or after a service restart
 
-**Then** the configuration displays the saved profile association and the testing prerequisite for live match tracking.
+**Then** the configuration displays the saved profile association and the general testing prerequisite for live match tracking.
 
 ### AC-09 (US-03) — domain invariant
 
@@ -164,7 +188,7 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 **When** the saved association is used or reopened
 
-**Then** it still identifies the same FACEIT Player ID, and the configuration displays the last confirmed nickname until a fresh profile selection is verified.
+**Then** it still identifies the same FACEIT Player ID, and the configuration displays the last confirmed nickname until the Broadcaster successfully reconfirms that profile. A lookup or canceled selection alone leaves saved display information unchanged.
 
 ### AC-10 (US-03) — error
 
@@ -173,6 +197,14 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 **When** the system cannot load the current channel link state
 
 **Then** the configuration explains that loading failed and provides a way to retry. It reserves the unconfigured state for a channel whose association has been successfully checked.
+
+### AC-10b (US-03) — error
+
+**Given** a Broadcaster has confirmed a new link, a replacement, or an unlink
+
+**When** the response is lost and the final outcome cannot be confirmed
+
+**Then** the configuration indicates that the result is unknown and reloads the actual link state before reporting it. If that reload also fails, the configuration retains the unknown-result indication and provides a way to retry the state check.
 
 ### AC-11 (US-04) — happy
 
@@ -186,9 +218,9 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 **Given** a Broadcaster has a saved channel link
 
-**When** the new profile lookup fails, confirmation is canceled, or saving the replacement fails
+**When** the new profile lookup fails, confirmation is canceled, or the replacement is confirmed to have failed
 
-**Then** the previous link remains effective. For a failure, the system explains the reason and provides a way to retry.
+**Then** the unsuccessful operation leaves the saved association intact. Independent successful changes from other sessions remain effective. For a confirmed failure, the system explains the reason and provides a way to retry.
 
 ### AC-13 (US-04) — domain invariant
 
@@ -206,19 +238,27 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 **Then** the channel becomes unconfigured, subsequent match lookups have no selected profile, and the unconfigured state persists after restart.
 
+### AC-14b (US-05) — domain invariant
+
+**Given** a Broadcaster is confirming removal of a specific linked FACEIT Player ID and another configuration session has since saved a different profile for the channel
+
+**When** the Broadcaster confirms the removal of the former profile
+
+**Then** the newer association remains effective, the current profile is displayed, and removal requires a new confirmation for that profile.
+
 ### AC-15 (US-05) — error
 
 **Given** a Broadcaster has a saved channel link
 
-**When** the Broadcaster cancels the unlink action or the operation fails
+**When** the Broadcaster cancels the unlink action or the operation is confirmed to have failed
 
-**Then** the saved association remains effective, with a clear retry option if the operation failed.
+**Then** the canceled or unsuccessful action leaves the saved association intact, with a clear retry option for a confirmed failure that is not a stale removal. Independent successful changes from other sessions remain effective.
 
 ### AC-16 (US-06) — authorization
 
 **Given** a Broadcaster is authenticated for one Twitch channel
 
-**When** that Broadcaster attempts to access or change another channel's private configuration
+**When** that Broadcaster attempts to search profiles for, access or change another channel's private configuration
 
 **Then** the system denies the action, protects the other channel's configuration, and leaves both associations unchanged.
 
@@ -234,7 +274,7 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 **Given** a Viewer or another actor lacks the channel owner's configuration authority
 
-**When** that actor attempts to create, change or unlink the channel's profile association
+**When** that actor attempts to search for a profile in the channel configuration, read private configuration, create, change or unlink the channel's profile association
 
 **Then** the system denies the action and leaves the broadcaster's configuration unchanged.
 
@@ -242,17 +282,17 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 | Aspect | Target | Measurement |
 |---|---|---|
-| Configuration load and save latency | p95 ≤ 500 ms, excluding the external FACEIT verification interval | Timed requests against the local test environment, covering load, save, replacement and unlink |
+| Configuration load and save latency | p95 ≤ 500 ms per operation, excluding the external FACEIT verification interval | Measure load, save, replacement and unlink separately during the ten-channel concurrent test |
 | FACEIT verification timeout | ≤ 10 s | Simulated delayed and unavailable provider responses, measuring time to a terminal success or actionable error |
 | Concurrent configuration | ≥ 10 concurrent channel operations in the local test environment | Parallel configuration exercise across ten independent test channels; check latency and association isolation |
 | Association integrity | 100% of successful saves survive service restart, with one effective link per channel | Persistence, duplicate confirmation, concurrent selection and restart tests |
-| Failure preservation | 100% of failed or canceled replacements retain the previously saved association | Exercise resolution, save, authorization and cancellation failures in automated acceptance tests |
+| Failure preservation | 100% of confirmed failed or canceled replacements and unlinks leave the saved association unchanged by the unsuccessful action | Exercise lookup, save, authorization and cancellation failures, including independent successful changes from other sessions and state reconciliation after an unknown response |
 
 ## 6.1 Security / privacy
 
 - **Data classification** — Internal. Channel-to-profile associations are configuration data, while selected FACEIT profile display data is public.
 - **Personal data touched** — Twitch channel identifier, FACEIT Player ID, current or last confirmed nickname, and the public profile link. These are account-linked identifiers. Optional display metadata comes from the public profile. FACEIT credentials remain confidential on the service side.
-- **AuthZ/AuthN impact** — Creating, replacing, unlinking and reading private channel configuration require the authenticated owner of the target Twitch channel. The authorized channel identity determines which association the caller can configure.
+- **AuthZ/AuthN impact** — Profile lookup, creating, replacing, unlinking and reading private channel configuration require the authenticated owner of the target Twitch channel. The authorized channel identity determines which association the caller can configure.
 - **Abuse cases**
   - Cross-channel configuration attempt — deny the action and protect the other channel's configuration.
   - Unintended FACEIT profile selection — display the resolved profile and require explicit confirmation of its identity.
