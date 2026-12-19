@@ -162,9 +162,9 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 **Given** a Broadcaster has a successful profile preview
 
-**When** the Broadcaster changes the nickname input, starts a new search, or cancels the selection
+**When** the Broadcaster changes the nickname input, starts a new search, cancels the selection, or its confirmation proof expires
 
-**Then** the system invalidates the previous preview and requires a new successful lookup before the player can be confirmed. The saved link remains effective.
+**Then** the configuration UI invalidates the previous preview and requires a new successful lookup before the player can be confirmed. The saved link remains effective. The server verifies a signed, channel-bound preview proof and revalidates the exact Player ID and CS2 eligibility on every confirmation. A proof retained outside the normal UI by the authorized owner can be reused within its ten-minute validity.
 
 ### AC-07 (US-02) — domain invariant
 
@@ -204,7 +204,7 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 **When** the response is lost and the final outcome cannot be confirmed
 
-**Then** the configuration indicates that the result is unknown and reloads the actual link state before reporting it. If that reload also fails, the configuration retains the unknown-result indication and provides a way to retry the state check.
+**Then** the configuration indicates that the result is unknown and reloads the actual link state. A successful read displays the committed state as of that read, without asserting the final outcome of the earlier mutation. Retain the unknown-operation indication and allow another state check, including when the read fails.
 
 ### AC-11 (US-04) — happy
 
@@ -310,6 +310,6 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 
 ## 8. Open questions
 
-- [ ] What is the supported way to provide a verified broadcaster and channel identity in local configuration tests and Twitch-hosted testing? Default now — require verified channel ownership in hosted operation and use a controlled identity fixture for local tests. — owner: Tech Lead, due: before sdd:design is complete.
+- [x] Verified broadcaster and channel identity — resolved by [ADR 0001](adr/0001-verify-twitch-extension-jwt.md). Require verified Twitch Extension JWTs in hosted operation and use independent signed Twitch-shaped fixtures with the same verifier for local tests. Hosted verification remains a feature acceptance activity. — owner: Tech Lead, resolved during sdd:design.
 - [ ] What lookup rate limit matches FACEIT provider constraints and test usage? Default now — ten lookups per minute per channel, subject to design verification. — owner: Tech Lead, due: before sdd:api.
 - [ ] What production availability target and measurement window are appropriate for the eventual hosted extension? Default now — local MVP latency and integrity targets in this specification. — owner: Tech Lead, due: before public-release verification.
