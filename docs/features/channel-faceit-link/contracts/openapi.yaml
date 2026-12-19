@@ -1,0 +1,742 @@
+# Derived from the channel-faceit-link data model, SAD runtime flows, specification and accepted ADRs.
+openapi: "3.1.0"
+info:
+  title: "Channel FACEIT Link API"
+  version: "0.1.0"
+  description: "The broadcaster needs a persistent association between a Twitch channel and the FACEIT profile whose current match will drive the extension. This API enables authorized owners to preview, confirm, read, replace and unlink the intended profile. The extension sends the current Twitch Extension Helper EBS token as an Authorization bearer token. The verified signed channel claim determines every private operation's scope. The UI displays the same general manual match-event enrollment prerequisite for every saved link during testing."
+servers:
+  -
+    url: "http://127.0.0.1:8000"
+    description: "Local development using controlled test authorization"
+  -
+    url: "https://api.example.test"
+    description: "Placeholder for the configured HTTPS EBS host during Twitch-hosted testing"
+security:
+  -
+    BearerAuth: []
+paths:
+  "/api/v1/channels/{channel_id}/faceit-link/preview":
+    parameters:
+      - { $ref: "#/components/parameters/ChannelId" }
+    post:
+      summary: "Resolve and preview a FACEIT profile"
+      operationId: "previewFaceitProfile"
+      description: "Trim outer whitespace and perform an exact FACEIT nickname lookup. Verify authorization and local input before atomically reserving one of ten external verification requests per channel in a rolling minute. Use a ten-second provider verification deadline. An eligible response includes a signed, channel-bound proof valid for ten minutes. An ineligible response has no proof. This operation never changes saved configuration. The UI discards superseded results and clears its current proof on input edit, new search, cancellation, expiry or authorization-context change."
+      x-sdd-user-stories: ["US-01", "US-02", "US-04", "US-06", "US-07"]
+      x-sdd-acceptance-criteria: ["AC-01", "AC-02", "AC-02b", "AC-03", "AC-06b", "AC-12", "AC-16", "AC-18"]
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema: { $ref: "#/components/schemas/ProfileLookupRequest" }
+            example:
+              nickname: "  ExampleFixturePlayer  "
+      responses:
+        "200":
+          description: "Resolved profile, including CS2 eligibility."
+          headers:
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            "application/json":
+              schema: { $ref: "#/components/schemas/ProfilePreview" }
+              examples:
+                eligible:
+                  summary: "Eligible and ready for explicit confirmation"
+                  value:
+                    profile:
+                      faceit_player_id: "fixture-player-a"
+                      faceit_nickname: "ExampleFixturePlayer"
+                      faceit_profile_url: "https://www.faceit.com/en/players/ExampleFixturePlayer"
+                    cs2_eligible: true
+                    preview_proof: "fixture-preview-proof-not-a-real-token"
+                    preview_expires_at: "2026-12-19T17:10:00Z"
+                ineligible:
+                  summary: "Resolved but confirmation is disabled"
+                  value:
+                    profile:
+                      faceit_player_id: "fixture-player-a"
+                      faceit_nickname: "ExampleFixturePlayer"
+                      faceit_profile_url: "https://www.faceit.com/en/players/ExampleFixturePlayer"
+                    cs2_eligible: false
+        "400": { $ref: "#/components/responses/InvalidNickname" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/ProfileNotFound" }
+        "422": { $ref: "#/components/responses/InvalidRequest" }
+        "429": { $ref: "#/components/responses/VerificationRateLimited" }
+        "502": { $ref: "#/components/responses/ProviderInvalidResponse" }
+        "503": { $ref: "#/components/responses/ProviderUnavailable" }
+        "504": { $ref: "#/components/responses/ProviderTimeout" }
+  "/api/v1/channels/{channel_id}/faceit-link":
+    parameters:
+      - { $ref: "#/components/parameters/ChannelId" }
+    get:
+      summary: "Read current channel link state"
+      operationId: "getChannelLink"
+      description: "Load only the verified channel's committed association. The returned public metadata is the last confirmed snapshot, including after a service restart or a provider rename. A successfully checked absence returns link null. On an ambiguous mutation result the client performs this read, shows the current state as of the read, retains the unknown prior operation outcome, and offers another check. It must not infer the outcome of an earlier in-flight operation from the read."
+      x-sdd-user-stories: ["US-03", "US-04", "US-05", "US-06", "US-07"]
+      x-sdd-acceptance-criteria: ["AC-08", "AC-09", "AC-10", "AC-10b", "AC-13", "AC-14", "AC-16", "AC-17", "AC-18"]
+      responses:
+        "200":
+          description: "Current committed state at the instant of read."
+          headers:
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            "application/json":
+              schema: { $ref: "#/components/schemas/LinkState" }
+              examples:
+                linked:
+                  value:
+                    link:
+                      twitch_channel_id: "fixture-channel-a"
+                      faceit_player_id: "fixture-player-a"
+                      faceit_nickname: "ExampleFixturePlayer"
+                      faceit_profile_url: "https://www.faceit.com/en/players/ExampleFixturePlayer"
+                unconfigured:
+                  value:
+                    link: null
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "500": { $ref: "#/components/responses/StorageReadFailure" }
+    put:
+      summary: "Confirm or replace the channel link"
+      operationId: "confirmChannelLink"
+      description: "Explicitly confirm the current eligible selection. Verify the signed Twitch channel authorization and the preview proof signature, purpose, expiry, channel scope and exact Player ID before reserving verification quota. Revalidate that Player ID and CS2 eligibility with FACEIT within ten seconds. Atomically upsert all saved fields under the verified channel key and respond only after confirmed durable commit. Reconfirmation refreshes canonical metadata; one effective association remains. An HTTP success represents this operation's commit, and another successful operation may subsequently replace the association. The UI never automatically retries a mutation after loss or ambiguity, and instead enters the state-read flow. A retained unexpired proof can be reused by its verified channel owner, and each confirmation revalidates the profile."
+      x-sdd-user-stories: ["US-02", "US-03", "US-04", "US-06", "US-07"]
+      x-sdd-acceptance-criteria: ["AC-04", "AC-04b", "AC-05", "AC-06", "AC-06b", "AC-07", "AC-09", "AC-10b", "AC-11", "AC-12", "AC-13", "AC-16", "AC-17", "AC-18"]
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema: { $ref: "#/components/schemas/ConfirmProfileSelectionRequest" }
+            example:
+              faceit_player_id: "fixture-player-a"
+              preview_proof: "fixture-preview-proof-not-a-real-token"
+      responses:
+        "200":
+          description: "Durably committed link. Identical general testing prerequisite is displayed locally for all successful saves."
+          headers:
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            "application/json":
+              schema: { $ref: "#/components/schemas/LinkedState" }
+              examples:
+                saved:
+                  value:
+                    link:
+                      twitch_channel_id: "fixture-channel-a"
+                      faceit_player_id: "fixture-player-a"
+                      faceit_nickname: "ExampleFixturePlayer"
+                      faceit_profile_url: "https://www.faceit.com/en/players/ExampleFixturePlayer"
+                same_profile_refreshed:
+                  value:
+                    link:
+                      twitch_channel_id: "fixture-channel-a"
+                      faceit_player_id: "fixture-player-a"
+                      faceit_nickname: "ExampleFixtureRenamed"
+                      faceit_profile_url: "https://www.faceit.com/en/players/ExampleFixtureRenamed"
+        "400": { $ref: "#/components/responses/InvalidPreview" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/ProfileNotFound" }
+        "409": { $ref: "#/components/responses/SelectionConflict" }
+        "422": { $ref: "#/components/responses/InvalidRequest" }
+        "429": { $ref: "#/components/responses/VerificationRateLimited" }
+        "500": { $ref: "#/components/responses/StorageWriteFailure" }
+        "502": { $ref: "#/components/responses/ProviderConfirmationInvalidResponse" }
+        "503": { $ref: "#/components/responses/ProviderUnavailable" }
+        "504": { $ref: "#/components/responses/ProviderTimeout" }
+    delete:
+      summary: "Unlink the explicitly confirmed profile"
+      operationId: "unlinkChannelLink"
+      description: "Conditionally delete only the verified channel's row with the expected Player ID. If the row is already absent, return confirmed unconfigured state. If a different Player ID is current, preserve that record and return its current link in a stale-confirmation conflict. A new confirmation for that profile is required. Respond after the transaction concludes. Cancellation is a UI action and sends no mutation. A lost or ambiguous response enters the state-read flow. Confirmed removal leaves no selected Player ID for future match tracking."
+      x-sdd-user-stories: ["US-03", "US-05", "US-06", "US-07"]
+      x-sdd-acceptance-criteria: ["AC-10b", "AC-14", "AC-14b", "AC-15", "AC-16", "AC-17", "AC-18"]
+      parameters:
+        - { $ref: "#/components/parameters/ExpectedPlayerId" }
+      responses:
+        "200":
+          description: "Confirmed unconfigured state after matching deletion or confirmed absence."
+          headers:
+            Cache-Control: { $ref: "#/components/headers/NoStore" }
+          content:
+            "application/json":
+              schema: { $ref: "#/components/schemas/UnconfiguredState" }
+              examples:
+                unlinked:
+                  value:
+                    link: null
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "409": { $ref: "#/components/responses/StaleUnlink" }
+        "422": { $ref: "#/components/responses/InvalidRequest" }
+        "500": { $ref: "#/components/responses/StorageWriteFailure" }
+components:
+  securitySchemes:
+    BearerAuth:
+      type: "http"
+      scheme: "bearer"
+      bearerFormat: "JWT"
+      description: "Send the current Twitch Extension Helper token in Authorization: Bearer TOKEN. The EBS verifies HS256 signature with the decoded extension secret, valid expiration, nonempty signed channel_id and role broadcaster. The path channel_id must equal the verified claim. A FACEIT service key is never accepted as a client credential."
+  parameters:
+    ChannelId:
+      name: "channel_id"
+      in: "path"
+      required: true
+      description: "Requested Twitch channel ID. The verified JWT channel_id claim must match this value exactly before protected data, quota, or provider access. All repository operands use verified channel scope."
+      schema: { $ref: "#/components/schemas/TwitchChannelId" }
+      example: "fixture-channel-a"
+    ExpectedPlayerId:
+      name: "expected_player_id"
+      in: "query"
+      required: true
+      description: "Exact FACEIT Player ID identified in the unlink confirmation dialog. A different current ID causes a 409 stale-unlink conflict."
+      schema: { $ref: "#/components/schemas/FaceitPlayerId" }
+      example: "fixture-player-a"
+  headers:
+    NoStore:
+      description: "Private configuration, selection proof and error responses are not stored by clients or intermediaries."
+      schema:
+        type: "string"
+        const: "no-store"
+      example: "no-store"
+    Authenticate:
+      description: "Required bearer authentication challenge."
+      schema:
+        type: "string"
+        example: "Bearer"
+    RetryAfter:
+      description: "Seconds until retry is advised. Always returned for the local limit. Returned for provider throttling when FACEIT gives a valid retry interval. Expose this header to the extension through permitted CORS configuration."
+      schema:
+        type: "integer"
+        minimum: 0
+      example: 15
+  responses:
+    Unauthorized:
+      description: "Missing, invalid, tampered or expired Twitch Extension JWT."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+        WWW-Authenticate: { $ref: "#/components/headers/Authenticate" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.invalid_token"]
+                    not:
+                      required: ["details"]
+          examples:
+            invalid_token:
+              value:
+                detail:
+                  code: "channel_links.invalid_token"
+                  message: "A current signed Twitch extension authorization token is required."
+    Forbidden:
+      description: "Verified token lacks broadcaster role or its signed channel does not match the requested channel. No private data is returned."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.access_denied"]
+                    not:
+                      required: ["details"]
+          examples:
+            access_denied:
+              value:
+                detail:
+                  code: "channel_links.access_denied"
+                  message: "The caller lacks broadcaster authority for the requested channel."
+    InvalidRequest:
+      description: "Malformed request JSON, missing required field or invalid field/parameter type or shape. Normalize framework validation errors to the same structured detail envelope without echoing confidential input."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.invalid_request"]
+                    not:
+                      required: ["details"]
+          examples:
+            invalid_request:
+              value:
+                detail:
+                  code: "channel_links.invalid_request"
+                  message: "The request body or parameter is missing or has an invalid type or shape."
+    InvalidNickname:
+      description: "Trimmed nickname is empty or FACEIT confirms an invalid nickname format."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.invalid_nickname"]
+                    not:
+                      required: ["details"]
+          examples:
+            invalid_nickname:
+              value:
+                detail:
+                  code: "channel_links.invalid_nickname"
+                  message: "Enter a valid nonempty FACEIT nickname."
+    ProfileNotFound:
+      description: "The provider confirms that the requested exact profile does not exist."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.profile_not_found"]
+                    not:
+                      required: ["details"]
+          examples:
+            profile_not_found:
+              value:
+                detail:
+                  code: "channel_links.profile_not_found"
+                  message: "FACEIT confirmed that the requested profile is absent."
+    InvalidPreview:
+      description: "Selection proof is invalid, forged, wrong-purpose, bound to another channel or bound to a different Player ID. A fresh eligible preview is required."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.invalid_preview"]
+                    not:
+                      required: ["details"]
+          examples:
+            invalid_preview:
+              value:
+                detail:
+                  code: "channel_links.invalid_preview"
+                  message: "A valid preview for this channel and selected Player ID is required. Search again."
+    SelectionConflict:
+      description: "The preview expired or the profile no longer has a linked CS2 account. This confirmation makes no mutation."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.preview_expired", "channel_links.cs2_required"]
+                    not:
+                      required: ["details"]
+          examples:
+            preview_expired:
+              value:
+                detail:
+                  code: "channel_links.preview_expired"
+                  message: "The confirmed preview has expired. Search again."
+            cs2_required:
+              value:
+                detail:
+                  code: "channel_links.cs2_required"
+                  message: "The selected profile requires a linked CS2 account."
+    VerificationRateLimited:
+      description: "Per-channel local allowance is exhausted, or FACEIT reported throttling. Both carry actionable retry guidance."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+        Retry-After: { $ref: "#/components/headers/RetryAfter" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.rate_limit_exceeded", "channel_links.provider_rate_limited"]
+                    not:
+                      required: ["details"]
+          examples:
+            rate_limit_exceeded:
+              value:
+                detail:
+                  code: "channel_links.rate_limit_exceeded"
+                  message: "The channel verification limit was reached. Retry after the indicated interval."
+            provider_rate_limited:
+              value:
+                detail:
+                  code: "channel_links.provider_rate_limited"
+                  message: "FACEIT is limiting verification requests. Retry later or after the indicated interval."
+    ProviderInvalidResponse:
+      description: "FACEIT returned malformed or otherwise unusable profile data."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.provider_invalid_response"]
+                    not:
+                      required: ["details"]
+          examples:
+            provider_invalid_response:
+              value:
+                detail:
+                  code: "channel_links.provider_invalid_response"
+                  message: "FACEIT returned unusable profile data. Retry later."
+    ProviderConfirmationInvalidResponse:
+      description: "FACEIT returned malformed profile data or a different Player ID during revalidation."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.provider_invalid_response", "channel_links.player_id_mismatch"]
+                    not:
+                      required: ["details"]
+          examples:
+            provider_invalid_response:
+              value:
+                detail:
+                  code: "channel_links.provider_invalid_response"
+                  message: "FACEIT returned unusable profile data. Retry later."
+            player_id_mismatch:
+              value:
+                detail:
+                  code: "channel_links.player_id_mismatch"
+                  message: "FACEIT returned a different identity during confirmation. Search again or retry."
+    ProviderUnavailable:
+      description: "FACEIT is temporarily unavailable or the service cannot use its provider authorization. Do not expose upstream credentials or treat this as confirmed absence."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.provider_unavailable"]
+                    not:
+                      required: ["details"]
+          examples:
+            provider_unavailable:
+              value:
+                detail:
+                  code: "channel_links.provider_unavailable"
+                  message: "FACEIT verification is temporarily unavailable. Retry later."
+    ProviderTimeout:
+      description: "The complete external profile verification exceeded its deadline."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.provider_timeout"]
+                    not:
+                      required: ["details"]
+          examples:
+            provider_timeout:
+              value:
+                detail:
+                  code: "channel_links.provider_timeout"
+                  message: "FACEIT verification timed out. Retry."
+    StorageReadFailure:
+      description: "Actual link state could not be established."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.storage_read_failed"]
+                    not:
+                      required: ["details"]
+          examples:
+            storage_read_failed:
+              value:
+                detail:
+                  code: "channel_links.storage_read_failed"
+                  message: "The saved configuration could not be loaded. Retry the state check."
+    StorageWriteFailure:
+      description: "The transaction is confirmed unsuccessful and the operation performed no mutation. If the outcome cannot be confirmed, the client treats the response or loss as ambiguous and reloads state."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema:
+            allOf:
+              - { $ref: "#/components/schemas/Error" }
+              -
+                type: "object"
+                properties:
+                  detail:
+                    type: "object"
+                    properties:
+                      code:
+                        enum: ["channel_links.storage_write_failed"]
+                    not:
+                      required: ["details"]
+          examples:
+            storage_write_failed:
+              value:
+                detail:
+                  code: "channel_links.storage_write_failed"
+                  message: "The write was confirmed unsuccessful and made no mutation. Retry after checking the current selection."
+    StaleUnlink:
+      description: "The currently committed profile differs from the expected Player ID. It was preserved. Show this current profile and require a fresh unlink confirmation."
+      headers:
+        Cache-Control: { $ref: "#/components/headers/NoStore" }
+      content:
+        "application/json":
+          schema: { $ref: "#/components/schemas/StaleUnlinkError" }
+          examples:
+            stale_unlink:
+              value:
+                detail:
+                  code: "channel_links.stale_unlink"
+                  message: "The selected profile has changed. Confirm removal of the current profile."
+                  details:
+                    current_link:
+                      twitch_channel_id: "fixture-channel-a"
+                      faceit_player_id: "fixture-player-b"
+                      faceit_nickname: "ExampleFixtureReplacement"
+                      faceit_profile_url: "https://www.faceit.com/en/players/ExampleFixtureReplacement"
+  schemas:
+    TwitchChannelId:
+      type: "string"
+      minLength: 1
+      description: "Exact opaque Twitch channel identifier, stored as non-null TEXT. No numeric conversion or case folding."
+    FaceitPlayerId:
+      type: "string"
+      minLength: 1
+      description: "Exact opaque stable FACEIT Player ID, stored as non-null TEXT. It is not unique across channels."
+    FaceitNickname:
+      type: "string"
+      minLength: 1
+      description: "Canonical confirmed FACEIT nickname, stored as non-null TEXT, updated only after successful confirmation."
+    FaceitProfileUrl:
+      type: "string"
+      minLength: 1
+      format: "uri"
+      description: "Validated public FACEIT profile URL captured from the verified provider profile, normalized to a usable HTTPS URL."
+      pattern: "^https://(?:www\\.)?faceit\\.com/"
+    FaceitProfile:
+      type: "object"
+      required: ["faceit_player_id", "faceit_nickname", "faceit_profile_url"]
+      additionalProperties: false
+      properties:
+        faceit_player_id: { $ref: "#/components/schemas/FaceitPlayerId" }
+        faceit_nickname: { $ref: "#/components/schemas/FaceitNickname" }
+        faceit_profile_url: { $ref: "#/components/schemas/FaceitProfileUrl" }
+    ChannelLink:
+      type: "object"
+      required: ["twitch_channel_id", "faceit_player_id", "faceit_nickname", "faceit_profile_url"]
+      additionalProperties: false
+      properties:
+        twitch_channel_id: { $ref: "#/components/schemas/TwitchChannelId" }
+        faceit_player_id: { $ref: "#/components/schemas/FaceitPlayerId" }
+        faceit_nickname: { $ref: "#/components/schemas/FaceitNickname" }
+        faceit_profile_url: { $ref: "#/components/schemas/FaceitProfileUrl" }
+    LinkedState:
+      type: "object"
+      required: ["link"]
+      additionalProperties: false
+      properties:
+        link: { $ref: "#/components/schemas/ChannelLink" }
+    UnconfiguredState:
+      type: "object"
+      required: ["link"]
+      additionalProperties: false
+      properties:
+        link:
+          type: "null"
+          description: "The authorized channel was successfully checked and has no current link."
+    LinkState:
+      description: "Saved link or confirmed absence. A read error is a separate response."
+      oneOf:
+        - { $ref: "#/components/schemas/LinkedState" }
+        - { $ref: "#/components/schemas/UnconfiguredState" }
+    ProfileLookupRequest:
+      type: "object"
+      required: ["nickname"]
+      additionalProperties: false
+      properties:
+        nickname:
+          type: "string"
+          description: "Human-entered nickname. Trim leading and trailing whitespace. A trimmed empty string or provider-rejected nickname produces the 400 invalid_nickname response."
+    PreviewProof:
+      type: "string"
+      minLength: 1
+      description: "Opaque signed selection proof for a verified eligible Player ID and channel, valid for ten minutes. Keep in memory and do not log. It is independent of the Twitch token."
+    PreviewExpiresAt:
+      type: "string"
+      format: "date-time"
+      description: "Absolute UTC expiration of the issued preview proof. The UI invalidates the selection when this instant is reached."
+    EligibleProfilePreview:
+      type: "object"
+      required: ["profile", "cs2_eligible", "preview_proof", "preview_expires_at"]
+      additionalProperties: false
+      properties:
+        profile: { $ref: "#/components/schemas/FaceitProfile" }
+        cs2_eligible:
+          type: "boolean"
+          const: true
+        preview_proof: { $ref: "#/components/schemas/PreviewProof" }
+        preview_expires_at: { $ref: "#/components/schemas/PreviewExpiresAt" }
+    IneligibleProfilePreview:
+      type: "object"
+      required: ["profile", "cs2_eligible"]
+      additionalProperties: false
+      properties:
+        profile: { $ref: "#/components/schemas/FaceitProfile" }
+        cs2_eligible:
+          type: "boolean"
+          const: false
+    ProfilePreview:
+      oneOf:
+        - { $ref: "#/components/schemas/EligibleProfilePreview" }
+        - { $ref: "#/components/schemas/IneligibleProfilePreview" }
+    ConfirmProfileSelectionRequest:
+      type: "object"
+      required: ["faceit_player_id", "preview_proof"]
+      additionalProperties: false
+      properties:
+        faceit_player_id: { $ref: "#/components/schemas/FaceitPlayerId" }
+        preview_proof: { $ref: "#/components/schemas/PreviewProof" }
+    ErrorCode:
+      type: "string"
+      enum: ["channel_links.invalid_token", "channel_links.access_denied", "channel_links.invalid_request", "channel_links.invalid_nickname", "channel_links.profile_not_found", "channel_links.invalid_preview", "channel_links.preview_expired", "channel_links.cs2_required", "channel_links.rate_limit_exceeded", "channel_links.provider_rate_limited", "channel_links.provider_invalid_response", "channel_links.player_id_mismatch", "channel_links.provider_unavailable", "channel_links.provider_timeout", "channel_links.storage_read_failed", "channel_links.storage_write_failed", "channel_links.stale_unlink"]
+      description: "Stable neutral machine-readable error code."
+    ErrorMessage:
+      type: "string"
+      minLength: 1
+      description: "Short actionable message for the caller."
+    StaleUnlinkDetails:
+      type: "object"
+      required: ["current_link"]
+      additionalProperties: false
+      properties:
+        current_link: { $ref: "#/components/schemas/ChannelLink" }
+    ErrorDetail:
+      type: "object"
+      required: ["code", "message"]
+      additionalProperties: false
+      properties:
+        code: { $ref: "#/components/schemas/ErrorCode" }
+        message: { $ref: "#/components/schemas/ErrorMessage" }
+        details: { $ref: "#/components/schemas/StaleUnlinkDetails" }
+    Error:
+      type: "object"
+      required: ["detail"]
+      additionalProperties: false
+      properties:
+        detail: { $ref: "#/components/schemas/ErrorDetail" }
+    StaleUnlinkError:
+      allOf:
+        - { $ref: "#/components/schemas/Error" }
+        -
+          type: "object"
+          properties:
+            detail:
+              type: "object"
+              required: ["details"]
+              properties:
+                code:
+                  const: "channel_links.stale_unlink"
