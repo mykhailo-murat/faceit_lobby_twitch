@@ -76,7 +76,7 @@ flowchart TD
     M["SCR-01 Show saved link and general enrollment prerequisite"]
     N["SCR-01 Show unknown result and reload actual state"]
     A --> B
-    B -->|Edit, new search or cancel| C
+    B -->|Edit, new search, cancel or proof expiry| C
     C -->|Search again| D --> A
     B -->|Confirm| E
     E -->|No| F --> D
@@ -91,7 +91,7 @@ flowchart TD
     K -->|Unknown| N
 ```
 
-The eligible preview remains confirmable until the broadcaster edits the nickname, starts another lookup or cancels. Those actions invalidate the selection and require a new successful lookup. Confirmation revalidates the selected Player ID and CS2 eligibility before saving. A verification or confirmed save failure preserves the saved association and provides a correction or retry path. A repeated confirmation of the same Player ID refreshes display information and keeps exactly one association. On successful save the broadcaster sees the selected profile and the general match-event enrollment prerequisite. An unknown outcome enters the actual-state reconciliation flow in US-03.
+The eligible preview remains confirmable until the broadcaster edits the nickname, starts another lookup, cancels or the proof expires. Those events invalidate the selection in the UI and require a new successful lookup. The proof expires after ten minutes. On every confirmation the server verifies the proof and revalidates the selected Player ID and CS2 eligibility before saving. A verification or confirmed save failure preserves the saved association and provides a correction or retry path. A repeated confirmation of the same Player ID refreshes display information and keeps exactly one association. On successful save the broadcaster sees the selected profile and the general match-event enrollment prerequisite. An unknown outcome enters the actual-state reconciliation flow in US-03.
 
 ### Flow: US-03 — View my saved configuration
 
@@ -107,17 +107,18 @@ flowchart TD
     H["SCR-01 Reload actual link state"]
     I{"Reconciliation result"}
     J["SCR-01 Retain unknown-result indication and retry state check"]
+    K["SCR-01 Display actual state at read, retain unknown prior operation result and allow recheck"]
     A --> B --> C
     C -->|Load failed| D --> B
     C -->|Saved link| E
     C -->|Confirmed absent| F
     G --> H --> I
-    I -->|Saved link found| E
-    I -->|Confirmed absent| F
+    I -->|Saved link found or confirmed absent| K
+    K -->|Retry state check| H
     I -->|Reload failed| J --> H
 ```
 
-Opening configuration, including after a service restart, loads the actual saved state. A successfully loaded link displays the confirmed profile and testing prerequisite; a confirmed absence displays the unconfigured state. Loading errors provide a retry and keep the state unresolved until it can be checked. A renamed FACEIT profile remains linked by the same Player ID, and its displayed nickname changes only after successful reconfirmation. If a confirmed create, replace or unlink loses its response, the broadcaster sees the unknown-result state while the actual link is checked. A failed recheck retains that indication and permits another state check, while a successful check displays the actual saved or unconfigured state.
+Opening configuration, including after a service restart, loads the actual saved state. A successfully loaded link displays the confirmed profile and testing prerequisite; a confirmed absence displays the unconfigured state. Loading errors provide a retry and keep the state unresolved until it can be checked. A renamed FACEIT profile remains linked by the same Player ID, and its displayed nickname changes only after successful reconfirmation. If a confirmed create, replace or unlink loses its response, the broadcaster sees the unknown-result state while the actual link is checked. A failed recheck retains that indication and permits another state check. A successful check displays the saved or unconfigured state as of the read. The earlier operation may still be processing, so the unknown-operation indication and the option to recheck remain available.
 
 ### Flow: US-04 — Replace a linked profile
 
@@ -234,12 +235,12 @@ A viewer normally remains in the existing viewer surface. If an actor attempts t
 | AC-04b | US-02 → verification failure | Correct or retry without changing association. |
 | AC-05 | US-02 → saved configuration with general enrollment prerequisite | Enrollment status remains a deferred capability. |
 | AC-06 | US-02 → selection is missing or invalid | Require eligible selection before confirmation. |
-| AC-06b | US-02 → edit, new search or cancel; US-04 → edit/search | Invalidate the preview and preserve saved link. |
+| AC-06b | US-02 → edit, new search, cancel or proof expiry; US-04 → edit/search | Invalidate the UI preview and preserve saved link. |
 | AC-07 | US-02 → successful same-profile confirmation | Refresh confirmed display information, retain one link. |
 | AC-08 | US-03 → saved link load, including restart | Display saved profile and testing prerequisite. |
 | AC-09 | US-03 → saved link, US-02 → explicit reconfirmation | Same Player ID and last confirmed nickname until reconfirmed. |
 | AC-10 | US-03 → loading failed (SCR-01) | Distinguish load failure and confirmed absence. |
-| AC-10b | US-03 → unknown result, reload and retry failed recheck | Reconcile to actual configuration. |
+| AC-10b | US-03 → unknown result, reload and retry state check | Display actual configuration at read and keep prior operation outcome unknown. |
 | AC-11 | US-04 → successful replacement (SCR-01) | Effective association becomes the newly confirmed profile. |
 | AC-12 | US-04 → invalid lookup, cancel or confirmed failure | Failed action preserves association and independent successful changes. |
 | AC-13 | US-04 → other session successful save and reopen | One association, most recently recorded successful save shown. |
