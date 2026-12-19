@@ -1,0 +1,477 @@
+{
+  "slug": "channel-faceit-link",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Promote and verify the channel-link Alembic migration",
+      "layer": "migration",
+      "deps": [],
+      "acs": [
+        "AC-08",
+        "AC-14"
+      ],
+      "dod": "Alembic migration integration tests pass on disposable SQLite for baseline upgrade, downgrade, reapply, mandatory TEXT fields and unique channel key.",
+      "files_hint": [
+        "docs/features/channel-faceit-link/migrations/01_create_channel_links.up.sql",
+        "docs/features/channel-faceit-link/migrations/01_create_channel_links.down.sql",
+        "backend/tests/test_migrations.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t01-promote-channel-link-migration.md",
+      "status": "todo"
+    },
+    {
+      "id": "T2",
+      "title": "Map the channel-link entity and persist atomic upserts",
+      "layer": "infra",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-13",
+        "AC-17"
+      ],
+      "dod": "Repository integration tests pass for mapped schema, atomic upsert, same-ID refresh, last-commit-wins, restart recovery and channel isolation.",
+      "files_hint": [
+        "backend/app/channels/models.py",
+        "backend/app/channels/repository.py",
+        "backend/migrations/env.py",
+        "backend/tests/test_channel_repository.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t02-map-and-upsert-channel-link.md",
+      "status": "todo"
+    },
+    {
+      "id": "T3",
+      "title": "Implement identity-bound conditional unlink",
+      "layer": "infra",
+      "deps": [
+        "T2"
+      ],
+      "acs": [
+        "AC-14",
+        "AC-14b",
+        "AC-15",
+        "AC-17"
+      ],
+      "dod": "Real SQLite tests pass for conditional unlink, stale protection, already-absent result, confirmed failure and independent-channel preservation.",
+      "files_hint": [
+        "backend/app/channels/repository.py",
+        "backend/tests/test_channel_repository.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t03-condition-channel-unlink.md",
+      "status": "todo"
+    },
+    {
+      "id": "T4",
+      "title": "Verify Twitch extension owner JWT and derive channel scope",
+      "layer": "ports",
+      "deps": [],
+      "acs": [
+        "AC-16",
+        "AC-18"
+      ],
+      "dod": "Authorization tests pass for valid broadcaster context, invalid JWT, wrong role and mismatched channel; all scope derives from the verified signed claim.",
+      "files_hint": [
+        "backend/app/channels/authorization.py",
+        "backend/pyproject.toml",
+        "backend/uv.lock",
+        "backend/tests/test_channel_authorization.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t04-verify-twitch-owner-token.md",
+      "status": "todo"
+    },
+    {
+      "id": "T5",
+      "title": "Issue and verify expiring channel-bound profile proofs",
+      "layer": "app",
+      "deps": [
+        "T4"
+      ],
+      "acs": [
+        "AC-06",
+        "AC-06b",
+        "AC-04b"
+      ],
+      "dod": "Proof unit tests pass for valid ten-minute proof and every invalid, expired or mismatched case, using a separate key.",
+      "files_hint": [
+        "backend/app/channels/selection.py",
+        "backend/tests/test_channel_selection.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t05-sign-and-verify-preview-proof.md",
+      "status": "todo"
+    },
+    {
+      "id": "T6",
+      "title": "Implement bounded async FACEIT profile verification",
+      "layer": "infra",
+      "deps": [
+        "T4"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-02b",
+        "AC-03",
+        "AC-04b"
+      ],
+      "dod": "Async adapter tests pass for exact lookup and revalidation, CS2 metadata, categorized provider errors, retry guidance and total verification deadline.",
+      "files_hint": [
+        "backend/app/integrations/faceit/client.py",
+        "backend/pyproject.toml",
+        "backend/uv.lock",
+        "backend/tests/test_faceit_client.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t06-bound-faceit-profile-adapter.md",
+      "status": "todo"
+    },
+    {
+      "id": "T7",
+      "title": "Enforce rolling per-channel verification allowance",
+      "layer": "app",
+      "deps": [],
+      "acs": [
+        "AC-02b",
+        "AC-04b"
+      ],
+      "dod": "Unit/concurrency tests pass for exactly ten attempts per rolling minute, retry interval, expiry and per-channel independence.",
+      "files_hint": [
+        "backend/app/channels/rate_limit.py",
+        "backend/tests/test_channel_rate_limit.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t07-enforce-channel-verification-quota.md",
+      "status": "todo"
+    },
+    {
+      "id": "T8",
+      "title": "Orchestrate nickname lookup and eligible preview issuance",
+      "layer": "app",
+      "deps": [
+        "T5",
+        "T6",
+        "T7"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-02b",
+        "AC-03",
+        "AC-06b"
+      ],
+      "dod": "Preview use-case tests pass for trimmed exact lookup, eligible proof issuance, ineligible preview, error categories and no database mutation.",
+      "files_hint": [
+        "backend/app/channels/service.py",
+        "backend/tests/test_channel_service.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t08-resolve-eligible-profile-preview.md",
+      "status": "todo"
+    },
+    {
+      "id": "T9",
+      "title": "Revalidate selected identity and commit channel association",
+      "layer": "app",
+      "deps": [
+        "T2",
+        "T8"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-04b",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-11",
+        "AC-12"
+      ],
+      "dod": "Confirmation use-case tests pass for exact-ID revalidation, atomic save/replacement/reconfirmation, and all proof/provider/commit failures leaving the saved state intact.",
+      "files_hint": [
+        "backend/app/channels/service.py",
+        "backend/tests/test_channel_service.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t09-confirm-or-replace-link.md",
+      "status": "todo"
+    },
+    {
+      "id": "T10",
+      "title": "Expose channel-scoped read and conditional unlink use cases",
+      "layer": "app",
+      "deps": [
+        "T3",
+        "T9"
+      ],
+      "acs": [
+        "AC-08",
+        "AC-09",
+        "AC-10",
+        "AC-14",
+        "AC-14b",
+        "AC-15"
+      ],
+      "dod": "Read/unlink service tests pass for saved/missing/error states, committed deletion, stale conflict, and no FACEIT access.",
+      "files_hint": [
+        "backend/app/channels/service.py",
+        "backend/tests/test_channel_service.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t10-load-and-unlink-channel-state.md",
+      "status": "todo"
+    },
+    {
+      "id": "T11",
+      "title": "Wire channel configuration resources and protected service settings",
+      "layer": "wiring",
+      "deps": [
+        "T10"
+      ],
+      "acs": [
+        "AC-02b",
+        "AC-16",
+        "AC-18"
+      ],
+      "dod": "Wiring/health tests pass with isolated injected test configuration, lifecycle cleanup, fail-closed protected settings and CORS policy.",
+      "files_hint": [
+        "backend/app/main.py",
+        "backend/app/channels/settings.py",
+        "backend/tests/test_channel_wiring.py",
+        "backend/tests/test_health.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t11-wire-config-service-lifecycle.md",
+      "status": "todo"
+    },
+    {
+      "id": "T12",
+      "title": "Serve authorized configuration read and preview API",
+      "layer": "ports",
+      "deps": [
+        "T11"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-02b",
+        "AC-03",
+        "AC-08",
+        "AC-10",
+        "AC-16",
+        "AC-18"
+      ],
+      "dod": "GET/POST contract entry-point tests pass for success, error envelope/status/headers, owner authorization, channel isolation and read/preview semantics.",
+      "files_hint": [
+        "backend/app/channels/__init__.py",
+        "backend/app/channels/routes.py",
+        "backend/app/channels/errors.py",
+        "backend/app/main.py",
+        "backend/tests/test_channel_api.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t12-serve-read-and-preview-endpoints.md",
+      "status": "todo"
+    },
+    {
+      "id": "T13",
+      "title": "Serve authorized confirmation and conditional unlink API",
+      "layer": "ports",
+      "deps": [
+        "T12"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-04b",
+        "AC-06",
+        "AC-07",
+        "AC-11",
+        "AC-14",
+        "AC-14b",
+        "AC-15"
+      ],
+      "dod": "PUT/DELETE normal entry-point tests pass for all contracted outcomes, stale protection, same-ID refresh, confirmed failure and authorization boundary.",
+      "files_hint": [
+        "backend/app/channels/routes.py",
+        "backend/app/channels/errors.py",
+        "backend/tests/test_channel_api.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t13-serve-confirm-and-unlink-endpoints.md",
+      "status": "todo"
+    },
+    {
+      "id": "T14",
+      "title": "Build typed extension API client and Twitch authorization lifecycle",
+      "layer": "ui",
+      "deps": [],
+      "acs": [
+        "AC-10b",
+        "AC-16",
+        "AC-18",
+        "AC-06b"
+      ],
+      "dod": "Vitest client/auth tests pass for four contract request shapes, token lifecycle, structured codes, stale link and ambiguous mutation handling.",
+      "files_hint": [
+        "extension/src/config/api.ts",
+        "extension/src/config/twitchAuthorization.ts",
+        "extension/src/config/api.test.ts",
+        "extension/src/config/twitchAuthorization.test.ts",
+        "extension/config.html"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t14-build-extension-api-and-auth-client.md",
+      "status": "todo"
+    },
+    {
+      "id": "T15",
+      "title": "Compose configuration shell, state reader and access-denied views",
+      "layer": "ui",
+      "deps": [
+        "T14"
+      ],
+      "acs": [
+        "AC-08",
+        "AC-09",
+        "AC-10",
+        "AC-16",
+        "AC-18"
+      ],
+      "dod": "React/Vitest interaction tests cover saved/empty/loading/read-error/auth-denied states and context changes; viewer smoke and frontend build remain green.",
+      "files_hint": [
+        "extension/src/config/main.tsx",
+        "extension/src/config/ChannelConfiguration.tsx",
+        "extension/src/config/ChannelConfiguration.module.css",
+        "extension/src/config/ProfileSummary.tsx",
+        "extension/src/config/StatusNotice.tsx",
+        "extension/src/shared/ui/ExtensionView.tsx",
+        "extension/src/shared/ui/ExtensionView.module.css",
+        "extension/src/shared/styles/tokens.css",
+        "extension/src/config/ChannelConfiguration.test.tsx",
+        "extension/src/shared/ui/ExtensionView.test.tsx",
+        "extension/package.json",
+        "extension/package-lock.json"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t15-render-config-read-and-denial.md",
+      "status": "todo"
+    },
+    {
+      "id": "T16",
+      "title": "Build nickname form and current eligible profile preview",
+      "layer": "ui",
+      "deps": [
+        "T15"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-02b",
+        "AC-03",
+        "AC-06b",
+        "AC-12"
+      ],
+      "dod": "Vitest interaction tests pass for SCR-01 lookup states, eligible/ineligible SCR-02 preview, invalidation/expiry and late response handling.",
+      "files_hint": [
+        "extension/src/config/ChannelConfiguration.tsx",
+        "extension/src/config/ChannelConfiguration.module.css",
+        "extension/src/config/ProfileSearchForm.tsx",
+        "extension/src/config/ProfileSearchForm.module.css",
+        "extension/src/config/ChannelConfiguration.test.tsx"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t16-render-search-and-profile-preview.md",
+      "status": "todo"
+    },
+    {
+      "id": "T17",
+      "title": "Connect explicit confirmation, replacement and actual-state recovery",
+      "layer": "ui",
+      "deps": [
+        "T16"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-04b",
+        "AC-05",
+        "AC-06",
+        "AC-07",
+        "AC-10b",
+        "AC-11",
+        "AC-12"
+      ],
+      "dod": "Vitest tests pass for confirmation/replace UI, success/enrollment notice, known failure, pending/expiry, and ambiguous response reconciliation without mutation replay.",
+      "files_hint": [
+        "extension/src/config/ChannelConfiguration.tsx",
+        "extension/src/config/ChannelConfiguration.module.css",
+        "extension/src/config/ChannelConfiguration.test.tsx"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t17-confirm-and-reconcile-ui.md",
+      "status": "todo"
+    },
+    {
+      "id": "T18",
+      "title": "Implement identity-bound unlink dialog and stale-handling UI",
+      "layer": "ui",
+      "deps": [
+        "T17"
+      ],
+      "acs": [
+        "AC-14",
+        "AC-14b",
+        "AC-15",
+        "AC-10b"
+      ],
+      "dod": "Dialog interaction tests pass for explicit identity-bound unlink, cancel/focus, stale and known failure, ambiguous recovery and unconfigured success.",
+      "files_hint": [
+        "extension/src/config/UnlinkConfirmationDialog.tsx",
+        "extension/src/config/UnlinkConfirmationDialog.module.css",
+        "extension/src/config/ChannelConfiguration.tsx",
+        "extension/src/config/ChannelConfiguration.module.css",
+        "extension/src/config/ChannelConfiguration.test.tsx"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t18-render-conditional-unlink-dialog.md",
+      "status": "todo"
+    },
+    {
+      "id": "T19",
+      "title": "Exercise backend authorization, concurrency and persistence acceptance",
+      "layer": "tests",
+      "deps": [
+        "T13"
+      ],
+      "acs": [
+        "AC-08",
+        "AC-13",
+        "AC-14b",
+        "AC-16",
+        "AC-17",
+        "AC-18",
+        "AC-02b"
+      ],
+      "dod": "Backend acceptance and performance tests pass with measured spec targets, signed negative auth cases, persistence/concurrency and no state changes from denied/failed actions.",
+      "files_hint": [
+        "backend/tests/test_channel_acceptance.py",
+        "backend/tests/test_channel_performance.py"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t19-verify-backend-integrated-acceptance.md",
+      "status": "todo"
+    },
+    {
+      "id": "T20",
+      "title": "Verify full configuration journey and record acceptance evidence",
+      "layer": "tests",
+      "deps": [
+        "T18",
+        "T19"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-05",
+        "AC-08",
+        "AC-10b",
+        "AC-14b",
+        "AC-16",
+        "AC-18"
+      ],
+      "dod": "Integrated frontend and repository gates pass; local fixture acceptance evidence and real provider/hosted authorization checks are recorded with actual results or a specific pending external dependency.",
+      "files_hint": [
+        "extension/src/config/ChannelConfiguration.acceptance.test.tsx",
+        "docs/features/channel-faceit-link/verification.md",
+        "CLAUDE.md"
+      ],
+      "file": "docs/features/channel-faceit-link/tasks/t20-verify-config-end-to-end-and-hosted-checks.md",
+      "status": "todo"
+    }
+  ]
+}
