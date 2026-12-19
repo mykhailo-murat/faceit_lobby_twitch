@@ -10,3 +10,5 @@ node_modules/
 dist/
 *.sqlite3
 *.sqlite3-*
+.env
+.faceit-probe/
