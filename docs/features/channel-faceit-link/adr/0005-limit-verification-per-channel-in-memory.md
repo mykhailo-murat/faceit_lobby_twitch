@@ -30,7 +30,7 @@ Nickname lookup and confirmation both consume FACEIT Data API capacity. The appr
 
 ## Decision outcome
 
-**Chosen:** In-process rolling window of ten external verification requests per channel per minute. Count nickname lookups and confirmation-time revalidation, including attempts that encounter upstream errors. Validate authorization and local input or proof before the atomic quota reservation; requests rejected by the quota never contact FACEIT. Use monotonic time, synchronize reservation, expire stale entries and communicate remaining wait when limited. Preserve the provider's valid retry guidance on upstream throttling. Provider quota adequacy and aggregate production rate remain tracked in SAD §11.
+**Chosen:** In-process rolling window of ten external verification requests per channel per minute. Count nickname lookups and confirmation-time revalidation, including attempts that encounter upstream errors. Validate authorization and local input or proof before the atomic quota reservation; requests rejected by the quota never contact FACEIT. Use monotonic time, synchronize reservation, expire stale entries and communicate remaining wait when limited. Preserve the provider's valid retry guidance on upstream throttling. The Project owner confirmed the local MVP quota at API review. Provider quota adequacy at production scale and aggregate production rate remain tracked in SAD §11.
 
 ## Consequences
 
@@ -46,7 +46,7 @@ Nickname lookup and confirmation both consume FACEIT Data API capacity. The appr
 
 **Neutral**
 
-- Revisit limiter coordination before multi-worker deployment and verify provider quota suitability before the API stage.
+- Revisit limiter coordination before multi-worker deployment and verify aggregate provider quota and production suitability before public-release verification, as recorded in the [API sync report](../contracts/api-sync-report.md).
 
 ## Links
 
