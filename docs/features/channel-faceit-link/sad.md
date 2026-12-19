@@ -219,6 +219,508 @@ sequenceDiagram
 
 Reconciliation reports the current committed association as of the read. The prior mutation may still be executing, so configuration retains the unknown-operation indication and offers another state check after a successful or failed read. A failed or canceled action performs no mutation of its own. A stale unlink for a different current Player ID preserves that newer link and requires fresh confirmation. Profile lookup, private configuration load and every mutation use the same owner-verification boundary.
 
+### Flow 1 — Find a FACEIT profile (US-01)
+
+SCR-01 and SCR-02. The external-system participant is the profile provider from §5. The current authorization context is obtained by the UI as described in §8.
+
+```mermaid
+sequenceDiagram
+    actor U as user
+    participant I as ui
+    participant S as service
+    participant X as external-system
+
+    Note over U,I: Precondition - Broadcaster has entered configuration
+    U->>I: Enter nickname and request search
+    I->>I: Trim outer whitespace and invalidate previous selection
+    alt Trimmed nickname is empty
+        I-->>U: Explain required nickname and allow correction
+    else Nickname is present
+        I->>S: Request exact lookup with current authorization token
+        S->>S: Verify owner and channel scope and validate input
+        S->>S: Atomically check and reserve quota only for authorized valid input
+        alt Authorization denied
+            S-->>I: Deny protected lookup
+            I-->>U: Display access denied
+        else Input invalid
+            S-->>I: Return input correction reason
+            I-->>U: Explain how to correct nickname
+        else Per-channel quota exhausted
+            S-->>I: Return lookup restriction and retry guidance
+            I-->>U: Explain when to retry
+        else Authorized valid request with quota
+            S->>X: Resolve exact nickname within verification deadline
+            alt Provider rejects nickname
+                X-->>S: Confirm invalid nickname
+                S-->>I: Return input correction reason
+            else Provider confirms absent profile
+                X-->>S: Return confirmed absence
+                S-->>I: Return profile not found
+            else Provider throttles
+                X-->>S: Report rate restriction
+                S-->>I: Return restriction and retry guidance
+            else Provider unavailable, malformed response or timeout
+                S->>S: Classify temporary failure or expired deadline
+                S-->>I: Return actionable temporary failure
+            else Provider returns valid profile
+                X-->>S: Return identity, canonical nickname, profile link and game information
+                S->>S: Validate returned profile and check CS2 eligibility
+                alt CS2 account absent
+                    S-->>I: Return ineligible profile preview
+                else CS2 account linked
+                    S->>S: Sign channel-bound selection proof with expiry
+                    S-->>I: Return eligible preview and proof
+                end
+            end
+            alt Request superseded by edit, new search, cancel or context change
+                I->>I: Discard late result and keep current selection state
+            else Request is current
+                alt Eligible preview received
+                    I-->>U: Display canonical identity, public link and CS2 eligibility for confirmation
+                else Ineligible preview received
+                    I-->>U: Display profile and CS2 requirement with confirmation disabled
+                else Lookup error received
+                    I-->>U: Display applicable correction or retry guidance
+                end
+            end
+        end
+    end
+    Note over U,S: Postcondition - search changes no persisted link and only current eligible preview is confirmable
+```
+
+The exact nickname lookup is request-response at the runtime boundary. The service enforces the deadline and rolling per-channel quota in ADRs 0004 and 0005. Only an eligible profile produces a proof. Lookup errors, cancellation and superseded responses cannot change the saved association.
+
+### Flow 2 — Confirm a channel link (US-02)
+
+SCR-02 to SCR-01. The external-system is the profile provider. Confirmation uses the selected Player ID and its signed proof rather than repeating nickname lookup.
+
+```mermaid
+sequenceDiagram
+    actor U as user
+    participant I as ui
+    participant S as service
+    participant X as external-system
+    participant D as data-store
+
+    Note over U,I: Precondition - Broadcaster has selected a profile or is preparing a selection
+    alt Nickname edited, new search started, choice canceled or proof expired
+        U->>I: Change or cancel selection, or return after expiry
+        I->>I: Invalidate previously displayed profile proof
+        I-->>U: Require successful new lookup before confirmation
+    else No current eligible selection
+        U->>I: Attempt to confirm
+        I-->>U: Explain requirement for eligible current preview
+    else Current eligible preview
+        U->>I: Explicitly confirm displayed profile
+        I->>I: Disable competing local mutation while pending
+        I->>S: Confirm selected Player ID with proof and current authorization
+        S->>S: Verify owner, channel scope, proof signature, purpose, expiry and Player ID
+        alt Invalid owner or selection proof
+            S-->>I: Deny access or require a valid new preview
+        else Valid proof with verified channel
+            S->>S: Atomically check and reserve channel quota
+            alt Quota exhausted
+                S-->>I: Return restriction and retry guidance
+            else Verification allowed
+                S->>X: Fetch exact selected Player ID within verification deadline
+                alt Profile absent, wrong identity or CS2 no longer eligible
+                    X-->>S: Return absence or current profile information
+                    S-->>I: Return applicable identity or eligibility failure
+                else Provider timeout, unavailable, throttled or malformed response
+                    S->>S: Classify temporary or restriction reason
+                    S-->>I: Return actionable verification failure
+                else Profile remains eligible and Player ID matches
+                    X-->>S: Return verified identity and current canonical display metadata
+                    S->>D: Atomically upsert channel link by verified channel ID
+                    Note over S,D: persists one Channel link with selected Player ID and last confirmed public metadata
+                    alt Commit confirmed
+                        D-->>S: Return committed link
+                        S-->>I: Return saved link
+                    else Confirmed storage failure
+                        D-->>S: Confirm unsuccessful transaction
+                        S-->>I: Return save failure without mutation
+                    end
+                end
+            end
+        end
+        alt Confirmed successful save response received
+            I->>I: Replace displayed saved state with committed link
+            I-->>U: Display saved link and general manual enrollment prerequisite
+        else Confirmed failure received
+            I-->>U: Explain denial, selection correction or retry path
+        else Response lost or ambiguous
+            I-->>U: Display unknown operation result
+            I->>I: Enter state reconciliation in Flow 3
+        end
+        I->>I: Release pending UI operation state
+    end
+    Note over U,D: Postcondition - only verified successful commit changes this channel link and same-ID confirmation refreshes one row
+```
+
+An eligible proof retained outside the UI can be submitted by the same authorized channel within its ten-minute validity. The service verifies it and revalidates the exact Player ID and eligibility on every use (ADR 0003). The UI requires a new lookup after any normal invalidation or expiry. Save uses a single channel-keyed upsert for first link, replacement or reconfirmation. A confirmed failure preserves the saved link as far as the failed operation is concerned. The enrollment prerequisite is identical for all saved profiles and no provider enrollment call is performed. Ambiguous outcomes enter Flow 3; no mutation is automatically repeated.
+
+### Flow 3 — Load and reconcile saved configuration (US-03)
+
+SCR-01 and SCR-04. The external-system participant supplies the current authorization context. The profile provider is not needed for a configuration read.
+
+```mermaid
+sequenceDiagram
+    actor U as user
+    participant I as ui
+    participant T as external-system
+    participant S as service
+    participant D as data-store
+
+    Note over U,D: Precondition - persistent channel link store is available to the service across sessions and restarts
+    alt Open or reopen configuration
+        U->>I: Open settings
+        T-->>I: Provide current signed authorization context
+        I->>I: Display loading state
+    else Mutation result previously lost or ambiguous
+        I-->>U: Indicate prior operation outcome is unknown
+        I->>I: Start state check without repeating mutation
+    end
+    Note over I,S: UI renders a response only when it belongs to the current authorization context
+    loop Initial check or user-requested retry
+        I->>S: Request current channel link with latest authorization context
+        S->>S: Verify owner role, expiry, signature and channel scope
+        alt Authorization denied
+            S-->>I: Deny access without returning private state
+            I->>I: Clear protected configuration and selection
+            I-->>U: Display access denied
+        else Authorized owner
+            S->>D: Read current association by verified channel ID
+            alt Link record exists
+                D-->>S: Return committed Player ID and last confirmed display metadata
+                S-->>I: Return saved link
+                I-->>U: Display saved profile and general enrollment prerequisite
+                Note over I,D: A later provider nickname change leaves Player ID and stored display metadata intact until reconfirmation
+            else Confirmed absence
+                D-->>S: Return no row for channel
+                S-->>I: Return confirmed unconfigured state
+                I-->>U: Display unconfigured channel
+            else Storage read fails
+                D-->>S: Return load failure
+                S-->>I: Return actionable read error
+                I-->>U: Explain load failure and offer retry
+            end
+            opt Prior operation outcome is unknown
+                I-->>U: Keep unknown-operation indication and offer another state check
+                Note over I,D: Any successful read is the committed state at that read and the previous mutation may still complete later
+            end
+        end
+        opt Authorization context changes
+            I->>I: Clear old state and discard any obsolete response
+        end
+    end
+    Note over I,D: Postcondition - successful read displays actual committed state at read and a failed read cannot establish absence
+```
+
+The service reads by the verified Twitch channel ID and returns only the last confirmed profile or a confirmed absence. A successful reconfirmation in Flow 2 refreshes public metadata. Lookup and canceled selections never save metadata. After a lost create, replace or unlink response, state reconciliation reads current persisted configuration and keeps the earlier operation unknown, even when the read succeeds. The Broadcaster can explicitly request a fresh state check. Local test fixtures and hosted authorization use the same server verification in ADR 0001.
+
+### Flow 4 — Replace a linked profile (US-04)
+
+SCR-01 and SCR-02. Two UI participants represent independent configuration sessions for the same authorized channel. The external-system participant is the profile provider.
+
+```mermaid
+sequenceDiagram
+    actor U as user
+    participant A as ui A
+    participant B as ui B
+    participant S as service
+    participant X as external-system
+    participant D as data-store
+
+    Note over U,D: Precondition - channel has an existing link and Broadcaster can open independent sessions
+    U->>A: Start change without removing current link
+    A->>S: Request replacement preview using current authorized context
+    S->>X: Resolve exact nickname after owner, input and quota checks
+    X-->>S: Return lookup result
+    S-->>A: Return preview or applicable lookup error
+    alt Lookup fails or replacement profile is ineligible
+        A-->>U: Explain reason and offer correction or retry
+    else Broadcaster edits, cancels or lets preview expire
+        U->>A: Invalidate current selection
+        A->>A: Clear proof and keep saved link display
+    else Eligible replacement is explicitly confirmed
+        U->>A: Confirm selection using signed preview
+        A->>S: Request replacement with current authorization and proof
+        S->>S: Verify owner, proof and quota
+        alt Authorization, proof or quota check fails
+            S-->>A: Return applicable confirmed rejection
+            A-->>U: Explain correction or retry
+        else Verification allowed
+            S->>X: Revalidate exact replacement Player ID and CS2 eligibility
+            alt Verification fails
+                S-->>A: Return applicable confirmed failure
+                A-->>U: Explain reason and offer correction or retry
+            else Eligible replacement verified
+                X-->>S: Return matching identity and current metadata
+                S->>D: Upsert one current link by verified channel ID
+                Note over S,D: persists replacement Channel link atomically with full verified metadata
+                alt Confirmed commit
+                    D-->>S: Return committed replacement
+                    S-->>A: Return saved association
+                    A-->>U: Display selected profile and general prerequisite
+                else Confirmed storage failure
+                    D-->>S: Report unsuccessful transaction
+                    S-->>A: Return confirmed failure
+                    A-->>U: Explain retry path and preserve existing association
+                end
+            end
+        end
+        opt Mutation response is lost or ambiguous
+            A-->>U: Enter unknown result and state reconciliation in Flow 3
+        end
+    end
+    Note over A,B: Concurrent case - both sessions already hold valid eligible previews for distinct Player IDs
+    par Session A confirms
+        A->>S: Submit confirmed Player ID A with proof and token
+        S->>S: Verify A owner, proof and channel quota
+        S->>X: Revalidate Player ID A within deadline
+        X-->>S: Return verified profile A
+    and Session B confirms
+        B->>S: Submit confirmed Player ID B with proof and token
+        S->>S: Verify B owner, proof and channel quota
+        S->>X: Revalidate Player ID B within deadline
+        X-->>S: Return verified profile B
+    end
+    Note over S,D: Example commit order - A records first and B records last
+    S->>D: Atomically upsert verified profile A for channel
+    Note over S,D: persists Channel link A as the current association
+    D-->>S: Confirm commit A
+    S-->>A: Return committed link A
+    S->>D: Atomically upsert verified profile B for same channel
+    Note over S,D: persists Channel link B as the sole current association
+    D-->>S: Confirm commit B
+    S-->>B: Return committed link B
+    U->>A: Reopen configuration or check current state
+    A->>S: Load link after owner verification
+    S->>D: Read by verified channel ID
+    D-->>S: Return link B
+    S-->>A: Return current committed link
+    A-->>U: Display profile B
+    Note over U,D: Postcondition - one effective link remains and the last successful commit determines its identity
+```
+
+Replacement uses Flow 1 for lookup and Flow 2 for confirmation, so the existing link remains effective throughout the candidate selection. A canceled or confirmed failed operation makes no change of its own while independent successful operations may still update the channel. The concurrent case illustrates A-then-B commits. Reversing the commit order makes A current. A response from either session represents that operation's commit and does not establish that it remains the latest association. Reopening uses Flow 3 to read the current link. The saved Player ID is the input for the later match feature.
+
+### Flow 5 — Unlink a FACEIT profile (US-05)
+
+SCR-01 and SCR-03. The unlink confirmation binds to the FACEIT Player ID displayed when the dialog opened.
+
+```mermaid
+sequenceDiagram
+    actor U as user
+    participant I as ui
+    participant S as service
+    participant D as data-store
+
+    Note over U,D: Precondition - Broadcaster sees a saved profile and its Player ID
+    U->>I: Initiate unlink
+    I-->>U: Show confirmation dialog naming the selected profile
+    alt Broadcaster cancels
+        U->>I: Cancel confirmation
+        I->>I: Close dialog without issuing mutation
+        I-->>U: Keep displayed saved link
+    else Broadcaster confirms removal
+        U->>I: Confirm removal of displayed Player ID
+        I->>I: Disable competing local mutation while pending
+        I->>S: Request unlink with confirmed Player ID and current authorization
+        S->>S: Verify owner, channel scope and confirmed identity input
+        alt Authorization denied or input invalid
+            S-->>I: Return confirmed rejection
+            I-->>U: Explain denial or correction
+        else Authorized valid unlink request
+            S->>D: Conditionally delete by channel ID and confirmed Player ID
+            Note over S,D: persists removal of Channel link only for the verified channel and expected identity
+            alt Matching row removed and commit confirmed
+                D-->>S: Return committed absence
+                S-->>I: Return unconfigured state
+                I-->>U: Display unconfigured channel
+            else No matching row
+                S->>D: Read current association by channel ID in same transaction
+                alt Current profile differs
+                    D-->>S: Return different committed Player ID and metadata
+                    S-->>I: Return stale-unlink outcome and actual link
+                    I->>I: Discard stale unlink confirmation
+                    I-->>U: Display current profile and require new confirmation
+                else Channel already unconfigured
+                    D-->>S: Return confirmed absence
+                    S-->>I: Return unconfigured state
+                    I-->>U: Display unconfigured channel
+                end
+            else Confirmed transaction failure
+                D-->>S: Confirm unsuccessful transaction
+                S-->>I: Return unlink failure
+                I-->>U: Explain failure and offer retry
+            end
+        end
+        opt Response is lost or ambiguous
+            I-->>U: Indicate unknown operation result
+            I->>I: Enter state reconciliation in Flow 3
+        end
+        I->>I: Release pending UI operation state
+    end
+    Note over U,D: Postcondition - committed unlink survives restart and a different current Player ID remains effective
+```
+
+The row predicate combines channel ID and the explicitly confirmed Player ID. A conditional delete and its no-match classification use a short consistent database transaction. A stale confirmation for profile A cannot delete a different profile B. If the channel is already unconfigured, confirmed absence is a successful no-op. A canceled or confirmed failed removal changes no link through that operation, while independent successful changes remain effective. Reopening reads persisted state via Flow 3. Later match lookups will find no selected Player ID after committed removal.
+
+### Flow 6 — Keep channel configuration isolated (US-06)
+
+SCR-01 and SCR-04. User A owns channel A, and user B owns channel B. Separate sessions can independently select the same FACEIT Player ID.
+
+```mermaid
+sequenceDiagram
+    actor A as user A
+    actor B as user B
+    participant IA as ui A
+    participant IB as ui B
+    participant S as service
+    participant D as data-store
+
+    Note over A,D: Precondition - each Broadcaster has a valid signed owner token for their own channel
+    loop Attempt each protected action against the other channel
+        A->>IA: Attempt lookup, private read, create, replace or unlink for channel B
+        IA->>S: Submit channel B target with channel A authorization
+        S->>S: Verify signature, role, expiry and signed channel scope
+        S->>S: Detect target mismatch
+        S-->>IA: Deny cross-channel action without private state
+        IA-->>A: Display access denied
+        Note over S,D: Channel B is never read or changed and neither channel consumes provider verification quota for the denied action
+    end
+    A->>IA: Confirm eligible shared Player ID for channel A
+    IA->>S: Request save with channel A authorization and preview proof
+    S->>S: Authorize and complete successful verification as in Flow 2
+    S->>D: Upsert shared Player ID under channel A key
+    Note over S,D: persists Channel link for channel A
+    D-->>S: Return committed link A
+    S-->>IA: Return saved link A
+    B->>IB: Confirm the same eligible Player ID for channel B
+    IB->>S: Request save with channel B authorization and preview proof
+    S->>S: Authorize and complete successful verification as in Flow 2
+    S->>D: Upsert shared Player ID under channel B key
+    Note over S,D: persists independent Channel link for channel B
+    D-->>S: Return committed link B
+    S-->>IB: Return saved link B
+    alt User A successfully confirms different Player ID
+        A->>IA: Replace own link
+        IA->>S: Request verified replacement as in Flow 4
+        S->>D: Upsert replacement under verified channel A key
+        Note over S,D: persists replacement of channel A only
+        D-->>S: Return committed replacement A
+        S-->>IA: Return current confirmed link A
+    else User A confirms unlink of own current profile
+        A->>IA: Confirm own unlink
+        IA->>S: Request authorized conditional unlink as in Flow 5
+        S->>D: Delete expected Player ID under verified channel A key
+        Note over S,D: persists removal of channel A only
+        D-->>S: Return committed absence for A
+        S-->>IA: Return unconfigured state for A
+    end
+    B->>IB: Reopen own configuration
+    IB->>S: Load with channel B authorization
+    S->>S: Verify owner and derive channel B scope
+    S->>D: Read by verified channel B key
+    D-->>S: Return unchanged shared Player ID for channel B
+    S-->>IB: Return channel B configuration
+    IB-->>B: Display unchanged saved association
+    Note over A,D: Postcondition - every successful operation is scoped to its verified channel and shared Player ID does not create shared ownership
+```
+
+Cross-channel denial occurs before private configuration access, quota reservation or outbound verification. Any explicit requested channel scope must match the signed channel claim; where the contract has an implicit scope, the service derives it solely from that claim and cannot act on another channel through request data. The two saves use distinct channel-keyed records. Subsequent replacement or unlink of channel A cannot alter channel B even when both links originally referenced the same Player ID.
+
+### Flow 7 — Deny unauthorized configuration access (US-07)
+
+SCR-05 and SCR-04. The external-system participant represents the platform's signed authorization context, and the service enforces the protected configuration boundary independently of UI navigation.
+
+```mermaid
+sequenceDiagram
+    actor U as user
+    participant I as ui
+    participant T as external-system
+    participant S as service
+
+    Note over U,I: Precondition - Viewer or other actor enters Twitch extension context
+    U->>I: Open existing viewer entry
+    T-->>I: Provide current authorization context if available
+    I-->>U: Display existing viewer surface
+    opt Actor attempts protected configuration
+        U->>I: Attempt to open configuration or invoke protected action
+        alt UI context lacks owner authority
+            I->>I: Clear any obsolete protected state and selection
+            I-->>U: Display configuration access denied
+        else UI has apparent owner context
+            I->>S: Request protected configuration with current token
+            S->>S: Verify owner role, signature, expiry and channel scope
+            alt Verification fails
+                S-->>I: Deny access without configuration data
+                I-->>U: Display access denied
+            else Verified channel owner
+                S-->>I: Continue authorized configuration read in Flow 3
+                I-->>U: Open own-channel configuration
+            end
+        end
+    end
+    loop Direct protected requests by unauthorized actor
+        U->>S: Attempt profile lookup, private read, create, replace or unlink
+        S->>S: Verify signature, expiry, owner role and target scope
+        alt Token missing, invalid or expired
+            S-->>U: Deny unauthenticated action
+        else Viewer or other non-owner role
+            S-->>U: Deny unauthorized action
+        else Owner claim belongs to a different target channel
+            S-->>U: Deny cross-channel action
+        end
+        Note over I,S: Reject before reaching provider quota, private configuration access or mutation
+    end
+    Note over U,S: Postcondition - viewer interactions and every denied configuration request leave the saved link unchanged
+```
+
+The UI's viewer context is only navigation and presentation. A direct request to the service must pass the same signed owner verification for lookup, read, create, replace and unlink. The service rejects missing or invalid tokens, non-owner roles and mismatched target scopes before accessing protected data or making a provider call. A verified Broadcaster in their own channel follows the normal private configuration path. The existing viewer experience remains passive in this feature.
+
+### Runtime coverage
+
+The two critical-flow diagrams preceding these detailed sequences remain the design-stage overview. The detailed flows above use the generic participant vocabulary: user is the specified Broadcaster or Viewer, ui is the extension web frontend, service is the EBS, data-store is the Channel link store, and external-system denotes either the profile provider or the authorization context provider identified in the flow introduction. All new flows are request-response operations. The asynchronous implementation of outbound verification does not introduce a webhook, queue, scheduled job or background event handler in this feature.
+
+| User story | Acceptance criterion | Runtime flow and branch |
+|---|---|---|
+| US-01 Find a FACEIT profile | AC-01 | Flow 1 — trim, authorized exact lookup, canonical eligible preview and public link |
+| US-01 | AC-02 | Flow 1 — empty, invalid nickname and confirmed absent profile branches |
+| US-01 | AC-02b | Flow 1 — local quota, provider throttle, temporary failure, malformed response and deadline branches |
+| US-01 | AC-03 | Flow 1 — ineligible profile branch, confirmation disabled |
+| US-02 Confirm a channel link | AC-04 | Flow 2 — verified current selection, provider revalidation by Player ID, committed upsert |
+| US-02 | AC-04b | Flow 2 — identity, eligibility, quota, provider and proof failure branches |
+| US-02 | AC-05 | Flow 2 — committed profile and general manual enrollment prerequisite |
+| US-02 | AC-06 | Flow 2 — missing or invalid eligible selection or proof, no mutation |
+| US-02 | AC-06b | Flows 1 and 2 — invalidate normal UI preview on edit, new search, cancellation or expiry, discard superseded response, verify signed proof and revalidate exact identity |
+| US-02 | AC-07 | Flow 2 — channel-keyed upsert refreshes same-ID metadata without a duplicate |
+| US-03 View my saved configuration | AC-08 | Flow 3 — reopen or restart, read saved link and general prerequisite |
+| US-03 | AC-09 | Flows 3 and 2 — read stable Player ID and last confirmed nickname, refresh only after confirmed save |
+| US-03 | AC-10 | Flow 3 — read failure and retry distinct from confirmed absence |
+| US-03 | AC-10b | Flows 2, 4, 5 and 3 — ambiguous mutation response, actual state snapshot, prior unknown result and retry |
+| US-04 Replace a linked profile | AC-11 | Flow 4 — verified replacement and atomic upsert, one current profile |
+| US-04 | AC-12 | Flow 4 — lookup failure, ineligible selection, cancellation, failed verification or confirmed storage failure |
+| US-04 | AC-13 | Flow 4 — parallel revalidation, serialized successful commits and read of the last committed link |
+| US-05 Unlink a FACEIT profile | AC-14 | Flow 5 — confirmed conditional delete, persisted absence and restart read via Flow 3 |
+| US-05 | AC-14b | Flow 5 — no-match branch finds different current profile and requires new confirmation |
+| US-05 | AC-15 | Flow 5 — cancellation and confirmed failure, independent successful mutations preserved |
+| US-06 Keep channel configuration isolated | AC-16 | Flow 6 — deny each cross-channel action before protected access or quota consumption |
+| US-06 | AC-17 | Flow 6 — same Player ID under independent channel keys, replace or unlink A and read intact B |
+| US-07 Maintain a trustworthy viewer context | AC-18 | Flow 7 — viewer context and direct unauthorized lookup, read or mutation denied |
+
+Coverage result: 7 of 7 user stories and 23 of 23 acceptance criteria are represented. The user approved the flow list and each detailed runtime flow.
+
+### Data-model handoff
+
+- Read a Channel link by the verified Twitch channel ID (Flows 3, 4 and 6).
+- Upsert one current Channel link keyed by Twitch channel ID, storing the selected opaque FACEIT Player ID and last confirmed display metadata atomically (Flows 2, 4 and 6).
+- Conditionally remove by verified channel ID and expected Player ID, then read current state on a no-match result (Flows 5 and 6).
+- Different channels may hold the same FACEIT Player ID. The channel key must enforce one effective association per channel.
+- The selected profile proof and local quota state are transient, and profile lookup alone does not persist an association or alter saved metadata.
+- No new participants, event transport or architecture decisions were needed; the detailed flows use the five accepted ADRs.
+
 ## 7. Deployment view
 
 The local MVP runs one EBS process on the existing Uvicorn application factory, one SQLite database file on persistent storage, and the Vite configuration and viewer entries. Local automated tests use temporary databases, injected provider behavior and independently signed Twitch-shaped test JWTs. Local interactive testing uses controlled local-only fixtures. Twitch hosted testing serves the built static assets in the Twitch extension environment and directs HTTPS configuration requests to the EBS.
