@@ -311,5 +311,6 @@ The FACEITSync investigation and our own webhook evidence support separating cha
 ## 8. Open questions
 
 - [x] Verified broadcaster and channel identity — resolved by [ADR 0001](adr/0001-verify-twitch-extension-jwt.md). Require verified Twitch Extension JWTs in hosted operation and use independent signed Twitch-shaped fixtures with the same verifier for local tests. Hosted verification remains a feature acceptance activity. — owner: Tech Lead, resolved during sdd:design.
-- [ ] What lookup rate limit matches FACEIT provider constraints and test usage? Default now — ten lookups per minute per channel, subject to design verification. — owner: Tech Lead, due: before sdd:api.
+- [x] Local MVP verification quota — the Project owner confirmed ten external verification requests per channel per rolling minute, counting nickname lookup and confirmation, with actionable 429 handling. The official FACEIT reference documents throttling without a published numeric quota for these endpoints. See [API sync report](contracts/api-sync-report.md). — owner: Tech Lead, resolved during sdd:api.
+- [ ] What aggregate FACEIT provider quota applies to the production key and multi-channel usage? Confirm suitability for the eventual hosted extension. — owner: Tech Lead, due: before public-release verification.
 - [ ] What production availability target and measurement window are appropriate for the eventual hosted extension? Default now — local MVP latency and integrity targets in this specification. — owner: Tech Lead, due: before public-release verification.
