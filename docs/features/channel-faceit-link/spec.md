@@ -1,0 +1,275 @@
+---
+status: Draft
+owner: "Project owner"
+reviewers: ["Tech Lead", "Security Lead"]
+updated_at: "2026-12-19"
+feature_size: "M"
+---
+
+# Spec — channel-faceit-link
+
+> **Glossary:** [Project CONTEXT](../../../CONTEXT.md), [feature CONTEXT](./CONTEXT.md).
+> **Reference documents:** [Idea brief](../../idea-brief.md), [roadmap](../../roadmap.md), [architecture map](../../architecture-map.md), [FACEIT verification](../../faceit-verification.md).
+
+## 1. Context
+
+The broadcaster needs a persistent association between a Twitch channel and the FACEIT profile whose current match will drive the extension. The viewer experience depends on identifying the intended player whenever the broadcaster starts a new match.
+
+Real matchmaking tests have validated stable player identification, match discovery through Webhooks for pre-enrolled players, and roster lookup. The owner approved development with manually enrolled test players while automatic enrollment remains a public-release prerequisite. This feature establishes the channel association that the later roster feature will consume.
+
+The agreed approach is a nickname lookup with a profile preview followed by explicit confirmation. Each Twitch channel can have one saved FACEIT profile, and the same profile may be linked to multiple channels independently. A broadcaster can replace or unlink the profile later. A valid profile can be saved during testing even if match-event enrollment has yet to be arranged, with a clear explanation of that prerequisite.
+
+The FACEITSync investigation and our own webhook evidence support separating channel association from match-event enrollment. The independent failure-mode review identified cross-channel configuration and selection of an unintended profile as the highest risks. Authorization and confirmation are therefore part of the configuration experience.
+
+## 2. Goals
+
+- Give an authorized broadcaster a clear way to associate the intended FACEIT profile with their Twitch channel.
+- Keep the selected player identity consistent across later configuration sessions and service restarts.
+- Provide a reliable channel association for the future match and roster experience, with clear status during the pre-enrolled testing phase.
+
+## 3. Non-goals
+
+- Automatic registration and removal of players from FACEIT match-event subscriptions are deferred to roadmap step 7 because the supported enrollment mechanism remains unknown.
+- FACEIT account sign-in and proof of FACEIT account ownership are deferred. This increment associates a selected public profile with a Twitch channel through the agreed nickname flow.
+- Match discovery, current roster presentation and historical player cards belong to the later viewer features.
+- Club and tournament coverage and automatic player enrollment remain separate release prerequisites.
+
+## 4. User stories
+
+### US-01: Find a FACEIT profile
+
+**As a** Broadcaster
+
+**I want** to enter a FACEIT nickname and see the resolved profile
+
+**So that** I can identify the intended player before linking the channel.
+
+### US-02: Confirm a channel link
+
+**As a** Broadcaster
+
+**I want** to explicitly confirm the resolved FACEIT profile
+
+**So that** my Twitch channel has a saved player association for future match tracking.
+
+### US-03: View my saved configuration
+
+**As a** Broadcaster
+
+**I want** to see the current link state whenever I return to the configuration view
+
+**So that** I can tell which profile is associated with my channel and understand its testing prerequisites.
+
+### US-04: Replace a linked profile
+
+**As a** Broadcaster
+
+**I want** to select and confirm a different FACEIT profile
+
+**So that** my channel can follow the intended player after a correction or change.
+
+### US-05: Unlink a FACEIT profile
+
+**As a** Broadcaster
+
+**I want** to remove the saved link from my channel
+
+**So that** the channel stops being associated with that player until I configure another profile.
+
+### US-06: Keep channel configuration isolated
+
+**As a** Broadcaster
+
+**I want** the extension to protect my channel's configuration from changes originating in other channels or from viewers
+
+**So that** my selected FACEIT profile remains under my control.
+
+### US-07: Maintain a trustworthy viewer context
+
+**As a** Viewer
+
+**I want** my interaction with an extension in a Twitch channel to leave the channel link unchanged
+
+**So that** the broadcaster's configuration stays consistent for everyone watching that channel.
+
+## 5. Acceptance criteria
+
+### AC-01 (US-01) — happy
+
+**Given** an authorized Broadcaster opens their channel's configuration
+
+**When** the Broadcaster searches by a valid FACEIT nickname
+
+**Then** the system displays the resolved FACEIT profile with its canonical nickname, a link to its public profile and its CS2 eligibility, ready for explicit confirmation.
+
+### AC-02 (US-01) — error
+
+**Given** a Broadcaster is selecting a profile
+
+**When** the submitted nickname is empty or cannot be resolved to a FACEIT profile
+
+**Then** the system explains the relevant reason, permits correction and leaves the existing link state intact.
+
+### AC-03 (US-01) — domain invariant
+
+**Given** a FACEIT profile is found without a linked CS2 account
+
+**When** the Broadcaster attempts to select it for the channel
+
+**Then** the system prevents confirmation and explains that the selected FACEIT profile requires a linked CS2 account.
+
+### AC-04 (US-02) — happy
+
+**Given** an authorized Broadcaster has selected a resolved and eligible FACEIT profile
+
+**When** the Broadcaster explicitly confirms the selection
+
+**Then** the system saves the channel link to that exact FACEIT Player ID and confirms success after the association is durably saved.
+
+### AC-05 (US-02) — cross-context
+
+**Given** a resolved profile is eligible but match-event enrollment is still pending
+
+**When** the Broadcaster confirms the profile during the test phase
+
+**Then** the system saves the channel link and explains the separate prerequisite of manual match-event enrollment for live tracking.
+
+### AC-06 (US-02) — domain invariant
+
+**Given** a Broadcaster has yet to confirm an eligible profile selection
+
+**When** the Broadcaster attempts to establish a channel link
+
+**Then** the system requires the resolved profile to be confirmed first and retains the current link state.
+
+### AC-07 (US-02) — domain invariant
+
+**Given** a channel already links to the selected FACEIT Player ID
+
+**When** the Broadcaster confirms that same profile again
+
+**Then** the channel retains exactly one effective association and the operation succeeds without creating a duplicate.
+
+### AC-08 (US-03) — happy
+
+**Given** a Broadcaster has successfully saved a channel link
+
+**When** the Broadcaster returns on another configuration session or after a service restart
+
+**Then** the configuration displays the saved profile association and the testing prerequisite for live match tracking.
+
+### AC-09 (US-03) — domain invariant
+
+**Given** a saved FACEIT profile later changes its nickname
+
+**When** the saved association is used or reopened
+
+**Then** it still identifies the same FACEIT Player ID, and the configuration displays the last confirmed nickname until a fresh profile selection is verified.
+
+### AC-10 (US-03) — error
+
+**Given** a Broadcaster opens the configuration
+
+**When** the system cannot load the current channel link state
+
+**Then** the configuration explains that loading failed and provides a way to retry. It reserves the unconfigured state for a channel whose association has been successfully checked.
+
+### AC-11 (US-04) — happy
+
+**Given** a Broadcaster has an existing channel link and selects another eligible FACEIT profile
+
+**When** the Broadcaster confirms the replacement
+
+**Then** the new profile becomes the channel's sole effective association and future match lookups use that player identity.
+
+### AC-12 (US-04) — error
+
+**Given** a Broadcaster has a saved channel link
+
+**When** the new profile lookup fails, confirmation is canceled, or saving the replacement fails
+
+**Then** the previous link remains effective. For a failure, the system explains the reason and provides a way to retry.
+
+### AC-13 (US-04) — domain invariant
+
+**Given** a Broadcaster configures the same channel from two sessions
+
+**When** both sessions successfully confirm different eligible profiles concurrently
+
+**Then** the channel retains exactly one complete link, and reopening configuration displays the association from the successful save recorded last.
+
+### AC-14 (US-05) — happy
+
+**Given** a Broadcaster has a saved channel link
+
+**When** the Broadcaster confirms that the profile should be unlinked
+
+**Then** the channel becomes unconfigured, subsequent match lookups have no selected profile, and the unconfigured state persists after restart.
+
+### AC-15 (US-05) — error
+
+**Given** a Broadcaster has a saved channel link
+
+**When** the Broadcaster cancels the unlink action or the operation fails
+
+**Then** the saved association remains effective, with a clear retry option if the operation failed.
+
+### AC-16 (US-06) — authorization
+
+**Given** a Broadcaster is authenticated for one Twitch channel
+
+**When** that Broadcaster attempts to access or change another channel's private configuration
+
+**Then** the system denies the action, protects the other channel's configuration, and leaves both associations unchanged.
+
+### AC-17 (US-06) — domain invariant
+
+**Given** two authorized Broadcasters independently link the same FACEIT Player ID to their respective channels
+
+**When** one Broadcaster replaces or unlinks their profile
+
+**Then** the other channel's association remains intact.
+
+### AC-18 (US-07) — authorization
+
+**Given** a Viewer or another actor lacks the channel owner's configuration authority
+
+**When** that actor attempts to create, change or unlink the channel's profile association
+
+**Then** the system denies the action and leaves the broadcaster's configuration unchanged.
+
+## 6. Non-functional requirements
+
+| Aspect | Target | Measurement |
+|---|---|---|
+| Configuration load and save latency | p95 ≤ 500 ms, excluding the external FACEIT verification interval | Timed requests against the local test environment, covering load, save, replacement and unlink |
+| FACEIT verification timeout | ≤ 10 s | Simulated delayed and unavailable provider responses, measuring time to a terminal success or actionable error |
+| Concurrent configuration | ≥ 10 concurrent channel operations in the local test environment | Parallel configuration exercise across ten independent test channels; check latency and association isolation |
+| Association integrity | 100% of successful saves survive service restart, with one effective link per channel | Persistence, duplicate confirmation, concurrent selection and restart tests |
+| Failure preservation | 100% of failed or canceled replacements retain the previously saved association | Exercise resolution, save, authorization and cancellation failures in automated acceptance tests |
+
+## 6.1 Security / privacy
+
+- **Data classification** — Internal. Channel-to-profile associations are configuration data, while selected FACEIT profile display data is public.
+- **Personal data touched** — Twitch channel identifier, FACEIT Player ID, current or last confirmed nickname, and the public profile link. These are account-linked identifiers. Optional display metadata comes from the public profile. FACEIT credentials remain confidential on the service side.
+- **AuthZ/AuthN impact** — Creating, replacing, unlinking and reading private channel configuration require the authenticated owner of the target Twitch channel. The authorized channel identity determines which association the caller can configure.
+- **Abuse cases**
+  - Cross-channel configuration attempt — deny the action and protect the other channel's configuration.
+  - Unintended FACEIT profile selection — display the resolved profile and require explicit confirmation of its identity.
+  - Malformed or unresolvable nickname — validate the selection and explain correction without changing the saved association.
+  - Repeated lookup traffic — enforce a per-channel lookup limit and provide retry guidance. The provisional limit and provider adequacy are tracked in the open questions.
+  - Accidental disclosure of confidential credentials — keep credentials confined to the service and restrict configuration responses to the data required by the feature.
+- **Security review** — Required, because the feature introduces a channel-owner authorization and isolation boundary.
+
+## 7. Metrics / KPIs
+
+- **Successful profile configuration** — baseline: zero verified channel-link flows; target: both pre-enrolled test profiles can be found, confirmed and reopened successfully before feature acceptance.
+- **Association recovery and integrity** — baseline: zero verified channel-link persistence or lifecycle cases; target: 100% of planned save, replace, unlink, duplicate-confirmation and restart acceptance cases pass before feature acceptance.
+- **Cross-channel protection** — baseline: zero verified channel-link authorization cases; target: 100% of unauthorized mutation and cross-channel isolation acceptance cases pass before feature acceptance.
+- **Tracking prerequisite clarity** — baseline: zero configuration views communicating the test enrollment prerequisite; target: a valid profile outside the static test subscription can be saved and displays the prerequisite in the feature acceptance exercise.
+
+## 8. Open questions
+
+- [ ] What is the supported way to provide a verified broadcaster and channel identity in local configuration tests and Twitch-hosted testing? Default now — require verified channel ownership in hosted operation and use a controlled identity fixture for local tests. — owner: Tech Lead, due: before sdd:design is complete.
+- [ ] What lookup rate limit matches FACEIT provider constraints and test usage? Default now — ten lookups per minute per channel, subject to design verification. — owner: Tech Lead, due: before sdd:api.
+- [ ] What production availability target and measurement window are appropriate for the eventual hosted extension? Default now — local MVP latency and integrity targets in this specification. — owner: Tech Lead, due: before public-release verification.
