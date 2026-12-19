@@ -37,7 +37,9 @@ The agreed first release starts at game start. Manual match links are outside th
 
 **Outcome** `needs-evidence`
 
-The owner accepted testing regular matchmaking first, followed by a club match and a tournament match before specification. Start by measuring when the match ID and all ten nicknames become available relative to game start. Check whether stats change during play and whether the roster clears at match end. Keep all three match types in scope for the first public release.
+The owner accepted testing regular matchmaking first, followed by a club match and a tournament match. Measure when the match ID and all ten nicknames become available relative to game start, whether stats change during play, and whether the roster clears at match end. Keep all three match types in scope for the first public release.
+
+The baseline matchmaking verification succeeded for manually enrolled test players. The owner agreed that channel linking and the viewer experience can move into development while club/tournament coverage and automatic player enrollment remain release prerequisites. See the [development sequencing decision](faceit-verification.md#development-sequencing-decision).
 
 ## 8. Open questions
 
