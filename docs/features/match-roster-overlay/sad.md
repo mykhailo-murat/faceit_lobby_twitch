@@ -167,7 +167,7 @@ C4Container
 
 ## 6. Runtime view
 
-The following seed flows use the two owned C4 application containers and the shared store. Detailed sequence diagrams covering all nineteen acceptance criteria and the UX SCR inventory follow in `sequences`.
+The following seed flows use the two owned C4 application containers and the shared store. The detailed runtime flows below cover all nineteen acceptance criteria and the UX SCR inventory.
 
 **Critical flow 1 — discover, verify and present an eligible match**
 
@@ -304,6 +304,577 @@ sequenceDiagram
         Web-->>Viewer: Hide roster until successful authorized read
     end
 ```
+### US-01 — Discover and verify a known match
+
+SCR-01, SCR-04 and SCR-06. The service accepts nonterminal lifecycle events independently of provider lookups. Terminal intake is shown in US-05. The viewer reads the resulting state through the authorized snapshot flow below.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant X as External system
+    participant S as Service
+    participant D as Data store
+    participant V as UI
+    Note over X,S: Precondition: a pre-enrolled player starts a supported CS2 match and a nonterminal lifecycle event is delivered
+    X->>S: Deliver nonterminal lifecycle event identifying the match
+    S->>S: Authenticate source, validate bounded event and admit within source quota
+    alt Invalid, unsupported or over quota
+        S-->>X: Reject or ignore according to disposition
+    else Valid supported event
+        S->>D: Check normalized event identity and match lifecycle state
+        alt Duplicate or terminal match with late nonterminal event
+            D-->>S: Return existing disposition
+            S-->>X: Acknowledge without extending observation or changing selection
+        else New relevant nonterminal event
+            S->>D: Atomically record receipt and coalesce due work
+            Note over S,D: persists event receipt and per-match due work
+            alt Commit succeeds
+                D-->>S: Confirm durable disposition
+                S-->>X: Acknowledge accepted event
+            else Failed or unknown commit
+                D-->>S: Report failure or unknown outcome
+                S-->>X: Return retriable failure
+            end
+        end
+    end
+    par Due verification and observation
+        loop Known candidate with due work and remaining observation budget
+            S->>D: Check work generation and conditionally claim due item
+            Note over S,D: persists claim and generation marker
+            D-->>S: Return current claim or obsolete disposition
+            opt Current claim and provider budget available
+                S->>X: Retrieve identified match details within provider deadline
+                X-->>S: Return details or verification failure
+                S->>D: Recheck claim, generation and terminal state before conditional commit
+                alt Obsolete claim or terminal state
+                    D-->>S: Discard stale completion
+                else Ordinary preparation
+                    S->>D: Schedule observation in five seconds within fifteen-minute window
+                    Note over S,D: persists due time or quiet observation exhaustion
+                else Confirmed ongoing eligible match
+                    S->>D: Commit ordered complete roster and advance eligible player selections
+                    Note over S,D: persists match, ordered teams, memberships and player selection high-water
+                else Terminal details
+                    S->>D: Invalidate match and stop due work
+                    Note over S,D: persists terminal tombstone and invalidation while retaining high-water
+                else Transient failure or incomplete required information
+                    Note over S,X: Retry after five, ten and twenty seconds within the observation window and honor provider cooldown
+                    alt Retry budget remains
+                        S->>D: Schedule bounded retry of known match
+                        Note over S,D: persists attempt, due time and unavailable state
+                    else Candidate verification exhausted
+                        S->>D: Retain exhausted work and stop automatic candidate retries
+                        Note over S,D: persists exhausted disposition as the dead-letter equivalent for this candidate
+                    end
+                end
+            end
+        end
+        Note over S,D: Limit verification to one in flight and thirty starts per rolling minute, leave work durably due during backpressure and recover abandoned claims on startup
+        opt Later genuinely relevant lifecycle notification after exhaustion
+            X->>S: Deliver a new event for the known match
+            S->>D: Deduplicate and reopen bounded observation if still nonterminal
+            Note over S,D: persists new receipt and fresh observation cycle
+        end
+    and Independent viewer snapshot refresh
+        U->>V: Watch the currently authorized channel
+        V->>S: Refresh authorized snapshot
+        alt Confirmed eligible selection contains current linked player
+            S-->>V: Return complete current roster
+            V-->>U: Enable both team choices with lists closed
+        else Quiet preparation or no eligible match
+            S-->>V: Return no eligible roster
+            V-->>U: Hide team choices and keep video clear
+        else Required verification unavailable
+            S-->>V: Return unavailable state without an unconfirmed roster
+            V-->>U: Offer status through the supported surface
+        end
+    end
+    Note over V,U: Postcondition: gameplay and eligible membership are both required before showing any team roster
+```
+
+The exhausted candidate record implements the existing bounded-work policy (ADR 0005). It remains available for a later distinct event and requires no new message bus. A known previously active match uses the separate recovery policy in US-07.
+
+### US-02/04 — Inspect and dismiss desktop team panels
+
+SCR-01, SCR-02 and SCR-03. Team position follows the provider's original ordering and persists across in-game side changes.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U1 as User 1
+    actor U2 as User 2
+    participant V1 as UI 1
+    participant V2 as UI 2
+    participant S as Service
+    Note over V1,V2: Precondition: both viewers independently hold authorized snapshots of the same eligible match
+    V1-->>U1: Show left and right icons with both panels closed
+    V2-->>U2: Show independent team choices with lists closed
+    alt Hover left icon
+        U1->>V1: Enter first team icon
+        V1-->>U1: Reveal first source team from left edge
+    else Hover right icon
+        U1->>V1: Enter second team icon
+        V1-->>U1: Reveal second source team from right edge
+    end
+    Note over U1,V1: Show five names as plain text in a panel about one fifth of video width and highlight linked player where present
+    U1->>V1: Move pointer from icon into corresponding panel
+    V1-->>U1: Keep panel open
+    U1->>V1: Leave both icon and panel
+    V1-->>U1: Close panel and retain both icons
+    opt Hover again and Twitch hides overlay
+        U1->>V1: Enter icon
+        V1-->>U1: Reveal panel
+        V1->>V1: Receive hidden visibility and clear local selection
+        V1-->>U1: Hide overlay
+        V1->>V1: Receive restored visibility
+        V1->>S: Refresh authorized snapshot
+        S-->>V1: Return current state
+        V1-->>U1: Show eligible choices closed or hide unavailable roster
+    end
+    Note over V1,V2: Postcondition: viewer 2 keeps their own interaction state and no viewer selection is written to the service
+```
+
+### US-02/04 — Select and dismiss mobile player lists
+
+SCR-04 and SCR-05. The mobile extension starts with two selectors and one list can be expanded at a time.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U1 as User 1
+    actor U2 as User 2
+    participant V1 as UI 1
+    participant V2 as UI 2
+    participant S as Service
+    Note over V1,V2: Precondition: both viewers have authorized views of the same eligible match
+    V1-->>U1: Show two source-ordered team selectors with lists closed
+    V2-->>U2: Show independent team choices
+    U1->>V1: Tap either team selector
+    V1-->>U1: Show selected team's five names and linked-player highlight
+    alt Tap other team
+        U1->>V1: Select the other source-order team
+        V1-->>U1: Replace current list with other team's list
+    else Retap selected team or dismiss list
+        U1->>V1: Retap or dismiss
+        V1-->>U1: Close list and retain both selectors
+    end
+    Note over U1,V1: Render names as plain text in the extension area and retain source order when gameplay sides change
+    U1->>V1: Close extension
+    V1->>V1: Clear selection and stop polling
+    V1-->>U1: End mobile roster presentation
+    U1->>V1: Reopen extension
+    V1->>S: Read current authorized snapshot immediately
+    S-->>V1: Return current state
+    alt Eligible roster
+        V1-->>U1: Show both selectors with no expanded list
+    else No eligible roster or unavailable state
+        V1-->>U1: Show appropriate empty or failure status without team choices
+    end
+    Note over V1,V2: Postcondition: viewer 2 keeps their local state and viewer 1 reopens with both lists collapsed
+```
+
+
+### US-03/07 — Read the authorized current snapshot
+
+SCR-01, SCR-04 and SCR-08. Joining mid-match, reloading, reopening, visibility restoration and authorization-context changes all cause an immediate read, then polling while visible.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant V as UI
+    participant X as External system
+    participant S as Service
+    participant D as Data store
+    Note over U,V: Precondition: user opens or reloads a viewer surface in a channel context
+    U->>V: Enter or reopen desktop or mobile view
+    X->>V: Supply current signed channel authorization and visibility
+    V->>V: Reset selection and establish read generation
+    loop Immediate read and every three seconds while visible with one request in flight
+        V->>S: Request current roster for authorized channel
+        S->>S: Verify token signature, expiry, role and channel scope
+        alt Missing, invalid, expired or mismatched authorization
+            S-->>V: Deny without protected data
+            V->>V: Cancel invalid context and clear previous roster
+            V-->>U: Hide roster and indicate denied access as appropriate
+        else Valid authorized roster-read role
+            S->>S: Admit current channel within 300 reads per rolling minute
+            alt Channel read quota exceeded
+                S-->>V: Return retry guidance without protected data
+                V->>V: Hide roster and back off polls
+            else Authorized and admitted
+                S->>D: Read channel link, player selection, canonical match, membership and freshness in one snapshot
+                D-->>S: Return scoped effective state
+                alt Eligible roster with linked player membership
+                    S-->>V: Return source-ordered teams, own linked-player highlight and freshness
+                    V->>V: Accept current generation and reset lists on player or match identity change
+                    V-->>U: Show desktop icons or mobile selectors and reveal requested team locally
+                else No eligible roster
+                    S-->>V: Return scoped ordinary or unavailable state
+                    V-->>U: Clear choices and any open list
+                end
+            end
+        end
+        opt Three-second read deadline expires or context changes while a read is in flight
+            V->>V: Abort outstanding request, discard obsolete completion and hide old data
+            V-->>U: Hide roster until a successful authorized current read
+        end
+    end
+    Note over S,D: Read each channel through its own current link, including multiple links to one player. Channels of unrelated players remain unaffected and viewer reads never initiate provider verification
+    Note over U,V: Postcondition: known gameplay is available without another lifecycle event and unauthorized or obsolete responses cannot publish
+```
+
+### US-05 — Apply terminal outcomes and newer-match precedence
+
+SCR-01, SCR-02, SCR-03, SCR-04 and SCR-05. A terminal outcome applies match-wide. Precedence between eligible matches applies independently per player and uses verified gameplay start.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant X as External system
+    participant S as Service
+    participant D as Data store
+    participant V as UI
+    actor U as User
+    Note over S,D: Precondition: an earlier match is selected and may have work in flight
+    S->>D: Check current work generation and claim earlier known match
+    Note over S,D: persists verification claim
+    S->>X: Retrieve earlier match details outside transaction
+    alt Authenticated valid terminal event arrives for identified match
+        X->>S: Deliver terminal notification
+        S->>S: Authenticate, validate and admit event
+        S->>D: Check event identity and terminal disposition
+        alt Already terminal duplicate
+            D-->>S: Return committed disposition without changing another match
+            S-->>X: Acknowledge duplicate
+        else New valid terminal event
+            S->>D: Atomically record receipt, terminal tombstone and cancel due work
+            Note over S,D: persists receipt, terminal lifecycle and affected selection invalidation retaining high-water
+            alt Commit succeeds
+                D-->>S: Confirm terminal disposition
+                S-->>X: Acknowledge terminal event
+            else Failed or unknown commit
+                S-->>X: Return retriable failure without acknowledging acceptance
+            end
+        end
+        X-->>S: Return delayed earlier details or provider failure
+        S->>D: Reject obsolete completion when terminal mutation committed
+    else Verification returns trusted terminal details
+        X-->>S: Return terminal state
+        S->>D: Conditionally invalidate identified match and stop due work
+        Note over S,D: persists terminal tombstone and affected selection invalidation
+    else Distinct eligible candidate becomes known
+        X-->>S: Return earlier verification outcome
+        S->>D: Apply earlier result only under current generation and domain predicates
+        Note over S,D: persists earlier verification outcome when current
+        S->>D: Check generation and claim due work of distinct candidate
+        Note over S,D: persists candidate verification claim
+        S->>X: Verify distinct match after earlier request completes
+        X-->>S: Return match details with confirmed start and complete roster
+        S->>D: Compare start against each player's durable high-water and current selection
+        alt Strictly newer confirmed start for affected player
+            S->>D: Advance only affected player's selection and high-water
+            Note over S,D: persists canonical roster and per-player selection
+        else Equal, older or indeterminate ordering
+            S->>D: Preserve latest eligible player selection
+        end
+    end
+    opt Late or duplicate notification for older match
+        X->>S: Deliver older event
+        S->>S: Authenticate, validate and admit
+        S->>D: Check event identity and preserve terminal and player high-water rules
+        Note over S,D: persists distinct accepted receipt and permitted coalesced work only
+        S-->>X: Acknowledge after durable disposition
+    end
+    Note over S,X: Retry failed provider verification under the five, ten and twenty second policy
+    Note over S,D: Candidate exhaustion retains inactive due-work disposition as dead-letter equivalent and active work follows the separate recovery policy
+    V->>S: Refresh authorized snapshot
+    S->>D: Read effective current link and selection
+    D-->>S: Return current eligible roster or absence
+    S-->>V: Return scoped state
+    alt Current match ended
+        V-->>U: Hide both choices and clear open lists
+    else Newer eligible match selected
+        V-->>U: Replace choices and start lists closed
+    else Only older match affected
+        V-->>U: Keep current eligible roster and existing local selection
+    end
+    Note over V,U: Postcondition: terminal and superseded rosters cannot reappear for existing or joining viewers
+```
+
+### US-06/07 — Follow the effective channel link
+
+SCR-07, SCR-01 and SCR-04. Existing owner-authorized configuration determines the effective association. Each viewer read is scoped independently to the channel from its signed authorization.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor B as User 1
+    actor U as User 2
+    participant C as UI 1
+    participant V as UI 2
+    participant S as Service
+    participant D as Data store
+    Note over B,C: Precondition: existing channel link identifies a player with an eligible roster
+    B->>C: Open existing broadcaster configuration
+    alt Cancel replacement or unlink
+        C-->>B: Retain current effective association
+    else Confirm replacement or unlink
+        C->>S: Submit existing owner-authorized association change
+        S->>S: Verify owner action, channel context and replacement proof if required
+        alt Unauthorized or invalid change
+            S-->>C: Reject and preserve association
+        else Authorized valid change
+            S->>D: Commit replacement or unlink in existing channel transaction
+            Note over S,D: persists channel link replacement or removal
+            alt Known successful outcome
+                D-->>S: Confirm effective association
+                S-->>C: Confirm configuration
+            else Known failed mutation
+                D-->>S: Report failure
+                S-->>C: Report failure with no association change
+            else Unknown outcome
+                C->>S: Reconcile actual association through existing authorized read
+                S->>D: Read effective saved link
+                D-->>S: Return actual association
+                S-->>C: Confirm reconciled association
+            end
+        end
+    end
+    V->>S: Refresh current authorized channel roster
+    S->>D: Read effective link and eligible selection together
+    D-->>S: Return current association and applicable match state
+    alt Link removed
+        S-->>V: Return unconfigured state
+        V-->>U: Clear old team choices and lists
+    else Replacement with known eligible match
+        S-->>V: Return new player's applicable roster
+        V-->>U: Replace old choices with new choices closed
+    else Replacement without eligible match
+        S-->>V: Return no eligible roster
+        V-->>U: Clear old choices and lists
+    else Effective association unchanged
+        S-->>V: Return still applicable state
+        V-->>U: Preserve eligible roster and local interaction
+    end
+    Note over S,D: Later notifications update canonical player and match state but current channel linkage controls visibility
+    Note over V,S: Postcondition: every other channel continues to derive its own association, applicable roster and linked-player highlight
+```
+
+
+### US-07 — Reject untrusted input and invalidate contradictory rosters
+
+SCR-08, SCR-01 and SCR-04. The service validates notification source, viewer authorization and trustworthy provider evidence at separate boundaries.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant V as UI
+    participant X as External system
+    participant S as Service
+    participant D as Data store
+    Note over S,D: Precondition: there may already be a confirmed eligible roster
+    X->>S: Deliver purported lifecycle notification
+    S->>S: Authenticate configured source before parsing and validate bounded supported event
+    alt Unauthenticated or malformed notification
+        S->>S: Record safe operational rejection reason without raw payload or credentials
+        S-->>X: Reject notification
+        Note over S,D: Preserve all verified match and link state
+    else Valid supported notification
+        S->>S: Check independent source admission limit
+        alt Source over limit
+            S-->>X: Return retry guidance without accepting or mutating
+        else Admitted event
+            S->>D: Check normalized idempotency identity and existing terminal state
+            S->>D: Commit distinct receipt and appropriate coalesced work or terminal disposition
+            Note over S,D: persists accepted receipt and allowed lifecycle work
+            alt Durable disposition confirmed
+                S-->>X: Acknowledge accepted disposition
+            else Failed or unknown commit
+                S-->>X: Return retriable failure
+            end
+        end
+    end
+    opt Scheduled verification of a known candidate or active match
+        S->>D: Check work generation and conditionally claim due work
+        Note over S,D: persists claim
+        S->>X: Retrieve match details within bounded deadline
+        X-->>S: Return identified match evidence or verification failure
+        alt Untrusted or mismatched details identity
+            S->>D: Record verification failure and schedule bounded retry
+            Note over S,D: persists failure timing and due work under active or candidate policy
+        else Trusted later details with invalid team sizes, duplicate identity or missing required values
+            S->>D: Conditionally invalidate roster for affected participants
+            Note over S,D: persists structural invalidity without erasing player high-water
+        else Trusted complete roster missing a previously selected member
+            S->>D: Invalidate removed player's eligibility and retain valid membership for others
+            Note over S,D: persists ordered membership and affected selection state retaining high-water
+        else Trusted complete eligible roster
+            S->>D: Conditionally confirm roster and member eligibility using current generation and precedence
+            Note over S,D: persists canonical match, membership and player selection state
+        end
+        Note over S,X: Retry failures after five, ten and twenty seconds and honor provider cooldown
+        alt Candidate exhausted
+            S->>D: Retain exhausted candidate work as dead-letter equivalent
+            Note over S,D: persists exhausted candidate disposition
+        else Previously active match retry series exhausted
+            S->>D: Schedule limited recovery no faster than thirty seconds
+            Note over S,D: persists due time and original failure deadline
+        end
+    end
+    U->>V: Attempt cross-channel roster read or unauthorized mutation
+    V->>S: Submit request with signed channel context
+    S->>S: Verify scope and action-specific role policy
+    S-->>V: Deny without protected data or saved-state mutation
+    V-->>U: Show denied action as appropriate
+    U->>V: Return to authorized viewer surface
+    V->>S: Refresh valid authorized roster
+    S->>D: Read own channel's current link, membership, selection and validity
+    D-->>S: Return eligible or invalidated state
+    alt Still eligible confirmed roster
+        S-->>V: Return complete own-channel roster only
+        V-->>U: Show applicable team choices
+    else Contradictory details or absent membership
+        S-->>V: Return hidden roster state
+        V-->>U: Clear icons, selectors and any open list
+    end
+    Note over V,U: Postcondition: no partial roster or another channel's data is shown
+```
+
+### US-07 — Bound temporary unavailability and recover known matches
+
+SCR-01 through SCR-06. Grace applies only to the previously confirmed, otherwise eligible current roster and expires from the first unsuccessful verification in one continuous interruption.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant V as UI
+    participant X as External system
+    participant S as Service
+    participant D as Data store
+    Note over S,D: Precondition: a known active match is due for verification
+    S->>D: Check generation and conditionally claim active due work
+    Note over S,D: persists verification claim
+    S->>X: Reverify known active match with bounded deadline
+    X-->>S: Return temporary unavailability or verification failure
+    S->>D: Conditionally set first failure time only if interruption is new
+    Note over S,D: persists first failure time, fixed 60-second deadline basis and pending retry work
+    par Viewer snapshot and local expiry
+        loop While authorized viewer surface is visible
+            V->>S: Request current channel snapshot
+            S->>D: Read current link, selection, membership, validity and effective grace
+            D-->>S: Return scoped state
+            alt Within original grace and otherwise eligible
+                S-->>V: Return last confirmed complete roster with remaining grace and temporary status
+                V->>V: Maintain conservative local expiry and current eligible selection
+                V-->>U: Keep team choices available during grace
+            else Ordinary unconfigured, preparing or absent match
+                S-->>V: Return ordinary no-roster state
+                V-->>U: Hide choices without temporary failure status
+            else No eligible roster due to temporary failure or expiry
+                S-->>V: Return unavailable state without roster
+                V-->>U: Clear choices and any open list
+            else Terminal, superseding, link or contradictory state
+                S-->>V: Return effective current state with old roster excluded
+                V-->>U: Clear old roster and offer only newly eligible choices closed if applicable
+            end
+            opt Temporary status applies
+                alt Desktop native extension-menu highlight begins
+                    U->>X: Highlight extension in native menu
+                    X->>V: Signal highlight active
+                    V-->>U: Show compact temporary-unavailability status
+                    X->>V: Signal highlight ended
+                    V-->>U: Hide compact status
+                else Opened mobile extension
+                    V-->>U: Show temporary state in mobile extension
+                    opt User closes mobile extension
+                        U->>V: Close mobile view
+                        V->>V: Stop polling and clear local lists
+                    end
+                end
+            end
+            opt Local grace or three-second authorized-read deadline expires
+                V->>V: Cancel overdue read if applicable and clear stale roster
+                V-->>U: Hide choices and open lists until eligible authorized recovery
+            end
+        end
+    and Active provider retry and recovery
+        Note over S,X: Retry after five, ten and twenty seconds with one concurrent provider call and honor cooldown
+        loop Active match remains potentially selected
+            S->>D: Claim current due retry generation
+            Note over S,D: persists retry claim
+            S->>X: Reverify active match
+            X-->>S: Return verification outcome
+            alt Same current eligible match confirmed
+                S->>D: Conditionally confirm roster and reset interruption and retry state
+                Note over S,D: persists verified roster, cleared failure and next regular due time
+            else Further temporary failure within retry series
+                S->>D: Record failure without moving original deadline
+                Note over S,D: persists retry progression and existing first failure
+            else Retry series exhausted for active match
+                S->>D: Commit exhausted retry series and limited recovery due time
+                Note over S,D: persists exhausted attempt state and thirty-second recovery cadence, keeping original deadline
+            else Trusted terminal or contradictory result
+                S->>D: Invalidate affected roster immediately and stop or reschedule as eligible
+                Note over S,D: persists lifecycle or structural invalidation retaining high-water
+            else Obsolete generation or fully superseded match
+                S->>D: Preserve current selection and stop obsolete work when appropriate
+            end
+        end
+    end
+    V->>S: Read authorized current snapshot
+    alt Eligible same match recovered before expiry
+        S-->>V: Return normal eligible state
+        V-->>U: Resume regular display with still-valid local selection
+    else Eligible match confirmed after expiry or invalidation
+        S-->>V: Return newly eligible state
+        V-->>U: Restore team choices with lists closed
+    else Still unavailable
+        S-->>V: Return unavailable state with no expired roster
+        V-->>U: Keep choices hidden
+    end
+    Note over V,U: Postcondition: repeated failures never extend visibility and only a valid current confirmation restores eligibility
+```
+
+The exhausted active retry series transitions to durable limited recovery, as specified in ADR 0005. A permanent dead-letter termination for previously active work would contradict the accepted recovery strategy.
+
+### User story and acceptance criterion coverage
+
+| Requirement | Detailed runtime flow | Covered outcome or branch |
+|---|---|---|
+| US-01 | Discover and verify a known match | Discover via delivered event and verify through eligible gameplay or bounded exhaustion. |
+| US-02 | Inspect and dismiss desktop team panels / Select and dismiss mobile player lists | Inspect either complete source-ordered team and highlight linked player. |
+| US-03 | Read the authorized current snapshot | Join, reload or reopen during known gameplay without another event. |
+| US-04 | Inspect and dismiss desktop team panels / Select and dismiss mobile player lists | Independent local hover, tap, dismissal and reset. |
+| US-05 | Apply terminal outcomes and newer-match precedence | Clear terminal roster, prefer strictly newer confirmed match, resist old events. |
+| US-06 | Follow the effective channel link | Current saved association controls roster and old-player events cannot restore it. |
+| US-07 | Read the authorized current snapshot / Follow the effective channel link / Reject untrusted input and invalidate contradictory rosters / Bound temporary unavailability and recover known matches | Authorize channel reads and actions, reject input, enforce completeness and freshness. |
+| AC-01 | Discover and verify a known match | Eligible ongoing confirmation automatically exposes team choices. |
+| AC-01b | Discover and verify a known match | Preparation, temporary failure, retries, exhaustion, terminal outcome and later relevant event. |
+| AC-02 | Discover and verify a known match | Ordinary preparation and pre-game roster stay hidden without failure status. |
+| AC-03 | Inspect and dismiss desktop team panels | Initial left/right icons, lists closed. |
+| AC-03b | Inspect and dismiss desktop team panels | Matching edge, source order, five plain-text nicknames, linked-player highlight and panel width. |
+| AC-03c | Select and dismiss mobile player lists | Source-ordered selectors, five names, highlight and switch. |
+| AC-04 | Read the authorized current snapshot | Immediate entry, reload and reopen read through known match. |
+| AC-05 | Inspect and dismiss desktop team panels | Hover, move to panel, exit both, independent second viewer. |
+| AC-05b | Select and dismiss mobile player lists | Tap, switch, retap, dismiss, close and reopen independently. |
+| AC-06 | Apply terminal outcomes and newer-match precedence | Valid terminal event or details clears current roster including if later verification fails. |
+| AC-07 | Apply terminal outcomes and newer-match precedence | Duplicate, late or obsolete delivery and terminal guard. |
+| AC-07b | Apply terminal outcomes and newer-match precedence | Strictly newer gameplay start wins per player, otherwise preserve eligible selection. |
+| AC-08 | Follow the effective channel link | Unlink, replacement, failure, unknown-outcome reconciliation and isolation. |
+| AC-09 | Read the authorized current snapshot / Reject untrusted input and invalidate contradictory rosters | Deny unauthorized reads and mutations without exposing another channel's data. |
+| AC-10 | Reject untrusted input and invalidate contradictory rosters | Reject unauthenticated or malformed input, record safe reason and preserve state. |
+| AC-11 | Reject untrusted input and invalidate contradictory rosters | Reject partial or duplicate rosters, invalidate affected missing membership, restore only on eligibility. |
+| AC-12 | Bound temporary unavailability and recover known matches | Quiet empty state, compact desktop highlight status and opened mobile status. |
+| AC-12b | Bound temporary unavailability and recover known matches | Fixed grace, early invalidation, repeated failures and successful recovery. |
+| AC-13 | Read the authorized current snapshot / Follow the effective channel link | Independent link and player membership resolution, shared source order, per-channel highlight. |
+
+**Data-model handoff.** The runtime flows require lookup of normalized event identity, coalesced work by match and due/claim state, canonical match lifecycle and roster by match, ordered team membership, player selection and retained gameplay-start high-water by player, and current channel link by channel. Reads also need effective roster validity and freshness. Existing ADRs 0003–0005 govern transaction boundaries, retry/exhaustion and recovery. The exact schema and index selection follow in data-model. The generic participants map to the actors, extension frontend, EBS, shared store and external systems of §3 and §5.
+
+
 ## 7. Deployment view
 
 Run the existing EBS as one Uvicorn process with one writing worker and one persistent SQLite database file. The asynchronous match verification loop shares the EBS lifespan, its existing HTTPX client and SQLAlchemy session factory. Apply Alembic migrations before starting the process; register new metadata, preserve the existing channel table and prove upgrade/downgrade on a copy or temporary database before hosted use. Back up the state file and preserve terminal/high-water state across restarts. The web frontend builds three static entries from one Vite package: existing broadcaster configuration, desktop video overlay and mobile viewer. Twitch hosts the two viewer paths in their corresponding surfaces.
