@@ -345,7 +345,7 @@
         "extension/package-lock.json"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t15-render-config-read-and-denial.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T16",

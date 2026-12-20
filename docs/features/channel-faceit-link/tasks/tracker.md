@@ -20,7 +20,7 @@
 | T12 | [Serve authorized configuration read and preview API](t12-serve-read-and-preview-endpoints.md) | ports | Backend Lead | 8h | T11 | done | COMMIT |
 | T13 | [Serve authorized confirmation and conditional unlink API](t13-serve-confirm-and-unlink-endpoints.md) | ports | Backend Lead | 7h | T12 | done | COMMIT |
 | T14 | [Build typed extension API client and Twitch authorization lifecycle](t14-build-extension-api-and-auth-client.md) | ui | Frontend Lead | 7h | — | done | COMMIT |
-| T15 | [Compose configuration shell, state reader and access-denied views](t15-render-config-read-and-denial.md) | ui | Frontend Lead | 8h | T14 | todo | — |
+| T15 | [Compose configuration shell, state reader and access-denied views](t15-render-config-read-and-denial.md) | ui | Frontend Lead | 8h | T14 | done | COMMIT |
 | T16 | [Build nickname form and current eligible profile preview](t16-render-search-and-profile-preview.md) | ui | Frontend Lead | 7h | T15 | todo | — |
 | T17 | [Connect explicit confirmation, replacement and actual-state recovery](t17-confirm-and-reconcile-ui.md) | ui | Frontend Lead | 8h | T16 | todo | — |
 | T18 | [Implement identity-bound unlink dialog and stale-handling UI](t18-render-conditional-unlink-dialog.md) | ui | Frontend Lead | 6h | T17 | todo | — |

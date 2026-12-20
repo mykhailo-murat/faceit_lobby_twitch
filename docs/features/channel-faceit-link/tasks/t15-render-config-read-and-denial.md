@@ -9,8 +9,8 @@ files_hint: ["extension/src/config/main.tsx","extension/src/config/ChannelConfig
 owner: "Frontend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T15 — Compose configuration shell, state reader and access-denied views

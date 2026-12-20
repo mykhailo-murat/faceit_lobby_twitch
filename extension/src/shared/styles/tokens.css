@@ -4,6 +4,11 @@
   --space: 1rem;
   --font-family: system-ui, sans-serif;
   --heading-size: 1rem;
+  --border: #464649;
+  --accent: #bf94ff;
+  --control-surface: #303033;
+  --notice-surface: #252529;
+  --error-text: #ffb4ab;
 }
 
 body {
