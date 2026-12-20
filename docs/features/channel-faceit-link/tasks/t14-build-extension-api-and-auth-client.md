@@ -9,8 +9,8 @@ files_hint: ["extension/src/config/api.ts","extension/src/config/twitchAuthoriza
 owner: "Frontend Lead"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T14 — Build typed extension API client and Twitch authorization lifecycle

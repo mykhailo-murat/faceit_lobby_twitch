@@ -9,8 +9,8 @@ files_hint: ["extension/src/config/ChannelConfiguration.tsx","extension/src/conf
 owner: "Frontend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T17 — Connect explicit confirmation, replacement and actual-state recovery

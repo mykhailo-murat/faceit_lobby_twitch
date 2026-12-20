@@ -9,8 +9,8 @@ files_hint: ["backend/app/channels/__init__.py","backend/app/channels/routes.py"
 owner: "Backend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T12 — Serve authorized configuration read and preview API

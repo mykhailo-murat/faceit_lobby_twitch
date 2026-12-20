@@ -1,6 +1,16 @@
+import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ExtensionView } from '../shared/ui/ExtensionView'
+import { createChannelApi } from './api'
+import { ChannelConfiguration } from './ChannelConfiguration'
+import { subscribeToTwitchAuthorization, type AuthorizationContext } from './twitchAuthorization'
 
-createRoot(document.getElementById('root')!).render(
-  <ExtensionView title="FACEIT channel configuration" />,
-)
+const api = createChannelApi(import.meta.env.VITE_EBS_ORIGIN ??
+  (import.meta.env.DEV ? 'http://127.0.0.1:8000' : ''))
+
+function ConfigurationEntry() {
+  const [authorization, setAuthorization] = useState<AuthorizationContext | null>()
+  useEffect(() => subscribeToTwitchAuthorization(window.Twitch?.ext, setAuthorization), [])
+  return <ChannelConfiguration api={api} authorization={authorization} />
+}
+
+createRoot(document.getElementById('root')!).render(<ConfigurationEntry />)

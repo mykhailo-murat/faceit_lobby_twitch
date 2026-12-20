@@ -17,7 +17,7 @@
         "backend/tests/test_migrations.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t01-promote-channel-link-migration.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T2",
@@ -41,7 +41,7 @@
         "backend/tests/test_channel_repository.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t02-map-and-upsert-channel-link.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T3",
@@ -62,7 +62,7 @@
         "backend/tests/test_channel_repository.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t03-condition-channel-unlink.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T4",
@@ -81,7 +81,7 @@
         "backend/tests/test_channel_authorization.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t04-verify-twitch-owner-token.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T5",
@@ -101,7 +101,7 @@
         "backend/tests/test_channel_selection.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t05-sign-and-verify-preview-proof.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T6",
@@ -125,7 +125,7 @@
         "backend/tests/test_faceit_client.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t06-bound-faceit-profile-adapter.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T7",
@@ -142,7 +142,7 @@
         "backend/tests/test_channel_rate_limit.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t07-enforce-channel-verification-quota.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T8",
@@ -166,7 +166,7 @@
         "backend/tests/test_channel_service.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t08-resolve-eligible-profile-preview.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T9",
@@ -191,7 +191,7 @@
         "backend/tests/test_channel_service.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t09-confirm-or-replace-link.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T10",
@@ -215,7 +215,7 @@
         "backend/tests/test_channel_service.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t10-load-and-unlink-channel-state.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T11",
@@ -237,7 +237,7 @@
         "backend/tests/test_health.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t11-wire-config-service-lifecycle.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T12",
@@ -265,7 +265,7 @@
         "backend/tests/test_channel_api.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t12-serve-read-and-preview-endpoints.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T13",
@@ -291,7 +291,7 @@
         "backend/tests/test_channel_api.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t13-serve-confirm-and-unlink-endpoints.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T14",
@@ -313,7 +313,7 @@
         "extension/config.html"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t14-build-extension-api-and-auth-client.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T15",
@@ -345,7 +345,7 @@
         "extension/package-lock.json"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t15-render-config-read-and-denial.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T16",
@@ -371,7 +371,7 @@
         "extension/src/config/ChannelConfiguration.test.tsx"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t16-render-search-and-profile-preview.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T17",
@@ -397,7 +397,7 @@
         "extension/src/config/ChannelConfiguration.test.tsx"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t17-confirm-and-reconcile-ui.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T18",
@@ -421,7 +421,7 @@
         "extension/src/config/ChannelConfiguration.test.tsx"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t18-render-conditional-unlink-dialog.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T19",
@@ -445,7 +445,7 @@
         "backend/tests/test_channel_performance.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t19-verify-backend-integrated-acceptance.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T20",
@@ -471,7 +471,7 @@
         "CLAUDE.md"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t20-verify-config-end-to-end-and-hosted-checks.md",
-      "status": "todo"
+      "status": "done"
     }
   ]
 }

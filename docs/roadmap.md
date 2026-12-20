@@ -1,6 +1,6 @@
 ---
 status: living
-updated_at: "2026-12-19"
+updated_at: "2026-12-20"
 ---
 
 # Roadmap — faceit-lobby-twitch
@@ -17,7 +17,7 @@ A publicly installable Twitch extension lets a broadcaster link a FACEIT profile
 |---|---|---|:---:|---|
 | 1 | Establish the scaffold. The backend boots, both Twitch views build, and local checks and SQLite migrations run. [Scaffold tasks](features/_scaffold/) | [Architecture map § Stack](architecture-map.md#stack) | S | shipped |
 | 2 | Verify baseline FACEIT matchmaking for pre-enrolled players. Real webhook events identify new matches before game start, match details return both rosters, and statistics become available after completion. [Verification increment](features/faceit-match-verification/) | [Idea brief § 7. Recommendation](idea-brief.md#7-recommendation) and [verification evidence](faceit-verification.md#first-verified-faceit-delivery) | M | shipped |
-| 3 | Link a FACEIT profile once (`channel-faceit-link`). A broadcaster enters a nickname in the configuration view, the backend resolves its FACEIT player ID, and the channel association survives a restart. [Feature specification](features/channel-faceit-link/) | [Idea brief § 3. Users](idea-brief.md#3-users) and [development decision](faceit-verification.md#development-sequencing-decision) | M | spec'd |
+| 3 | Link a FACEIT profile once (`channel-faceit-link`). A broadcaster enters a nickname in the configuration view, the backend resolves its FACEIT player ID, and the channel association survives a restart. [Feature specification](features/channel-faceit-link/) | [Idea brief § 3. Users](idea-brief.md#3-users) and [development decision](faceit-verification.md#development-sequencing-decision) | M | shipped |
 | 4 | Show both teams in the Twitch player. Webhook events update the linked broadcaster's current match, viewers see the ten nicknames from game start, and the roster clears at match end. Develop and test with pre-enrolled players. | [Idea brief § 2. Problem](idea-brief.md#2-problem) and [verification evidence](faceit-verification.md#first-verified-faceit-delivery) | M | idea |
 | 5 | Inspect historical player stats. Each viewer can open a player's FACEIT stats independently inside the overlay. | [Idea brief § 2. Problem](idea-brief.md#2-problem) and [§ 5. Out of scope](idea-brief.md#5-out-of-scope) | S | idea |
 | 6 | Verify and complete coverage for regular matchmaking, clubs, and tournaments, including mid-match recovery, missed events, and consecutive matches. | [Idea brief § 8. Open questions](idea-brief.md#8-open-questions) and [remaining evidence](faceit-verification.md#evidence-still-required) | M | idea |
@@ -25,7 +25,7 @@ A publicly installable Twitch extension lets a broadcaster link a FACEIT profile
 | 8 | Verify and release the public Twitch extension. Exercise independent viewer interactions and delayed video in hosted testing, submit for Twitch review, and make the approved extension publicly installable. | [Idea brief § 3. Users](idea-brief.md#3-users), [§ 6. Risks](idea-brief.md#6-risks), and [§ 8. Open questions](idea-brief.md#8-open-questions) | M | idea |
 | 9 | Show current-match player stats → see [Not yet specified](#not-yet-specified). | [Idea brief § 5. Out of scope](idea-brief.md#5-out-of-scope) and [§ 8. Open questions](idea-brief.md#8-open-questions) | fog | idea |
 
-The current feature is **Link a FACEIT profile once** (`channel-faceit-link`), with an approved and reviewed specification. Its next stage is clarification. Steps 3–6 are available for development with pre-enrolled test players. Public release depends on self-serve enrollment and verification of coverage across all three match types.
+**Link a FACEIT profile once** (`channel-faceit-link`) completed implementation, review and local ship verification. The next development increment is step 4, Show both teams in the Twitch player, using pre-enrolled test players. Hosted Twitch acceptance for channel configuration remains pending. Public release depends on self-serve enrollment and verification of coverage across all three match types.
 
 ## Not yet specified
 
@@ -88,7 +88,7 @@ flowchart LR
 |:---:|---|---|---|
 | 1 | 1 (complete) | `backend/`, `extension/` | 2 |
 | 2 | 2 (complete) | `backend/app/integrations/faceit/`, `docs/faceit-verification.md` | 3 |
-| 3 | 3 (spec'd) | `backend/app/channels/`, `extension/src/config/` | 4, 7 |
+| 3 | 3 (complete for local development) | `backend/app/channels/`, `extension/src/config/` | 4, 7 |
 | 4 | 4 | `backend/app/matches/`, `backend/app/integrations/faceit/`, `extension/src/viewer/` | 5, 6 |
 | 5 | 5, 6 | 5: `backend/app/integrations/faceit/player_stats.py` (new), `extension/src/viewer/`; 6: `backend/app/integrations/faceit/probe.py`, `backend/app/integrations/faceit/webhook_probe.py`, `docs/faceit-verification.md` | 8 after 7 |
 | 6 (conditional) | 7 | `backend/app/channels/`, `backend/app/integrations/faceit/`, `extension/src/config/` (final scope after access verification) | 8 |
@@ -102,3 +102,4 @@ Research for step 7 can proceed alongside development. Its implementation and th
 |---|---|---|
 | Establish the scaffold | 2026-12-16 | `d6165dc` scaffold commit, [tasks](features/_scaffold/) |
 | Verify baseline FACEIT matchmaking | 2026-12-19 | `c25b3e3` prototype commit, [verification evidence](faceit-verification.md) |
+| Link a FACEIT profile once | 2026-12-20 | [Changelog](features/channel-faceit-link/CHANGELOG.md), [local verification](features/channel-faceit-link/verification.md), [PR #1](https://github.com/mykhailo-murat/faceit_lobby_twitch/pull/1) |

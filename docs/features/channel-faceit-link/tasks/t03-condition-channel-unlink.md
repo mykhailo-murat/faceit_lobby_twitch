@@ -9,8 +9,8 @@ files_hint: ["backend/app/channels/repository.py","backend/tests/test_channel_re
 owner: "Backend Lead"
 estimate: "4h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T3 — Implement identity-bound conditional unlink

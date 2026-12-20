@@ -9,8 +9,8 @@ files_hint: ["backend/app/integrations/faceit/client.py","backend/pyproject.toml
 owner: "Backend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T6 — Implement bounded async FACEIT profile verification

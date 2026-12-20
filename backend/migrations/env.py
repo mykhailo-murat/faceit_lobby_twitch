@@ -1,6 +1,7 @@
 from alembic import context
 from sqlalchemy import create_engine, pool
 
+from app.channels import models  # noqa: F401 -- register channel tables
 from app.db import Base, get_database_url
 
 database_url = context.config.attributes.get("database_url", get_database_url())
