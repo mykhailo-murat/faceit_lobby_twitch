@@ -347,7 +347,6 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
       {!unknownOutcome && <button onClick={() => void load()}>Retry</button>}</>}
   </>
 
-
   return <>
     {resultNotice}
     {actionNotice && <StatusNotice error={actionError}>{actionNotice}</StatusNotice>}
@@ -357,7 +356,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
       <StatusNotice>{enrollment}</StatusNotice>
       <div className={styles.actions}>
         <button ref={changeRef} disabled={mutationPending || removal !== null} onClick={() => { clearSelection(); setActionNotice(''); setEditing(true) }}>Change profile</button>
-<button ref={unlinkRef} disabled={mutationPending || removal !== null} onClick={openRemoval}>Unlink</button>
+        <button ref={unlinkRef} disabled={mutationPending || removal !== null} onClick={openRemoval}>Unlink</button>
       </div>
     </section> : <StatusNotice>No FACEIT profile linked.</StatusNotice>}
     {(!link || editing) && !removal && <section className={styles.section} aria-label={link ? 'Change profile' : 'Link profile'}>

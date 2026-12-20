@@ -20,6 +20,19 @@ const statuses = {
   storage_read_failed: 500, storage_write_failed: 500, stale_unlink: 409,
 } as const
 
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
+
+const authenticationErrors = ['invalid_token', 'access_denied']
+const providerErrors = ['profile_not_found', 'rate_limit_exceeded', 'provider_rate_limited',
+  'provider_invalid_response', 'provider_unavailable', 'provider_timeout']
+const operationErrors: Record<Method, readonly string[]> = {
+  GET: [...authenticationErrors, 'storage_read_failed'],
+  POST: [...authenticationErrors, ...providerErrors, 'invalid_request', 'invalid_nickname'],
+  PUT: [...authenticationErrors, ...providerErrors, 'invalid_request', 'invalid_preview',
+    'preview_expired', 'cs2_required', 'player_id_mismatch', 'storage_write_failed'],
+  DELETE: [...authenticationErrors, 'invalid_request', 'storage_write_failed', 'stale_unlink'],
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly code: string,
@@ -79,12 +92,13 @@ function parsePreview(value: unknown): Preview | null {
   return null
 }
 
-function parseError(value: unknown, response: Response, context: AuthorizationContext): ApiError | null {
+function parseError(value: unknown, response: Response, context: AuthorizationContext, method: Method): ApiError | null {
   if (!record(value) || !record(value.detail)) return null
   const { code, message, details } = value.detail
   if (!nonempty(code) || !nonempty(message) || !code.startsWith('channel_links.')) return null
   const name = code.slice('channel_links.'.length)
-  if (!Object.hasOwn(statuses, name) || statuses[name as keyof typeof statuses] !== response.status) return null
+  if (!operationErrors[method].includes(name) || !Object.hasOwn(statuses, name) ||
+      statuses[name as keyof typeof statuses] !== response.status) return null
   const retryHeader = response.headers.get('Retry-After')
   const retryAfter = retryHeader && /^\d+$/.test(retryHeader) ? Number(retryHeader) : undefined
   if (name === 'stale_unlink') {
@@ -95,7 +109,7 @@ function parseError(value: unknown, response: Response, context: AuthorizationCo
 }
 
 export function createChannelApi(origin: string, fetcher: typeof fetch = fetch): ChannelApi {
-  async function request(context: AuthorizationContext, method: string, suffix = '', body?: object) {
+  async function request(context: AuthorizationContext, method: Method, suffix = '', body?: object) {
     const mutation = method === 'PUT' || method === 'DELETE'
     const ambiguous = () => new ApiError(
       mutation ? 'unknown_result' : 'request_failed', 'Could not establish the operation result.', mutation,
@@ -111,19 +125,23 @@ export function createChannelApi(origin: string, fetcher: typeof fetch = fetch):
     }
     let response: Response
     let value: unknown
+    const controller = new AbortController()
+    const timer = setTimeout(() => controller.abort(), 15_000)
     try {
       response = await fetcher(base.origin + '/api/v1/channels/' + encodeURIComponent(context.channelId) +
         '/faceit-link' + suffix, {
         method, headers: { Authorization: 'Bearer ' + context.token,
           ...(body ? { 'Content-Type': 'application/json' } : {}) },
-        ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store', redirect: 'error',
+        ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store', redirect: 'error', signal: controller.signal,
       })
       value = await response.json()
     } catch {
       throw ambiguous()
+    } finally {
+      clearTimeout(timer)
     }
     if (response.status !== 200) {
-      throw parseError(value, response, context) ?? ambiguous()
+      throw parseError(value, response, context, method) ?? ambiguous()
     }
     const parsed = method === 'POST' ? parsePreview(value) : parseState(value, context.channelId, method)
     if (!parsed) throw ambiguous()
@@ -133,9 +151,14 @@ export function createChannelApi(origin: string, fetcher: typeof fetch = fetch):
   return {
     read: (context) => request(context, 'GET') as Promise<LinkState>,
     preview: (context, nickname) => request(context, 'POST', '/preview', { nickname }) as Promise<Preview>,
-    confirm: (context, playerId, proof) => request(context, 'PUT', '', {
-      faceit_player_id: playerId, preview_proof: proof,
-    }) as Promise<LinkState>,
+    confirm: async (context, playerId, proof) => {
+      const result = await request(context, 'PUT', '', {
+        faceit_player_id: playerId, preview_proof: proof,
+      }) as LinkState
+      if (result.link?.faceit_player_id !== playerId)
+        throw new ApiError('unknown_result', 'Could not establish the operation result.', true)
+      return result
+    },
     unlink: (context, playerId) => request(context, 'DELETE',
       '?expected_player_id=' + encodeURIComponent(playerId)) as Promise<LinkState>,
   }

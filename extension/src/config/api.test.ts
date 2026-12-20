@@ -45,3 +45,19 @@ test('distinguishes confirmed errors, stale link and unknown mutations', async (
   await expect(api.confirm(context, 'p', 'proof')).rejects.toBeInstanceOf(ApiError)
   expect(fetcher).toHaveBeenCalledTimes(4)
 })
+
+
+test('unexpected contract errors and mismatched committed identity are ambiguous mutations', async () => {
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ detail: {
+      code: 'channel_links.storage_read_failed', message: 'Unexpected read failure',
+    } }, { status: 500 }))
+    .mockResolvedValueOnce(Response.json({ detail: {
+      code: 'channel_links.provider_rate_limited', message: 'Unexpected unlink failure',
+    } }, { status: 429 }))
+    .mockResolvedValueOnce(Response.json({ link }))
+  const api = createChannelApi('https://ebs.example.test', fetcher)
+  await expect(api.confirm(context, 'p', 'proof')).rejects.toMatchObject({ unknown: true })
+  await expect(api.unlink(context, 'p')).rejects.toMatchObject({ unknown: true })
+  await expect(api.confirm(context, 'different', 'proof')).rejects.toMatchObject({ unknown: true })
+})

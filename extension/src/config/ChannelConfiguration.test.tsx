@@ -230,3 +230,49 @@ test('lost unlink response reconciles without repeating removal', async () => {
   expect(screen.queryByText('Profile unlinked.')).toBeNull()
   expect(api.unlink).toHaveBeenCalledTimes(1)
 })
+
+
+test('expiry removes a preview, but an already pending confirmation handles its result', async () => {
+  vi.useFakeTimers()
+  try {
+    const api = client()
+    vi.mocked(api.read).mockResolvedValue({ link })
+    const expires = () => ({ ...eligible, preview_expires_at: new Date(Date.now() + 1000).toISOString() })
+    vi.mocked(api.preview).mockImplementation(async () => expires())
+    let finish!: (state: LinkState) => void
+    vi.mocked(api.confirm).mockImplementation(() => new Promise(resolve => { finish = resolve }))
+    await act(async () => { render(<ChannelConfiguration api={api} authorization={auth} />) })
+    fireEvent.click(screen.getByRole('button', { name: 'Change profile' }))
+    fireEvent.change(screen.getByLabelText('FACEIT nickname'), { target: { value: 'Candidate' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Search' })) })
+    expect(screen.getByText('Candidate')).toBeTruthy()
+    await act(async () => { vi.advanceTimersByTime(1001) })
+    expect(screen.queryByText('Candidate')).toBeNull()
+    expect(screen.getByText('Search again to select a current profile.')).toBeTruthy()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Search' })) })
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm profile' }))
+    await act(async () => { vi.advanceTimersByTime(1001) })
+    expect(screen.getByText('Verifying and saving…')).toBeTruthy()
+    await act(async () => finish({ link: confirmed }))
+    expect(screen.getByText('Profile saved.')).toBeTruthy()
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('known unlink failure preserves the saved link and requires a fresh explicit retry', async () => {
+  const api = client()
+  vi.mocked(api.read).mockResolvedValue({ link })
+  vi.mocked(api.unlink).mockRejectedValueOnce(new ApiError('channel_links.storage_write_failed', 'Failed'))
+    .mockResolvedValueOnce({ link: null })
+  render(<ChannelConfiguration api={api} authorization={auth} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Unlink' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Unlink profile' }))
+  expect(await screen.findByText('Unlink failed. Confirm removal again to retry.')).toBeTruthy()
+  expect(screen.getByText('FixturePlayer')).toBeTruthy()
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(api.unlink).toHaveBeenCalledTimes(1)
+  fireEvent.click(screen.getByRole('button', { name: 'Unlink' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Unlink profile' }))
+  expect(await screen.findByText('Profile unlinked.')).toBeTruthy()
+})

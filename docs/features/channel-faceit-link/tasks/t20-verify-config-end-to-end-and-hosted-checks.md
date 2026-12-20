@@ -9,8 +9,8 @@ files_hint: ["extension/src/config/ChannelConfiguration.acceptance.test.tsx","do
 owner: "QA Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T20 — Verify full configuration journey and record acceptance evidence
