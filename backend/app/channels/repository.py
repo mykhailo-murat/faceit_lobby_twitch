@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 
+from sqlalchemy import delete
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -41,3 +42,12 @@ class ChannelLinkRepository:
         with self._sessions.begin() as session:
             session.execute(statement)
         return profile
+
+
+    def unlink(self, channel_id: str, expected_player_id: str) -> SavedProfile | None:
+        with self._sessions.begin() as session:
+            session.execute(delete(ChannelLink).where(
+                ChannelLink.twitch_channel_id == channel_id,
+                ChannelLink.faceit_player_id == expected_player_id,
+            ))
+            return self._profile(session.get(ChannelLink, channel_id))
