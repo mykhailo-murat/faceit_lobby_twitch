@@ -9,8 +9,8 @@ files_hint: ["backend/app/channels/models.py","backend/app/channels/repository.p
 owner: "Backend Lead"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T2 — Map the channel-link entity and persist atomic upserts
