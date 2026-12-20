@@ -166,7 +166,7 @@
         "backend/tests/test_channel_service.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t08-resolve-eligible-profile-preview.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T9",

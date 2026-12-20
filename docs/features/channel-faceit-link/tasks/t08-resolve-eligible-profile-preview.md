@@ -9,8 +9,8 @@ files_hint: ["backend/app/channels/service.py","backend/tests/test_channel_servi
 owner: "Backend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T8 — Orchestrate nickname lookup and eligible preview issuance

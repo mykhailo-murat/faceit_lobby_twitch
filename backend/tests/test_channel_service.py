@@ -1,0 +1,74 @@
+import asyncio
+
+import pytest
+from sqlalchemy import URL, create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.channels.models import ChannelLink
+from app.channels.rate_limit import VerificationQuota
+from app.channels.repository import ChannelLinkRepository, SavedProfile
+from app.channels.selection import PreviewProofs
+from app.integrations.faceit.client import ProviderError, VerifiedProfile
+
+
+class Profiles:
+    def __init__(self):
+        self.calls = []
+        self.result = VerifiedProfile("p", "Canonical", "https://www.faceit.com/en/players/Canonical", True)
+
+    async def lookup(self, nickname):
+        self.calls.append(("nickname", nickname))
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+    async def revalidate(self, player_id):
+        self.calls.append(("id", player_id))
+        if isinstance(self.result, Exception):
+            raise self.result
+        return self.result
+
+
+@pytest.fixture
+def resources(tmp_path):
+    engine = create_engine(URL.create("sqlite", database=str(tmp_path / "links.db")))
+    ChannelLink.__table__.create(engine)
+    repo = ChannelLinkRepository(sessionmaker(engine))
+    prior = SavedProfile("old", "Old", "https://www.faceit.com/en/players/Old")
+    repo.save("a", prior)
+    provider = Profiles()
+    proofs = PreviewProofs(b"fixture-preview-secret-for-tests!")
+    quota = VerificationQuota()
+    try:
+        yield repo, prior, provider, proofs, quota
+    finally:
+        engine.dispose()
+
+
+def test_lookup_only_issues_proof_for_current_eligible_profile(resources):
+    from app.channels.service import ChannelLinkService
+
+    repo, prior, provider, proofs, quota = resources
+    service = ChannelLinkService(provider, proofs, quota, repo)
+    result = asyncio.run(service.preview("a", "  Canonical  "))
+    assert provider.calls == [("nickname", "Canonical")]
+    assert result.profile == provider.result
+    proofs.verify(result.proof.token, "a", "p")
+    assert repo.get("a") == prior
+    provider.result = VerifiedProfile("p", "Canonical", provider.result.profile_url, False)
+    assert asyncio.run(service.preview("a", "Canonical")).proof is None
+    assert repo.get("a") == prior
+
+
+def test_empty_and_provider_failure_do_not_write(resources):
+    from app.channels.service import ChannelLinkService, ChannelServiceError
+
+    repo, prior, provider, proofs, quota = resources
+    service = ChannelLinkService(provider, proofs, quota, repo)
+    with pytest.raises(ChannelServiceError, match="invalid_nickname"):
+        asyncio.run(service.preview("a", "  "))
+    assert provider.calls == []
+    provider.result = ProviderError("provider_unavailable")
+    with pytest.raises(ProviderError, match="provider_unavailable"):
+        asyncio.run(service.preview("a", "Canonical"))
+    assert repo.get("a") == prior
