@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.channels import router as channels_router
 from app.channels.authorization import TwitchAuthorization
+from app.channels.errors import register_channel_errors
 from app.channels.rate_limit import VerificationQuota
 from app.channels.repository import ChannelLinkRepository
 from app.channels.selection import PreviewProofs
@@ -60,6 +61,7 @@ def create_app(database_url: str | URL | None = None, *,
         allow_headers=["Authorization", "Content-Type"],
         expose_headers=["Retry-After", "WWW-Authenticate"],
     )
+    register_channel_errors(app)
     app.include_router(channels_router)
     app.include_router(matches_router)
 

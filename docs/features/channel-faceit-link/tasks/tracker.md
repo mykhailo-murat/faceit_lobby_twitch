@@ -17,7 +17,7 @@
 | T9 | [Revalidate selected identity and commit channel association](t09-confirm-or-replace-link.md) | app | Backend Lead | 7h | T2, T8 | done | COMMIT |
 | T10 | [Expose channel-scoped read and conditional unlink use cases](t10-load-and-unlink-channel-state.md) | app | Backend Lead | 4h | T3, T9 | done | COMMIT |
 | T11 | [Wire channel configuration resources and protected service settings](t11-wire-config-service-lifecycle.md) | wiring | Backend Lead | 6h | T10 | done | COMMIT |
-| T12 | [Serve authorized configuration read and preview API](t12-serve-read-and-preview-endpoints.md) | ports | Backend Lead | 8h | T11 | todo | — |
+| T12 | [Serve authorized configuration read and preview API](t12-serve-read-and-preview-endpoints.md) | ports | Backend Lead | 8h | T11 | done | COMMIT |
 | T13 | [Serve authorized confirmation and conditional unlink API](t13-serve-confirm-and-unlink-endpoints.md) | ports | Backend Lead | 7h | T12 | todo | — |
 | T14 | [Build typed extension API client and Twitch authorization lifecycle](t14-build-extension-api-and-auth-client.md) | ui | Frontend Lead | 7h | — | todo | — |
 | T15 | [Compose configuration shell, state reader and access-denied views](t15-render-config-read-and-denial.md) | ui | Frontend Lead | 8h | T14 | todo | — |

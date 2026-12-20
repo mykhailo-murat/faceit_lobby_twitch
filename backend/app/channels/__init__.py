@@ -1,5 +1,5 @@
 """Routes for broadcaster channel associations."""
 
-from fastapi import APIRouter
+from app.channels.routes import router
 
-router = APIRouter(prefix="/channels")
+__all__ = ["router"]
