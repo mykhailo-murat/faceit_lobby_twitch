@@ -70,10 +70,11 @@ def _parse_profile(data: object, expected: str | None) -> VerifiedProfile:
 
 class FaceitClient:
     def __init__(self, http: httpx.AsyncClient, api_key: str,
-                 base_url: str = "https://open.faceit.com/data/v4", deadline: float = 10) -> None:
+                 base_url: str = "https://open.faceit.com/data/v4", deadline: float = 9.9) -> None:
         self._http = http
         self._api_key = api_key
         self._base_url = base_url.rstrip("/")
+        # Leave time for cancellation and error delivery within the ten-second SLA.
         self._deadline = deadline
 
     async def lookup(self, nickname: str) -> VerifiedProfile:

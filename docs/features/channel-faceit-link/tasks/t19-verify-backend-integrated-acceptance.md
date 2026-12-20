@@ -9,8 +9,8 @@ files_hint: ["backend/tests/test_channel_acceptance.py","backend/tests/test_chan
 owner: "QA Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T19 — Exercise backend authorization, concurrency and persistence acceptance
