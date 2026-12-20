@@ -107,3 +107,43 @@ def test_failed_revalidation_preserves_saved_state(resources, result):
     with pytest.raises((ProviderError, ChannelServiceError)):
         asyncio.run(service.confirm("a", "p", proof.token))
     assert repo.get("a") == prior
+
+
+def test_read_and_conditional_unlink_without_provider(resources):
+    from app.channels.service import ChannelLinkService
+
+    repo, prior, provider, proofs, quota = resources
+    service = ChannelLinkService(provider, proofs, quota, repo)
+    assert asyncio.run(service.read("a")) == prior
+    assert asyncio.run(service.read("missing")) is None
+    assert asyncio.run(service.unlink("a", "different")) == prior
+    assert asyncio.run(service.unlink("a", "old")) is None
+    assert asyncio.run(service.read("a")) is None
+    assert provider.calls == []
+
+
+def test_confirmed_storage_failures_leave_saved_state(resources):
+    from sqlalchemy import event
+    from sqlalchemy.exc import OperationalError
+
+    from app.channels.service import ChannelLinkService, ChannelServiceError
+
+    repo, prior, provider, proofs, quota = resources
+    service = ChannelLinkService(provider, proofs, quota, repo)
+    engine = repo._sessions.kw["bind"]
+
+    def fail(_conn, _cursor, statement, _parameters, _context, _executemany):
+        if statement.lstrip().upper().startswith(("SELECT", "DELETE", "INSERT")):
+            raise OperationalError(statement, {}, Exception("fixture failure"))
+
+    event.listen(engine, "before_cursor_execute", fail)
+    try:
+        with pytest.raises(ChannelServiceError, match="storage_read_failed"):
+            asyncio.run(service.read("a"))
+        with pytest.raises(ChannelServiceError, match="storage_write_failed"):
+            asyncio.run(service.unlink("a", "old"))
+        with pytest.raises(ChannelServiceError, match="storage_write_failed"):
+            asyncio.run(service.confirm("a", "p", proofs.issue("a", "p").token))
+    finally:
+        event.remove(engine, "before_cursor_execute", fail)
+    assert repo.get("a") == prior

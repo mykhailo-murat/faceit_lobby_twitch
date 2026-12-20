@@ -215,7 +215,7 @@
         "backend/tests/test_channel_service.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t10-load-and-unlink-channel-state.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T11",

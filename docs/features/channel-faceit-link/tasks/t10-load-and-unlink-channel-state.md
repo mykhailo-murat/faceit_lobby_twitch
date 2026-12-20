@@ -9,8 +9,8 @@ files_hint: ["backend/app/channels/service.py","backend/tests/test_channel_servi
 owner: "Backend Lead"
 estimate: "4h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T10 — Expose channel-scoped read and conditional unlink use cases

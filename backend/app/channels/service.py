@@ -50,3 +50,16 @@ class ChannelLinkService:
             return await asyncio.to_thread(self._repository.save, channel_id, saved)
         except SQLAlchemyError:
             raise ChannelServiceError("storage_write_failed") from None
+
+
+    async def read(self, channel_id: str) -> SavedProfile | None:
+        try:
+            return await asyncio.to_thread(self._repository.get, channel_id)
+        except SQLAlchemyError:
+            raise ChannelServiceError("storage_read_failed") from None
+
+    async def unlink(self, channel_id: str, expected_player_id: str) -> SavedProfile | None:
+        try:
+            return await asyncio.to_thread(self._repository.unlink, channel_id, expected_player_id)
+        except SQLAlchemyError:
+            raise ChannelServiceError("storage_write_failed") from None
