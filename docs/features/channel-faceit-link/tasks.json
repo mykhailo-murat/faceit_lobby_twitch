@@ -17,7 +17,7 @@
         "backend/tests/test_migrations.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t01-promote-channel-link-migration.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T2",

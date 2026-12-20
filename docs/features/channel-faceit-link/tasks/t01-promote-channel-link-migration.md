@@ -9,8 +9,8 @@ files_hint: ["docs/features/channel-faceit-link/migrations/01_create_channel_lin
 owner: "Backend Lead"
 estimate: "4h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T1 — Promote and verify the channel-link Alembic migration
