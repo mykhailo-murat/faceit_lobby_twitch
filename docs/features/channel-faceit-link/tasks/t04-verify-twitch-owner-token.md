@@ -9,8 +9,8 @@ files_hint: ["backend/app/channels/authorization.py","backend/pyproject.toml","b
 owner: "Backend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T4 — Verify Twitch extension owner JWT and derive channel scope

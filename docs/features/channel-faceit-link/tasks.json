@@ -81,7 +81,7 @@
         "backend/tests/test_channel_authorization.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t04-verify-twitch-owner-token.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T5",
