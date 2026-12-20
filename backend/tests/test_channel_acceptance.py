@@ -4,6 +4,7 @@ import os
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from threading import Event
 
 import httpx
 import jwt
@@ -63,13 +64,15 @@ def confirm(client, channel, selection):
 def test_concurrent_commits_restart_stale_unlink_and_authorization(tmp_path):
     url = database(tmp_path)
     calls = []
-    later = ["second"]
+    entered: dict[str, Event] = {}
+    release: dict[str, Event] = {}
 
     async def provider(request):
         player = request.url.params.get("nickname") or request.url.path.rsplit("/", 1)[-1]
         calls.append(player)
-        if not request.url.params and player == later[0]:
-            await asyncio.sleep(0.07)
+        if not request.url.params and player in release:
+            entered[player].set()
+            assert await asyncio.to_thread(release[player].wait, 5), "Confirmation gate was not released"
         return httpx.Response(200, json=provider_profile(player))
 
     def app():
@@ -93,14 +96,28 @@ def test_concurrent_commits_restart_stale_unlink_and_authorization(tmp_path):
         assert client.get(endpoint("a"), headers=headers("a")).json()["link"] == a
         first = preview(client, "a", "first")
         second = preview(client, "a", "second")
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            futures = [executor.submit(confirm, client, "a", selection) for selection in (first, second)]
-            assert {future.result()["faceit_player_id"] for future in futures} == {"first", "second"}
-        assert client.get(endpoint("a"), headers=headers("a")).json()["link"]["faceit_player_id"] == "second"
-        later[0] = "first"
-        with ThreadPoolExecutor(max_workers=2) as executor:
-            futures = [executor.submit(confirm, client, "a", selection) for selection in (first, second)]
-            assert {future.result()["faceit_player_id"] for future in futures} == {"first", "second"}
+        selections = {"first": first, "second": second}
+        for early, late in (("first", "second"), ("second", "first")):
+            entered.update((player, Event()) for player in selections)
+            release.update((player, Event()) for player in selections)
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                futures = {player: executor.submit(confirm, client, "a", selection)
+                           for player, selection in selections.items()}
+                try:
+                    assert all(gate.wait(5) for gate in entered.values())
+                    release[early].set()
+                    early_link = futures[early].result(timeout=5)
+                    assert early_link["faceit_player_id"] == early
+                    assert client.get(endpoint("a"), headers=headers("a")).json()["link"] == early_link
+                    release[late].set()
+                    final_link = futures[late].result(timeout=5)
+                    assert final_link["faceit_player_id"] == late
+                    assert client.get(endpoint("a"), headers=headers("a")).json()["link"] == final_link
+                finally:
+                    for gate in release.values():
+                        gate.set()
+            entered.clear()
+            release.clear()
         stale = client.delete(endpoint("a"), headers=headers("a"), params={"expected_player_id": "shared"})
         assert stale.status_code == 409
         assert stale.json()["detail"]["details"]["current_link"]["faceit_player_id"] == "first"

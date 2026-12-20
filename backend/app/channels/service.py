@@ -4,7 +4,11 @@ from dataclasses import dataclass
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.channels.rate_limit import VerificationQuota
-from app.channels.repository import ChannelLinkRepository, SavedProfile
+from app.channels.repository import (
+    ChannelLinkRepository,
+    ConfirmedWriteError,
+    SavedProfile,
+)
 from app.channels.selection import PreviewProof, PreviewProofs
 from app.integrations.faceit.client import FaceitClient, VerifiedProfile
 
@@ -31,6 +35,10 @@ class ChannelLinkService:
         nickname = nickname.strip()
         if not nickname:
             raise ChannelServiceError("invalid_nickname")
+        try:
+            nickname.encode("utf-8")
+        except UnicodeError:
+            raise ChannelServiceError("invalid_nickname") from None
         self._quota.reserve(channel_id)
         profile = await self._provider.lookup(nickname)
         proof = self._proofs.issue(channel_id, profile.player_id) if profile.cs2_eligible else None
@@ -48,7 +56,7 @@ class ChannelLinkService:
         saved = SavedProfile(profile.player_id, profile.nickname, profile.profile_url)
         try:
             return await asyncio.to_thread(self._repository.save, channel_id, saved)
-        except SQLAlchemyError:
+        except ConfirmedWriteError:
             raise ChannelServiceError("storage_write_failed") from None
 
 
@@ -61,5 +69,5 @@ class ChannelLinkService:
     async def unlink(self, channel_id: str, expected_player_id: str) -> SavedProfile | None:
         try:
             return await asyncio.to_thread(self._repository.unlink, channel_id, expected_player_id)
-        except SQLAlchemyError:
+        except ConfirmedWriteError:
             raise ChannelServiceError("storage_write_failed") from None

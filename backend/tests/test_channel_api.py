@@ -1,4 +1,5 @@
 import base64
+import json
 import time
 from pathlib import Path
 
@@ -8,7 +9,8 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from fastapi.testclient import TestClient
-from sqlalchemy import URL
+from sqlalchemy import URL, event, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.channels.settings import ChannelSettings
 from app.main import create_app
@@ -39,6 +41,19 @@ def api(tmp_path):
         if nickname == "limit":
             return httpx.Response(429, headers={"Retry-After": "8"})
         player = "q" if nickname == "Second" or request.url.path.endswith("/q") else "p"
+        if nickname in {"malformed-unicode", "malformed-cs2", "uppercase-host"}:
+            profile = {
+                "player_id": "p", "nickname": "Canonical",
+                "faceit_url": "https://www.faceit.com/en/players/Canonical",
+                "games": {"cs2": {"game_player_id": "steam"}},
+            }
+            if nickname == "malformed-unicode":
+                profile["nickname"] = "\ud800"
+            elif nickname == "malformed-cs2":
+                profile["games"]["cs2"]["game_player_id"] = 123
+            else:
+                profile["faceit_url"] = "https://WWW.FACEIT.COM/en/players/Canonical"
+            return httpx.Response(200, content=json.dumps(profile).encode())
         return httpx.Response(200, json={
             "player_id": player, "nickname": "Canonical" if player == "p" else "Second",
             "faceit_url": "https://www.faceit.com/en/players/Canonical",
@@ -145,3 +160,109 @@ def test_mutation_errors_and_authorization(api):
     assert requests == []
     assert client.delete(BASE, headers=auth()).status_code == 422
     assert client.put(BASE, headers=auth(), json={"faceit_player_id": "p", "preview_proof": ""}).status_code == 422
+
+
+def test_unencodable_nickname_rejected_before_quota(api):
+    client, requests = api
+    response = client.post(BASE + "/preview", headers={**auth(), "Content-Type": "application/json"},
+                           content=br'{"nickname":"\ud800"}')
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "channel_links.invalid_nickname"
+    assert response.headers["cache-control"] == "no-store"
+    assert requests == []
+    for _ in range(10):
+        assert client.post(BASE + "/preview", headers=auth(), json={"nickname": "Canonical"}).status_code == 200
+    assert client.post(BASE + "/preview", headers=auth(), json={"nickname": "Canonical"}).status_code == 429
+
+
+@pytest.mark.parametrize("nickname", ["malformed-unicode", "malformed-cs2"])
+def test_malformed_provider_data_is_structured(api, nickname):
+    client, _ = api
+    response = client.post(BASE + "/preview", headers=auth(), json={"nickname": nickname})
+    assert response.status_code == 502
+    assert response.json()["detail"]["code"] == "channel_links.provider_invalid_response"
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_public_faceit_url_is_normalized_to_contract(api):
+    client, _ = api
+    response = client.post(BASE + "/preview", headers=auth(), json={"nickname": "uppercase-host"})
+    assert response.status_code == 200
+    assert response.json()["profile"]["faceit_profile_url"] == "https://www.faceit.com/en/players/Canonical"
+
+
+def test_post_commit_failures_remain_ambiguous_for_save_and_unlink(api):
+    client, _ = api
+    preview = client.post(BASE + "/preview", headers=auth(), json={"nickname": "Canonical"}).json()
+    session_type = client.app.state.session_factory.class_
+
+    def fail_after_commit(_session):
+        raise SQLAlchemyError("fixture after commit")
+
+    event.listen(session_type, "after_commit", fail_after_commit)
+    try:
+        saved = client.put(BASE, headers=auth(), json={
+            "faceit_player_id": "p", "preview_proof": preview["preview_proof"]})
+        assert saved.status_code == 500
+        assert "storage_write_failed" not in saved.text
+        assert saved.headers["cache-control"] == "no-store"
+        assert client.get(BASE, headers=auth()).json()["link"]["faceit_player_id"] == "p"
+        removed = client.delete(BASE, headers=auth(), params={"expected_player_id": "p"})
+        assert removed.status_code == 500
+        assert "storage_write_failed" not in removed.text
+        assert removed.headers["cache-control"] == "no-store"
+        assert client.get(BASE, headers=auth()).json() == {"link": None}
+    finally:
+        event.remove(session_type, "after_commit", fail_after_commit)
+
+
+def test_published_channel_schema_matches_contract():
+    schema = create_app().openapi()
+    assert schema["components"]["securitySchemes"]["BearerAuth"]["scheme"] == "bearer"
+    path = "/api/v1/channels/{channel_id}/faceit-link"
+    contracted = {
+        ("get", ""): ({"200", "401", "403", "500"}, "getChannelLink"),
+        ("post", "/preview"): ({"200", "400", "401", "403", "404", "422", "429", "502", "503", "504"},
+                               "previewFaceitProfile"),
+        ("put", ""): ({"200", "400", "401", "403", "404", "409", "422", "429", "500", "502", "503", "504"},
+                      "confirmChannelLink"),
+        ("delete", ""): ({"200", "401", "403", "409", "422", "500"}, "unlinkChannelLink"),
+    }
+    for (method, suffix), (statuses, operation_id) in contracted.items():
+        operation = schema["paths"][path + suffix][method]
+        assert operation["operationId"] == operation_id
+        assert operation["security"] == [{"BearerAuth": []}]
+        assert not any(parameter["name"].lower() == "authorization"
+                       for parameter in operation.get("parameters", []))
+        responses = operation["responses"]
+        assert set(responses) == statuses
+        for status, response in responses.items():
+            assert response["headers"]["Cache-Control"]["schema"]["const"] == "no-store"
+            assert response["content"]["application/json"]["schema"]
+            if status == "401":
+                assert "WWW-Authenticate" in response["headers"]
+            if status == "429":
+                assert "Retry-After" in response["headers"]
+        if "422" in responses:
+            error = responses["422"]["content"]["application/json"]["schema"]
+            assert "HTTPValidationError" not in str(error)
+    models = schema["components"]["schemas"]
+    for model in ("FaceitProfile", "ChannelLink", "LinkedState", "UnconfiguredState",
+                  "EligibleProfilePreview", "IneligibleProfilePreview", "ErrorEnvelope"):
+        assert models[model]["additionalProperties"] is False
+
+
+def test_existing_uppercase_host_link_remains_readable(api):
+    client, _ = api
+    with client.app.state.session_factory.begin() as session:
+        session.execute(text("INSERT INTO channel_links VALUES ('a','p','Canonical',"
+                             "'https://WWW.FACEIT.COM/en/players/Canonical')"))
+    response = client.get(BASE, headers=auth())
+    assert response.status_code == 200
+    assert response.json()["link"] == {
+        "twitch_channel_id": "a", "faceit_player_id": "p", "faceit_nickname": "Canonical",
+        "faceit_profile_url": "https://www.faceit.com/en/players/Canonical",
+    }
+    with client.app.state.session_factory() as session:
+        assert session.execute(text("SELECT faceit_profile_url FROM channel_links")).scalar_one() == (
+            "https://WWW.FACEIT.COM/en/players/Canonical")

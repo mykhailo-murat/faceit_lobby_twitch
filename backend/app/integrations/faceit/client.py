@@ -1,10 +1,11 @@
 import asyncio
 import json
 import math
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 import httpx
 
@@ -38,7 +39,31 @@ def _retry_interval(value: str | None) -> int | None:
 
 
 def _nonempty(value: object) -> bool:
-    return isinstance(value, str) and bool(value.strip())
+    if not isinstance(value, str) or not value.strip():
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeError:
+        return False
+    return True
+
+
+def normalize_profile_url(value: str) -> str:
+    """Return a canonical HTTPS URL that resolves to a single FACEIT player profile."""
+    url = value.replace("{lang}", "en")
+    if not _nonempty(url) or any(c.isspace() or ord(c) < 32 or ord(c) == 127 for c in url):
+        raise ValueError("invalid profile URL")
+    parsed = urlsplit(url)
+    match = re.fullmatch(r"(?:/[A-Za-z0-9-]+)?/players/([A-Za-z0-9._~!$&'()*+,;=:@%-]+)/?", parsed.path)
+    if (parsed.scheme != "https" or parsed.netloc.lower() not in {"faceit.com", "www.faceit.com"}
+            or parsed.query or parsed.fragment or match is None
+            or re.search(r"%(?![0-9A-Fa-f]{2})", parsed.path)):
+        raise ValueError("invalid profile URL")
+    player_segment = unquote(match.group(1), errors="strict")
+    if (player_segment in {".", ".."} or not player_segment
+            or any(c in "/\\" or c.isspace() or ord(c) < 32 or ord(c) == 127 for c in player_segment)):
+        raise ValueError("invalid profile URL")
+    return urlunsplit((parsed.scheme, parsed.netloc.lower(), parsed.path, "", ""))
 
 
 def _parse_profile(data: object, expected: str | None) -> VerifiedProfile:
@@ -52,19 +77,22 @@ def _parse_profile(data: object, expected: str | None) -> VerifiedProfile:
         raise ProviderError("provider_invalid_response")
     if expected is not None and player != expected:
         raise ProviderError("player_id_mismatch")
-    url = url.replace("{lang}", "en")
     try:
-        parsed = urlsplit(url)
-        if (parsed.scheme != "https" or parsed.netloc.lower() not in {"faceit.com", "www.faceit.com"}
-                or "/players/" not in parsed.path or not parsed.path.split("/players/", 1)[1]
-                or parsed.query or parsed.fragment or any(c.isspace() for c in url)):
-            raise ValueError("invalid profile URL")
+        url = normalize_profile_url(url)
     except ValueError:
         raise ProviderError("provider_invalid_response") from None
     cs2 = games.get("cs2")
     if cs2 is not None and not isinstance(cs2, dict):
         raise ProviderError("provider_invalid_response")
-    eligible = isinstance(cs2, dict) and _nonempty(cs2.get("game_player_id"))
+    game_id = cs2.get("game_player_id") if isinstance(cs2, dict) else None
+    if isinstance(cs2, dict) and "game_player_id" in cs2:
+        if not isinstance(game_id, str):
+            raise ProviderError("provider_invalid_response")
+        try:
+            game_id.encode("utf-8")
+        except UnicodeError:
+            raise ProviderError("provider_invalid_response") from None
+    eligible = _nonempty(game_id)
     return VerifiedProfile(player, nickname, url, eligible)
 
 

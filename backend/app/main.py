@@ -12,6 +12,7 @@ from app.channels.authorization import TwitchAuthorization
 from app.channels.errors import register_channel_errors
 from app.channels.rate_limit import VerificationQuota
 from app.channels.repository import ChannelLinkRepository
+from app.channels.routes import publish_channel_contract
 from app.channels.selection import PreviewProofs
 from app.channels.service import ChannelLinkService
 from app.channels.settings import ChannelSettings
@@ -64,6 +65,7 @@ def create_app(database_url: str | URL | None = None, *,
     register_channel_errors(app)
     app.include_router(channels_router)
     app.include_router(matches_router)
+    publish_channel_contract(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:

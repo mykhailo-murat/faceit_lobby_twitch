@@ -5,6 +5,7 @@ from fastapi.responses import JSONResponse
 
 from app.channels.authorization import AuthorizationError
 from app.channels.rate_limit import RateLimitExceeded
+from app.channels.repository import AmbiguousWriteError
 from app.channels.selection import SelectionError
 from app.channels.service import ChannelServiceError
 from app.integrations.faceit.client import ProviderError
@@ -50,6 +51,14 @@ def register_channel_errors(app: FastAPI) -> None:
 
     for error in (AuthorizationError, RateLimitExceeded, SelectionError, ChannelServiceError, ProviderError):
         app.add_exception_handler(error, domain_error)
+
+    @app.exception_handler(AmbiguousWriteError)
+    async def ambiguous_write(_request: Request, _exc: AmbiguousWriteError) -> JSONResponse:
+        # Do not send the contracted confirmed-rollback code for an unconfirmed result.
+        return JSONResponse(
+            {"detail": "The channel mutation result is unknown."},
+            status_code=500, headers={"Cache-Control": "no-store"},
+        )
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):

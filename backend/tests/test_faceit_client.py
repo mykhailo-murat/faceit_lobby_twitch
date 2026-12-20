@@ -77,3 +77,31 @@ def test_cs2_absence_identity_mismatch_and_deadline():
                 await FaceitClient(http, "fixture-key", deadline=0.01).lookup("Name")
 
     asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("url", [
+    "https://www.faceit.com/en/players/Nick%ZZ",
+    "https://www.faceit.com/en/players/{}",
+    "https://www.faceit.com/en/players/Nick/../../",
+    "https://www.faceit.com/en/players/%2e%2e",
+    "https://www.faceit.com/en/players/%2fother",
+    "https://www.faceit.com/en/players/%C2%85",
+    "https://www.faceit.com/en/players/Nick\\other",
+])
+def test_malformed_or_non_profile_urls_are_rejected(url):
+    from app.integrations.faceit.client import FaceitClient, ProviderError
+
+    async def exercise():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(
+                lambda _: httpx.Response(200, json=dict(profile(), faceit_url=url)))) as http:
+            with pytest.raises(ProviderError, match="provider_invalid_response"):
+                await FaceitClient(http, "fixture-key").lookup("Name")
+
+    asyncio.run(exercise())
+
+
+def test_encoded_non_whitespace_unicode_segment_is_accepted():
+    from app.integrations.faceit.client import normalize_profile_url
+
+    url = "https://www.faceit.com/en/players/%EF%BB%BF"
+    assert normalize_profile_url(url) == url

@@ -1,7 +1,10 @@
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 from sqlalchemy import delete
 from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.channels.models import ChannelLink
@@ -12,6 +15,14 @@ class SavedProfile:
     player_id: str
     nickname: str
     profile_url: str
+
+
+class ConfirmedWriteError(Exception):
+    """The transaction was rolled back before commit."""
+
+
+class AmbiguousWriteError(Exception):
+    """The repository cannot establish the outcome of a write."""
 
 
 class ChannelLinkRepository:
@@ -29,6 +40,20 @@ class ChannelLinkRepository:
             return None
         return SavedProfile(row.faceit_player_id, row.faceit_nickname, row.faceit_profile_url)
 
+    @contextmanager
+    def _mutation(self) -> Iterator[Session]:
+        try:
+            with self._sessions() as session:
+                try:
+                    yield session
+                except SQLAlchemyError:
+                    session.rollback()
+                    raise ConfirmedWriteError() from None
+                # A commit or subsequent cleanup error cannot prove that no write occurred.
+                session.commit()
+        except SQLAlchemyError:
+            raise AmbiguousWriteError() from None
+
     def save(self, channel_id: str, profile: SavedProfile) -> SavedProfile:
         values = {
             "faceit_player_id": profile.player_id,
@@ -39,13 +64,12 @@ class ChannelLinkRepository:
         statement = statement.on_conflict_do_update(
             index_elements=[ChannelLink.twitch_channel_id], set_=values,
         )
-        with self._sessions.begin() as session:
+        with self._mutation() as session:
             session.execute(statement)
         return profile
 
-
     def unlink(self, channel_id: str, expected_player_id: str) -> SavedProfile | None:
-        with self._sessions.begin() as session:
+        with self._mutation() as session:
             session.execute(delete(ChannelLink).where(
                 ChannelLink.twitch_channel_id == channel_id,
                 ChannelLink.faceit_player_id == expected_player_id,

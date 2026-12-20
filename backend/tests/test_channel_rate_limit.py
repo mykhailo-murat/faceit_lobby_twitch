@@ -33,3 +33,16 @@ def test_concurrent_reservations_do_not_exceed_ten():
 
     with ThreadPoolExecutor(max_workers=20) as workers:
         assert sum(workers.map(reserve, range(30))) == 10
+
+
+def test_inactive_channel_buckets_are_expired_globally():
+    from app.channels.rate_limit import VerificationQuota
+
+    now = [0.0]
+    quota = VerificationQuota(clock=lambda: now[0])
+    quota.reserve("inactive")
+    now[0] = 59
+    quota.reserve("active")
+    now[0] = 60
+    quota.reserve("new")
+    assert set(quota._attempts) == {"active", "new"}

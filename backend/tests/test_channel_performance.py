@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from test_channel_acceptance import (
     SETTINGS,
+    confirm,
     database,
     endpoint,
     headers,
@@ -142,29 +143,92 @@ def test_verification_deadline_and_unavailable_provider():
 
 
 @pytest.mark.skipif(os.getenv("CHANNEL_FULL_DEADLINE") != "1", reason="Full-duration verification deadline")
-def test_default_provider_deadline_at_ten_channels():
-    async def delayed(request):
+@pytest.mark.parametrize("operation", ["lookup", "confirmation"])
+@pytest.mark.parametrize("variant", ["near", "slow", "unavailable"])
+def test_default_provider_deadline_at_ten_channels(tmp_path, monkeypatch, operation, variant):
+    url = database(tmp_path)
+    channels = [f"deadline-channel-{index}" for index in range(10)]
+    timings = []
+    provider_gate = None
+    started = 0
+    original_fetch = FaceitClient._fetch
+
+    def is_target(params, expected):
+        return (operation == "lookup" and params is not None and params.get("nickname", "").startswith("candidate-")
+                or operation == "confirmation" and expected is not None and expected.startswith("candidate-"))
+
+    async def measured(self, path, params, expected):
+        start = time.perf_counter()
+        try:
+            return await original_fetch(self, path, params, expected)
+        finally:
+            if is_target(params, expected):
+                timings.append(time.perf_counter() - start)
+
+    monkeypatch.setattr(FaceitClient, "_fetch", measured)
+
+    async def provider(request):
+        nonlocal provider_gate, started
         player = request.url.params.get("nickname") or request.url.path.rsplit("/", 1)[-1]
-        await asyncio.sleep(9.7 if player.startswith("near") else 12)
+        params = dict(request.url.params) if request.url.params else None
+        expected = None if params is not None else player
+        if is_target(params, expected):
+            if provider_gate is None:
+                provider_gate = asyncio.Event()
+            started += 1
+            if started == len(channels):
+                provider_gate.set()
+            await asyncio.wait_for(provider_gate.wait(), timeout=3)
+            if variant == "unavailable":
+                raise httpx.ConnectError("fixture unavailable", request=request)
+            await asyncio.sleep(9.5 if variant == "near" else 12)
         return httpx.Response(200, json=provider_profile(player))
 
-    async def exercise():
-        async with httpx.AsyncClient(transport=httpx.MockTransport(delayed)) as http:
-            client = FaceitClient(http, "fixture-key")
+    def parallel(operation):
+        barrier = Barrier(len(channels))
 
-            async def check(index):
-                verify = client.lookup if index % 2 else client.revalidate
-                player = f"near-{index}" if index < 5 else f"slow-{index}"
-                start = time.perf_counter()
-                if index < 5:
-                    assert (await verify(player)).player_id == player
+        def run(index):
+            barrier.wait(timeout=5)
+            return operation(index)
+
+        with ThreadPoolExecutor(max_workers=len(channels)) as workers:
+            return list(workers.map(run, range(len(channels))))
+
+    for repetition in range(3):
+        provider_gate = None
+        started = 0
+        app = create_app(url, channel_settings=SETTINGS, provider_transport=httpx.MockTransport(provider))
+        with TestClient(app) as client:
+            originals = parallel(lambda index: confirm(
+                client, channels[index], preview(client, channels[index], f"original-{repetition}-{index}")))
+            candidates = [f"candidate-{repetition}-{index}" for index in range(len(channels))]
+            if operation == "confirmation":
+                proofs = parallel(lambda index: preview(client, channels[index], candidates[index]))
+
+            def attempt(index):
+                channel = channels[index]
+                if operation == "lookup":
+                    return client.post(endpoint(channel) + "/preview", headers=headers(channel),
+                                       json={"nickname": candidates[index]})
+                return client.put(endpoint(channel), headers=headers(channel), json={
+                    "faceit_player_id": candidates[index], "preview_proof": proofs[index]["preview_proof"],
+                })
+
+            results = parallel(attempt)
+            assert started == 10
+            for index, response in enumerate(results):
+                assert response.status_code == {"near": 200, "slow": 504, "unavailable": 503}[variant]
+                current = client.get(endpoint(channels[index]), headers=headers(channels[index])).json()["link"]
+                if variant == "near" and operation == "confirmation":
+                    assert current == response.json()["link"]
+                    assert current["faceit_player_id"] == candidates[index]
                 else:
-                    with pytest.raises(ProviderError, match="provider_timeout"):
-                        await verify(player)
-                return time.perf_counter() - start
+                    assert current == originals[index]
+                if variant != "near":
+                    code = "provider_timeout" if variant == "slow" else "provider_unavailable"
+                    assert response.json()["detail"]["code"] == "channel_links." + code
 
-            durations = await asyncio.gather(*(check(index) for index in range(10)))
-            print(f"default verification max={max(durations):.3f}s across ten requests")
-            assert max(durations) <= 10
-
-    asyncio.run(exercise())
+    assert len(timings) == 30
+    print(f"{operation}/{variant}: max verification={max(timings):.3f}s "
+          f"({len(timings)} requests, three ten-channel waves)")
+    assert max(timings) <= 10
