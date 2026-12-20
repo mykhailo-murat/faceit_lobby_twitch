@@ -118,3 +118,63 @@ test('superseded lookup results never restore old candidates', async () => {
   await act(async () => first(eligible))
   expect(screen.queryByText('Candidate')).toBeNull()
 })
+
+
+const confirmed = { ...candidate, twitch_channel_id: 'a' }
+
+async function selectCandidate(api: ChannelApi) {
+  vi.mocked(api.preview).mockResolvedValue(eligible)
+  fireEvent.click(await screen.findByRole('button', { name: 'Change profile' }))
+  fireEvent.change(screen.getByLabelText('FACEIT nickname'), { target: { value: 'Candidate' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  return screen.findByRole('button', { name: 'Confirm profile' })
+}
+
+test('explicit confirmation keeps the original visible while pending and then shows the committed result', async () => {
+  const api = client()
+  vi.mocked(api.read).mockResolvedValue({ link })
+  let finish!: (state: LinkState) => void
+  vi.mocked(api.confirm).mockImplementation(() => new Promise(resolve => { finish = resolve }))
+  render(<ChannelConfiguration api={api} authorization={auth} />)
+  const button = await selectCandidate(api)
+  expect(api.confirm).not.toHaveBeenCalled()
+  fireEvent.click(button)
+  expect(api.confirm).toHaveBeenCalledWith(auth, 'q', 'fixture-proof')
+  expect((button as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByText('FixturePlayer')).toBeTruthy()
+  await act(async () => finish({ link: confirmed }))
+  expect(await screen.findByText('Profile saved.')).toBeTruthy()
+  expect(screen.queryByText('FixturePlayer')).toBeNull()
+  expect(screen.getByText('Candidate')).toBeTruthy()
+})
+
+test('known confirmation failure retains link and current preview for explicit retry', async () => {
+  const api = client()
+  vi.mocked(api.read).mockResolvedValue({ link })
+  vi.mocked(api.confirm).mockRejectedValueOnce(new ApiError('channel_links.storage_write_failed', 'Failed'))
+    .mockResolvedValueOnce({ link: confirmed })
+  render(<ChannelConfiguration api={api} authorization={auth} />)
+  fireEvent.click(await selectCandidate(api))
+  expect(await screen.findByText('Could not save the profile. Try again.')).toBeTruthy()
+  expect(screen.getByText('FixturePlayer')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm profile' }))
+  expect(await screen.findByText('Profile saved.')).toBeTruthy()
+  expect(api.read).toHaveBeenCalledTimes(1)
+})
+
+test('ambiguous confirmation reads actual state and preserves the earlier unknown result', async () => {
+  const api = client()
+  vi.mocked(api.read).mockResolvedValueOnce({ link })
+    .mockRejectedValueOnce(new Error()).mockResolvedValueOnce({ link: confirmed })
+  vi.mocked(api.confirm).mockRejectedValueOnce(new ApiError('unknown_result', 'Unknown', true))
+  render(<ChannelConfiguration api={api} authorization={auth} />)
+  fireEvent.click(await selectCandidate(api))
+  expect(await screen.findByText(/Could not check current channel configuration/)).toBeTruthy()
+  expect(screen.getByText(/The previous operation result is unknown/i)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Confirm profile' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+  expect(await screen.findByText('Candidate')).toBeTruthy()
+  expect(screen.getByText(/The previous operation result is unknown/i)).toBeTruthy()
+  expect(screen.queryByText('Profile saved.')).toBeNull()
+  expect(api.confirm).toHaveBeenCalledTimes(1)
+})

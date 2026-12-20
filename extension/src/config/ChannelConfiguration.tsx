@@ -59,6 +59,11 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
   const [lookupPending, setLookupPending] = useState(false)
   const [searchError, setSearchError] = useState('')
   const [retryAt, setRetryAt] = useState<number | null>(null)
+  const [mutationPending, setMutationPending] = useState(false)
+  const [unknownOutcome, setUnknownOutcome] = useState(false)
+  const [actionNotice, setActionNotice] = useState('')
+  const [confirmationError, setConfirmationError] = useState('')
+  const mutationLock = useRef(false)
   const auth = useRef(authorization)
   const lastReadToken = useRef('')
   const generation = useRef(0)
@@ -73,6 +78,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
     setPreview(null)
     setLookupPending(false)
     setSearchError('')
+    setConfirmationError('')
   }, [])
 
   const deny = useCallback((error: unknown) => {
@@ -84,6 +90,10 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
       setEditing(false)
       setNickname('')
       setRetryAt(null)
+      setUnknownOutcome(false)
+      setActionNotice('')
+      mutationLock.current = false
+      setMutationPending(false)
       setPhase(error.code === 'channel_links.invalid_token' ? 'invalid' : 'denied')
       return true
     }
@@ -121,14 +131,14 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
   }, [editing])
 
   useEffect(() => {
-    if (!preview?.cs2_eligible) return
+    if (!preview?.cs2_eligible || mutationPending) return
     const timer = window.setTimeout(() => {
       clearSelection()
       setSearchError(freshSelection)
       inputRef.current?.focus()
     }, Math.max(0, Date.parse(preview.preview_expires_at) - Date.now()))
     return () => window.clearTimeout(timer)
-  }, [preview, clearSelection])
+  }, [preview, clearSelection, mutationPending])
 
   useEffect(() => {
     if (retryAt === null) return
@@ -137,6 +147,8 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
   }, [retryAt])
 
   async function search() {
+    if (mutationLock.current) return
+    setActionNotice('')
     clearSelection()
     const trimmed = nickname.trim()
     if (!trimmed) {
@@ -174,38 +186,131 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
     changeRef.current?.focus()
   }
 
+  function finishUnknown() {
+    mutationLock.current = false
+    setMutationPending(false)
+    clearSelection()
+    setEditing(false)
+    setNickname('')
+    setActionNotice('')
+    setUnknownOutcome(true)
+    void load()
+  }
+
+  async function confirm() {
+    if (mutationLock.current || !preview?.cs2_eligible || retryAt !== null) return
+    const selected = preview
+    if (Date.parse(selected.preview_expires_at) <= Date.now()) {
+      clearSelection()
+      setSearchError(freshSelection)
+      return
+    }
+    const id = generation.current
+    const current = auth.current
+    lastReadToken.current = current.token
+    mutationLock.current = true
+    setMutationPending(true)
+    setConfirmationError('')
+    setActionNotice('')
+    try {
+      const state = await api.confirm(current, selected.profile.faceit_player_id, selected.preview_proof)
+      if (id !== generation.current) return
+      if (!state.link || state.link.faceit_player_id !== selected.profile.faceit_player_id) {
+        finishUnknown()
+        return
+      }
+      setLink(state.link)
+      clearSelection()
+      setNickname('')
+      setEditing(false)
+      setActionNotice('Profile saved.')
+    } catch (error) {
+      if (id !== generation.current) return
+      if (deny(error)) return
+      if (!(error instanceof ApiError) || error.unknown) {
+        finishUnknown()
+        return
+      }
+      switch (error.code) {
+        case 'channel_links.invalid_preview':
+        case 'channel_links.preview_expired':
+          clearSelection()
+          setSearchError(freshSelection)
+          break
+        case 'channel_links.profile_not_found':
+          clearSelection()
+          setSearchError('This FACEIT profile could not be found. Search again.')
+          break
+        case 'channel_links.player_id_mismatch':
+          clearSelection()
+          setSearchError('FACEIT returned a different player identity. Search again.')
+          break
+        case 'channel_links.cs2_required':
+          setPreview({ profile: selected.profile, cs2_eligible: false })
+          break
+        case 'channel_links.storage_write_failed':
+          setConfirmationError('Could not save the profile. Try again.')
+          break
+        default:
+          setConfirmationError(lookupMessage(error))
+          if (error.retryAfter !== undefined) setRetryAt(Date.now() + error.retryAfter * 1000)
+      }
+    } finally {
+      if (id === generation.current) {
+        mutationLock.current = false
+        setMutationPending(false)
+      }
+    }
+  }
+
+  const resultNotice = unknownOutcome && <section className={styles.section}>
+    <StatusNotice error>The previous operation result is unknown. Check the current channel configuration.</StatusNotice>
+    <button disabled={phase === 'loading' || mutationPending} onClick={() => void load()}>Check again</button>
+  </section>
+
   if (phase === 'invalid' || phase === 'denied') return <AuthorizationNotice invalid={phase === 'invalid'} />
-  if (phase === 'loading') return <StatusNotice>Loading channel configuration…</StatusNotice>
-  if (phase === 'loadError') return <>
-    <StatusNotice error>Could not load channel configuration. Try again.</StatusNotice>
-    <button onClick={() => void load()}>Retry</button>
+  if (phase === 'loading' || phase === 'loadError') return <>
+    {resultNotice}
+    {unknownOutcome && link && <section className={styles.section}>
+      <h2>Last known link</h2><ProfileSummary profile={link} />
+    </section>}
+    {phase === 'loading' ? <StatusNotice>Loading channel configuration…</StatusNotice>
+      : <><StatusNotice error>{unknownOutcome
+        ? 'Could not check current channel configuration. Try again.'
+        : 'Could not load channel configuration. Try again.'}</StatusNotice>
+      {!unknownOutcome && <button onClick={() => void load()}>Retry</button>}</>}
   </>
 
+
   return <>
+    {resultNotice}
+    {actionNotice && <StatusNotice>{actionNotice}</StatusNotice>}
     {link ? <section className={styles.section} aria-label="Linked FACEIT profile">
       <h2>Linked FACEIT profile</h2>
       <ProfileSummary profile={link} />
       <StatusNotice>{enrollment}</StatusNotice>
       <div className={styles.actions}>
-        <button ref={changeRef} onClick={() => { clearSelection(); setEditing(true) }}>Change profile</button>
+        <button ref={changeRef} disabled={mutationPending} onClick={() => { clearSelection(); setActionNotice(''); setEditing(true) }}>Change profile</button>
       </div>
     </section> : <StatusNotice>No FACEIT profile linked.</StatusNotice>}
     {(!link || editing) && <section className={styles.section} aria-label={link ? 'Change profile' : 'Link profile'}>
       {link && <h2>Change profile</h2>}
       <ProfileSearchForm nickname={nickname} onChange={value => { clearSelection(); setNickname(value) }}
         onSearch={() => void search()} error={searchError} pending={lookupPending}
-        disabled={false} retryBlocked={retryAt !== null} inputRef={inputRef} />
+        disabled={mutationPending} retryBlocked={retryAt !== null} inputRef={inputRef} />
       {preview && <section className={styles.preview} aria-label="Profile preview">
         <h2>Profile preview</h2>
         <ProfileSummary profile={preview.profile} />
         <StatusNotice error={!preview.cs2_eligible}>{preview.cs2_eligible
           ? 'CS2 account linked' : 'A linked CS2 account is required.'}</StatusNotice>
+        {mutationPending && <StatusNotice>Verifying and saving…</StatusNotice>}
+        {confirmationError && <StatusNotice error>{confirmationError}</StatusNotice>}
         <div className={styles.actions}>
-          <button disabled={!preview.cs2_eligible}>Confirm profile</button>
-          <button onClick={() => { clearSelection(); inputRef.current?.focus() }}>Cancel</button>
+          <button disabled={!preview.cs2_eligible || mutationPending || retryAt !== null} onClick={() => void confirm()}>Confirm profile</button>
+          <button disabled={mutationPending} onClick={() => { clearSelection(); inputRef.current?.focus() }}>Cancel</button>
         </div>
       </section>}
-      {link && <button onClick={cancelChange}>Cancel change</button>}
+      {link && <button disabled={mutationPending} onClick={cancelChange}>Cancel change</button>}
     </section>}
   </>
 }

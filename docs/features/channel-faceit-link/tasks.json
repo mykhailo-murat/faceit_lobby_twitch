@@ -397,7 +397,7 @@
         "extension/src/config/ChannelConfiguration.test.tsx"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t17-confirm-and-reconcile-ui.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T18",
