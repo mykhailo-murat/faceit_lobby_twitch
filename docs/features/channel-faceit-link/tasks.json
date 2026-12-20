@@ -125,7 +125,7 @@
         "backend/tests/test_faceit_client.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t06-bound-faceit-profile-adapter.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T7",
