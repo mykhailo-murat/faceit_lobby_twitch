@@ -15,7 +15,7 @@ feature_size: "M"
 
 Viewers of FACEIT CS2 streams need to recognize who is playing with and against the broadcaster during a match without leaving Twitch. The broadcaster has already linked the intended FACEIT profile to their Twitch channel through the preceding increment.
 
-The development sequence approved by the project owner calls for delivering the roster overlay using pre-enrolled test players. Real matchmaking verification observed creation and ready notifications before gameplay and complete 5×5 rosters from match details. It also observed a finish notification and found that player history omitted matches in progress. The evidence supports developing baseline matchmaking while coverage of other match types and missed-event recovery remains open.
+The development sequence approved by the project owner calls for delivering the roster overlay using pre-enrolled test players. Real matchmaking verification observed creation and ready notifications before gameplay and complete 5×5 rosters from match details. Match details reported ongoing gameplay and a start time. A ready notification was observed several minutes before game start, so creation or readiness alone does not establish gameplay. It also observed a finish notification and found that player history omitted matches in progress. The evidence supports developing baseline matchmaking while coverage of other match types and missed-event recovery remains open.
 
 The approach is to discover matches automatically from verified FACEIT match lifecycle notifications, associate a confirmed match with the channel link by FACEIT Player ID, and make the two complete teams accessible in the Twitch player from game start until match completion or cancellation. The default view contains a left and a right team icon. Hovering an icon reveals its team panel from the corresponding edge. Viewers share the match data for a channel and interact with the overlay independently.
 
@@ -102,13 +102,21 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **Then** the channel's current match becomes available automatically to its viewers through two team icons, without any match entry or additional broadcaster action.
 
+### AC-01b (US-01) — error
+
+**Given** a match lifecycle notification has identified a candidate match, but FACEIT still reports preparations, its verification is temporarily unavailable, or its details are incomplete
+
+**When** a subsequent verification can be attempted within the defined retry budget
+
+**Then** the extension automatically rechecks the known match until FACEIT confirms gameplay and complete eligible details, a terminal outcome is confirmed, or the defined observation window or failure retry budget is exhausted. A successful confirmation that the match is still preparing is an ordinary pre-game state, with no temporary-unavailability status. Once the match becomes eligible, the corresponding team icons are available. If required information remains unavailable or incomplete after the failure retry budget is exhausted, the unconfirmed roster remains hidden and temporary unavailability is reported; a later relevant notification may trigger another verification attempt. This does not require discovery of a match whose notifications were never received.
+
 ### AC-02 (US-01) — domain invariant
 
 **Given** the extension has identified a linked player's match and FACEIT reports that the match is still preparing for gameplay
 
 **When** its match roster becomes available before game start
 
-**Then** both team icons and team panels remain hidden until gameplay is confirmed. Only a confirmed current match is eligible for display.
+**Then** both team icons and team panels remain hidden until FACEIT confirms that the match is in gameplay and the complete eligible roster is available. Creation or readiness alone does not establish gameplay. The discovered match is rechecked as described in AC-01b during its pre-game observation window.
 
 ### AC-03 (US-02) — happy
 
@@ -146,9 +154,9 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **Given** the current match's team icons are available with either panel open or both closed
 
-**When** FACEIT confirms a terminal outcome for that match
+**When** FACEIT confirms a terminal outcome for that match, including through an authenticated, valid terminal notification identifying that match
 
-**Then** the extension clears the match, hides both team icons and closes any open team panel for existing and newly joining viewers. Viewers no longer see nicknames from the ended match.
+**Then** the extension clears the match, hides both team icons and closes any open team panel for existing and newly joining viewers. A valid authenticated terminal notification for that match is sufficient for clearing it even if a subsequent details retrieval fails. Viewers no longer see nicknames from the ended match.
 
 ### AC-07 (US-05) — domain invariant
 
@@ -156,7 +164,15 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** a duplicate or late match lifecycle notification for the previous match arrives
 
-**Then** the extension keeps the previous match cleared and preserves any distinct confirmed current match. An ended match cannot become current again because of an older notification.
+**Then** the extension keeps the previous match cleared and preserves any distinct confirmed current match. An ended or superseded match cannot become current again because of an older notification.
+
+### AC-07b (US-05) — domain invariant
+
+**Given** a linked profile has one confirmed current match and FACEIT subsequently confirms a distinct eligible match involving that profile with a later gameplay start time
+
+**When** the newer confirmed match becomes eligible while the older match has no confirmed terminal outcome
+
+**Then** the extension replaces the older match with the newer one and clears any open panel for the older match. Both new team icons are available with their panels closed. Later notifications or verification results for the older match do not restore it or clear the newer match. When the source does not establish that a candidate is newer, the previously confirmed current match remains selected while it is eligible.
 
 ### AC-08 (US-06) — cross-context
 
@@ -188,7 +204,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** the match details are evaluated for display in the channel
 
-**Then** no team icons or panels for that match are available in that channel until the two teams and membership are confirmed. Viewers see no fabricated or partial player list.
+**Then** no team icons or panels for that match are available in that channel until the two teams and membership are confirmed. A newer successful response that contradicts the previously confirmed roster by reporting invalid team sizes, duplicate or missing player identities or absence of the linked player invalidates that roster for the affected channel. Hide its team icons and panels until eligible details are confirmed again. Viewers see no fabricated or partial player list.
 
 ### AC-12 (US-07) — error
 
@@ -196,7 +212,15 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** a Viewer accesses the roster overlay
 
-**Then** both team icons and team panels are hidden if there is no eligible confirmed roster, leaving the video unobstructed. A temporary retrieval failure is distinguishable from a confirmed absence of a match through a compact status when the Viewer opens the extension. If a previously confirmed current roster is still eligible and only an unrelated refresh failed, the extension may preserve it while indicating temporary unavailability. A confirmed terminal outcome or link change always removes the now-ineligible roster.
+**Then** both team icons and team panels are hidden if there is no eligible confirmed roster, leaving the video unobstructed. A temporary retrieval failure is distinguishable from a confirmed absence of a match through a compact status accessed by the standard Twitch extension-opening action, if it is available on this viewer surface; its exact interaction is deferred in §8. A confirmed terminal outcome or link change always removes the now-ineligible roster.
+
+### AC-12b (US-07) — error
+
+**Given** a current roster has already been confirmed and its channel association is still valid
+
+**When** a verification attempt cannot confirm the existing match because FACEIT is temporarily unavailable
+
+**Then** the last confirmed roster remains available for at most 60 seconds from the first unsuccessful attempt in the current interruption, with temporary unavailability indicated in the extension status. Repeated unsuccessful attempts do not extend this interval. If FACEIT confirms the current eligible roster again within the interval, regular display resumes. Otherwise both team icons and any open panel disappear at the deadline and reappear only after eligible current match data has been confirmed again. A confirmed terminal notification, link change, superseding match or contradictory newer roster invalidates the previous roster without waiting for the deadline.
 
 ### AC-13 (US-07) — cross-context
 
@@ -215,6 +239,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 | Terminal and link-change visibility | p95 ≤ 10 s after the terminal outcome or link change has been accepted | Compare accepted transitions with removal of team icons and closure of open panels in existing viewer sessions during paced lifecycle cases |
 | Viewer-state read latency | p95 ≤ 500 ms for ten concurrent local viewer sessions once eligible match state is known | Measure channel-authorized state reads in the local concurrent acceptance exercise |
 | Provider verification timeout | ≤ 10 s per FACEIT verification attempt | Simulated unavailable and delayed provider cases |
+| Temporary-failure freshness | ≤ 60 s from the first unsuccessful verification of a previously confirmed current roster during one continuous interruption | Inject successive failed verification attempts and verify that both icons and any open panel disappear by the original deadline unless an eligible confirmation arrives. Check earlier invalidation by a terminal outcome, channel-link change, superseding match or contradictory roster. |
 | Concurrent viewers | ≥ 10 local viewer sessions across at least two channels, including two viewers of one channel | Exercise concurrent reads and independent panel hover and exit interactions |
 | Roster accuracy and isolation | 100% of the planned acceptance cases satisfy roster eligibility, channel isolation and terminal-state invariants | Assert two groups of five distinct player identities, FACEIT team order, linked-player highlight, correct channel, and no resurrection of ended matches |
 
@@ -235,20 +260,31 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 - **Automatic roster discovery** — baseline: independent FACEIT verification exists, but zero verified integrated roster overlay match journeys; target: both pre-enrolled test profiles complete at least one regular matchmaking discovery-to-finish journey before feature acceptance, recording actual gameplay start, both team icons becoming available, successful revelation of each team panel, terminal outcome, and roster clearance for each.
 - **Roster completeness** — baseline: zero integrated viewer rosters verified; target: 100% of confirmed active-match acceptance journeys reveal the two correct five-player teams through the corresponding icons, preserving FACEIT team order and the linked-player highlight, before feature acceptance.
-- **Lifecycle correctness** — baseline: zero integrated viewer lifecycle scenarios verified; target: 100% of planned pre-start, terminal, duplicate-notification, link-change and invalid-roster acceptance cases pass before feature acceptance.
+- **Lifecycle correctness** — baseline: zero integrated viewer lifecycle scenarios verified; target: 100% of planned pre-start, retry, terminal, duplicate-notification, superseding-match, temporary-failure, link-change and invalid-roster acceptance cases pass before feature acceptance.
 - **Independent viewing** — baseline: zero integrated independent-viewer roster journeys; target: two simultaneous viewers of one channel and two different channel contexts pass the planned isolation and hover-to-open, pointer-exit-to-close checks before feature acceptance.
 
 ## 8. Open questions
 
-- [ ] What observable FACEIT indication confirms gameplay start, and what acceptable end-to-end bound from actual gameplay start to both team icons becoming available can be supported in the pre-enrolled matchmaking flow? Default now — require confirmed gameplay, measure actual start to icon availability in both real test journeys, and also measure the provisional eligibility-to-availability target. — owner: Tech Lead, due: before sdd:design.
-- [ ] What transient-failure freshness limit should apply to a previously confirmed roster when FACEIT cannot confirm its current lifecycle state? Default now — preserve only an otherwise eligible confirmed roster, expose temporary unavailability, and clear on a confirmed terminal outcome or link change. — owner: Tech Lead, due: before sdd:design.
-- [ ] What numeric viewer and FACEIT notification rate limits match the test deployment and provider quota? Default now — bounded work without a fixed production quota. — owner: Tech Lead, due: before sdd:tasks.
+- [ ] What acceptable end-to-end bound from actual gameplay start to both team icons becoming available can be supported in the pre-enrolled matchmaking flow? Default now — require FACEIT to confirm ongoing gameplay through match details, measure actual start to icon availability in both real test journeys, and also measure the provisional eligibility-to-availability target. The owner agreed to choose the end-to-end bound after measurement. — owner: Tech Lead, due: before feature acceptance.
+- [ ] How can a Viewer access the compact temporary-unavailability status through the standard Twitch extension-opening action when team icons are hidden? Default now — use that action if available on the viewer surface; confirm the interaction and, if it is unavailable, agree an alternative during viewer UX flow design. — owner: Project owner, due: during sdd:ux-flows.
+- [ ] What numeric viewer and FACEIT notification rate limits, candidate-match observation window, verification retry intervals and retry budget match the test deployment and provider quota? Default now — bounded work and automatic re-verification of a known candidate within the pre-game observation window and failure retry budget, with no fixed production quota. — owner: Tech Lead, due: before sdd:tasks.
 
 ### Assumptions ledger (Easy depth)
 
 - Size M and route standard follow roadmap step 4 and the cross-module event, match-state and viewer work.
 - Owner-confirmed viewer presentation — show one icon at each video edge during a confirmed current match. Reveal the corresponding team panel from that edge on hover, at approximately one fifth of video width. Keep it open while the pointer is within the icon or panel and close it when the pointer leaves both. Preserve FACEIT team order and highlight the linked player. New viewer sessions begin with both panels closed.
-- Owner-confirmed idle and failure presentation — hide team icons and panels when there is no eligible confirmed roster. Expose temporary unavailability as a compact status when the extension is opened. A temporarily unavailable provider cannot cause a partial or unverified new roster to appear.
+- Owner-confirmed idle and failure presentation — hide team icons and panels when there is no eligible confirmed roster. Expose temporary unavailability as a compact status via the standard Twitch extension-opening action, subject to the UX flow verification. A temporarily unavailable provider cannot cause a partial or unverified new roster to appear. An otherwise eligible previously confirmed roster remains available for at most 60 seconds after the first failed verification in a continuous interruption.
 - The provisional latency and local concurrency targets in §6, including the new 500 ms hover and pointer-exit target, are proposed acceptance targets for this development increment. Production-scale service objectives and video synchronization remain later release work.
 - Existing idea-brief and verification evidence are reused. The owner requested no additional reference channels. The Easy-depth ideation suite is omitted.
 - Independent review amendment — measure real end-to-end gameplay-start-to-icon-availability delay in addition to eligible-data availability latency. The end-to-end detection bound remains open.
+
+### Clarification ledger (Easy depth)
+
+- Resolved (under-specified-AC, AC-01b) — owner approved retrying unsuccessful or incomplete verification of an already discovered match within a bounded retry budget; never expose an unconfirmed roster. Preparations are an ordinary pre-game state. Observation and retry parameters remain in §8.
+- Resolved (under-specified-AC, AC-06) — owner approved clearing on a valid authenticated terminal notification for the identified match, even if retrieving details fails. The observed finish notification supports this choice.
+- Resolved (under-specified-AC, AC-11) — owner approved invalidating the old roster for the affected channel when a newer successfully retrieved roster is contradictory or structurally invalid. An unsuccessful retrieval is a separate temporary-failure case.
+- Resolved (under-specified-AC, AC-01b/02) — owner confirmed ongoing gameplay and complete roster are both prerequisites; automatic re-verification follows a received match notification. Deferred the measured actual-gameplay-start latency bound to §8 before feature acceptance.
+- Resolved (under-specified-AC, AC-07b) — owner selected the newer confirmed match on overlapping discoveries; reliable gameplay start time determines precedence and late older notifications/results cannot restore it.
+- Resolved (under-specified-AC, AC-12b; §6; §8) — owner selected a maximum 60-second uninterrupted temporary-failure interval after the first failed verification; later failures do not extend it. Clear earlier when eligibility is disproven.
+- Deferred (under-specified-AC, AC-12; §8) — owner selected the standard Twitch extension-opening action when supported. Verify the concrete entry action during UX flows, with an alternative to be agreed if that action is unavailable.
+- Deferred (unmeasured-NFR, §6.1; §8) — concrete request limits, pre-game observation window and bounded retry parameters depend on provider quotas and the test deployment; retain the Tech Lead as owner and the due stage before tasks.
