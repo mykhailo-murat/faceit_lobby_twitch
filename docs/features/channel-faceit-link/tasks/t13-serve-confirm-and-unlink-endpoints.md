@@ -9,8 +9,8 @@ files_hint: ["backend/app/channels/routes.py","backend/app/channels/errors.py","
 owner: "Backend Lead"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T13 — Serve authorized confirmation and conditional unlink API

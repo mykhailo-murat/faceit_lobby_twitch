@@ -38,8 +38,9 @@ def api(tmp_path):
             return httpx.Response(404)
         if nickname == "limit":
             return httpx.Response(429, headers={"Retry-After": "8"})
+        player = "q" if nickname == "Second" or request.url.path.endswith("/q") else "p"
         return httpx.Response(200, json={
-            "player_id": "p", "nickname": "Canonical",
+            "player_id": player, "nickname": "Canonical" if player == "p" else "Second",
             "faceit_url": "https://www.faceit.com/en/players/Canonical",
             "games": {} if nickname == "ineligible" else {"cs2": {"game_player_id": "steam"}},
         })
@@ -97,3 +98,50 @@ def test_private_read_and_lookup_denied_before_provider(api, headers):
         if not headers:
             assert response.headers["www-authenticate"] == "Bearer"
     assert requests == []
+
+
+def test_confirm_replace_and_identity_bound_unlink(api):
+    client, requests = api
+    headers = auth()
+
+    def confirm(nickname):
+        preview = client.post(BASE + "/preview", json={"nickname": nickname}, headers=headers).json()
+        response = client.put(BASE, headers=headers, json={
+            "faceit_player_id": preview["profile"]["faceit_player_id"],
+            "preview_proof": preview["preview_proof"],
+        })
+        assert response.status_code == 200
+        assert response.headers["cache-control"] == "no-store"
+        return response.json()["link"]
+
+    first = confirm("Canonical")
+    assert first["twitch_channel_id"] == "a"
+    assert client.get(BASE, headers=headers).json()["link"] == first
+    assert confirm("Canonical") == first
+    second = confirm("Second")
+    assert second["faceit_player_id"] == "q"
+    stale = client.delete(BASE, headers=headers, params={"expected_player_id": "p"})
+    assert stale.status_code == 409
+    assert stale.json()["detail"]["code"] == "channel_links.stale_unlink"
+    assert stale.json()["detail"]["details"]["current_link"] == second
+    assert client.get(BASE, headers=headers).json()["link"] == second
+    for _ in range(2):
+        response = client.delete(BASE, headers=headers, params={"expected_player_id": "q"})
+        assert response.status_code == 200
+        assert response.json() == {"link": None}
+    assert requests[-1].url.path.endswith("/q")
+
+
+def test_mutation_errors_and_authorization(api):
+    client, requests = api
+    for headers in ({}, auth("b"), auth(role="viewer")):
+        response = client.put(BASE, headers=headers, json={"faceit_player_id": "p", "preview_proof": "bad"})
+        assert response.status_code == (403 if headers else 401)
+        assert client.delete(BASE, headers=headers, params={"expected_player_id": "p"}).status_code == response.status_code
+    assert requests == []
+    bad = client.put(BASE, headers=auth(), json={"faceit_player_id": "p", "preview_proof": "bad"})
+    assert bad.status_code == 400
+    assert bad.json()["detail"]["code"] == "channel_links.invalid_preview"
+    assert requests == []
+    assert client.delete(BASE, headers=auth()).status_code == 422
+    assert client.put(BASE, headers=auth(), json={"faceit_player_id": "p", "preview_proof": ""}).status_code == 422
