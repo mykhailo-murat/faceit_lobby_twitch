@@ -313,7 +313,7 @@
         "extension/config.html"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t14-build-extension-api-and-auth-client.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T15",

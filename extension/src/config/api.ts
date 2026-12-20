@@ -1,0 +1,142 @@
+import type { AuthorizationContext } from './twitchAuthorization'
+
+export type Profile = {
+  faceit_player_id: string
+  faceit_nickname: string
+  faceit_profile_url: string
+}
+export type ChannelLink = Profile & { twitch_channel_id: string }
+export type LinkState = { link: ChannelLink | null }
+export type Preview = { profile: Profile } & (
+  { cs2_eligible: false } |
+  { cs2_eligible: true; preview_proof: string; preview_expires_at: string }
+)
+
+const statuses = {
+  invalid_token: 401, access_denied: 403, invalid_request: 422, invalid_nickname: 400,
+  profile_not_found: 404, invalid_preview: 400, preview_expired: 409, cs2_required: 409,
+  rate_limit_exceeded: 429, provider_rate_limited: 429, provider_invalid_response: 502,
+  player_id_mismatch: 502, provider_unavailable: 503, provider_timeout: 504,
+  storage_read_failed: 500, storage_write_failed: 500, stale_unlink: 409,
+} as const
+
+export class ApiError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string,
+    public readonly unknown = false,
+    public readonly retryAfter?: number,
+    public readonly currentLink?: ChannelLink,
+  ) { super(message) }
+}
+
+export interface ChannelApi {
+  read(context: AuthorizationContext): Promise<LinkState>
+  preview(context: AuthorizationContext, nickname: string): Promise<Preview>
+  confirm(context: AuthorizationContext, playerId: string, proof: string): Promise<LinkState>
+  unlink(context: AuthorizationContext, playerId: string): Promise<LinkState>
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function nonempty(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+function isProfile(value: unknown): value is Profile {
+  if (!record(value) || !nonempty(value.faceit_player_id) || !nonempty(value.faceit_nickname) ||
+      !nonempty(value.faceit_profile_url)) return false
+  try {
+    const url = new URL(value.faceit_profile_url)
+    return url.protocol === 'https:' && ['www.faceit.com', 'faceit.com'].includes(url.host) &&
+      !url.username && !url.password && url.pathname.includes('/players/')
+  } catch {
+    return false
+  }
+}
+
+function isLink(value: unknown, channel: string): value is ChannelLink {
+  return record(value) && value.twitch_channel_id === channel && isProfile(value)
+}
+
+function parseState(value: unknown, channel: string, method: string): LinkState | null {
+  if (!record(value)) return null
+  if (value.link === null && method !== 'PUT') return { link: null }
+  if (method !== 'DELETE' && isLink(value.link, channel)) return { link: value.link }
+  return null
+}
+
+function parsePreview(value: unknown): Preview | null {
+  if (!record(value) || !isProfile(value.profile)) return null
+  if (value.cs2_eligible === false && !('preview_proof' in value) && !('preview_expires_at' in value))
+    return { profile: value.profile, cs2_eligible: false }
+  if (value.cs2_eligible === true && nonempty(value.preview_proof) &&
+      nonempty(value.preview_expires_at) && Number.isFinite(Date.parse(value.preview_expires_at)))
+    return { profile: value.profile, cs2_eligible: true, preview_proof: value.preview_proof,
+      preview_expires_at: value.preview_expires_at }
+  return null
+}
+
+function parseError(value: unknown, response: Response, context: AuthorizationContext): ApiError | null {
+  if (!record(value) || !record(value.detail)) return null
+  const { code, message, details } = value.detail
+  if (!nonempty(code) || !nonempty(message) || !code.startsWith('channel_links.')) return null
+  const name = code.slice('channel_links.'.length)
+  if (!Object.hasOwn(statuses, name) || statuses[name as keyof typeof statuses] !== response.status) return null
+  const retryHeader = response.headers.get('Retry-After')
+  const retryAfter = retryHeader && /^\d+$/.test(retryHeader) ? Number(retryHeader) : undefined
+  if (name === 'stale_unlink') {
+    if (!record(details) || !isLink(details.current_link, context.channelId)) return null
+    return new ApiError(code, message, false, undefined, details.current_link)
+  }
+  return new ApiError(code, message, false, retryAfter)
+}
+
+export function createChannelApi(origin: string, fetcher: typeof fetch = fetch): ChannelApi {
+  async function request(context: AuthorizationContext, method: string, suffix = '', body?: object) {
+    const mutation = method === 'PUT' || method === 'DELETE'
+    const ambiguous = () => new ApiError(
+      mutation ? 'unknown_result' : 'request_failed', 'Could not establish the operation result.', mutation,
+    )
+    let base: URL
+    try {
+      base = new URL(origin)
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)
+      if ((base.protocol !== 'https:' && !(base.protocol === 'http:' && local)) ||
+          base.username || base.password || base.pathname !== '/' || base.search || base.hash) throw new Error()
+    } catch {
+      throw new ApiError('request_failed', 'The configuration service address is unavailable.')
+    }
+    let response: Response
+    let value: unknown
+    try {
+      response = await fetcher(base.origin + '/api/v1/channels/' + encodeURIComponent(context.channelId) +
+        '/faceit-link' + suffix, {
+        method, headers: { Authorization: 'Bearer ' + context.token,
+          ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store', redirect: 'error',
+      })
+      value = await response.json()
+    } catch {
+      throw ambiguous()
+    }
+    if (response.status !== 200) {
+      throw parseError(value, response, context) ?? ambiguous()
+    }
+    const parsed = method === 'POST' ? parsePreview(value) : parseState(value, context.channelId, method)
+    if (!parsed) throw ambiguous()
+    return parsed
+  }
+
+  return {
+    read: (context) => request(context, 'GET') as Promise<LinkState>,
+    preview: (context, nickname) => request(context, 'POST', '/preview', { nickname }) as Promise<Preview>,
+    confirm: (context, playerId, proof) => request(context, 'PUT', '', {
+      faceit_player_id: playerId, preview_proof: proof,
+    }) as Promise<LinkState>,
+    unlink: (context, playerId) => request(context, 'DELETE',
+      '?expected_player_id=' + encodeURIComponent(playerId)) as Promise<LinkState>,
+  }
+}
