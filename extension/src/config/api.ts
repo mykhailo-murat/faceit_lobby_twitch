@@ -58,24 +58,41 @@ function nonempty(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0
 }
 
-function isProfile(value: unknown): value is Profile {
+function exactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key))
+}
+
+const profileKeys = ['faceit_player_id', 'faceit_nickname', 'faceit_profile_url']
+
+function hasProfileFields(value: unknown): value is Profile {
   if (!record(value) || !nonempty(value.faceit_player_id) || !nonempty(value.faceit_nickname) ||
       !nonempty(value.faceit_profile_url)) return false
+  const match = /^https:\/\/(?:www\.)?faceit\.com(?:\/[A-Za-z0-9-]+)?\/players\/([A-Za-z0-9._~!$&'()*+,;=:@%-]+)\/?$/
+    .exec(value.faceit_profile_url)
+  if (!match) return false
   try {
-    const url = new URL(value.faceit_profile_url)
-    return url.protocol === 'https:' && ['www.faceit.com', 'faceit.com'].includes(url.host) &&
-      !url.username && !url.password && url.pathname.includes('/players/')
+    const playerSegment = decodeURIComponent(match[1])
+    return playerSegment !== '.' && playerSegment !== '..' &&
+      !Array.from(playerSegment).some(character => {
+        const code = character.charCodeAt(0)
+        return character === '/' || character === '\\' || /\p{White_Space}/u.test(character) || code < 32 || code === 127
+      })
   } catch {
     return false
   }
 }
 
+function isProfile(value: unknown): value is Profile {
+  return record(value) && exactKeys(value, profileKeys) && hasProfileFields(value)
+}
+
 function isLink(value: unknown, channel: string): value is ChannelLink {
-  return record(value) && value.twitch_channel_id === channel && isProfile(value)
+  return record(value) && exactKeys(value, [...profileKeys, 'twitch_channel_id']) &&
+    value.twitch_channel_id === channel && hasProfileFields(value)
 }
 
 function parseState(value: unknown, channel: string, method: string): LinkState | null {
-  if (!record(value)) return null
+  if (!record(value) || !exactKeys(value, ['link'])) return null
   if (value.link === null && method !== 'PUT') return { link: null }
   if (method !== 'DELETE' && isLink(value.link, channel)) return { link: value.link }
   return null
@@ -83,9 +100,10 @@ function parseState(value: unknown, channel: string, method: string): LinkState 
 
 function parsePreview(value: unknown): Preview | null {
   if (!record(value) || !isProfile(value.profile)) return null
-  if (value.cs2_eligible === false && !('preview_proof' in value) && !('preview_expires_at' in value))
+  if (value.cs2_eligible === false && exactKeys(value, ['profile', 'cs2_eligible']))
     return { profile: value.profile, cs2_eligible: false }
-  if (value.cs2_eligible === true && nonempty(value.preview_proof) &&
+  if (value.cs2_eligible === true && exactKeys(value, ['profile', 'cs2_eligible', 'preview_proof', 'preview_expires_at']) &&
+      nonempty(value.preview_proof) &&
       nonempty(value.preview_expires_at) && Number.isFinite(Date.parse(value.preview_expires_at)))
     return { profile: value.profile, cs2_eligible: true, preview_proof: value.preview_proof,
       preview_expires_at: value.preview_expires_at }
@@ -93,19 +111,24 @@ function parsePreview(value: unknown): Preview | null {
 }
 
 function parseError(value: unknown, response: Response, context: AuthorizationContext, method: Method): ApiError | null {
-  if (!record(value) || !record(value.detail)) return null
+  if (!record(value) || !exactKeys(value, ['detail']) || !record(value.detail)) return null
   const { code, message, details } = value.detail
   if (!nonempty(code) || !nonempty(message) || !code.startsWith('channel_links.')) return null
   const name = code.slice('channel_links.'.length)
   if (!operationErrors[method].includes(name) || !Object.hasOwn(statuses, name) ||
       statuses[name as keyof typeof statuses] !== response.status) return null
   const retryHeader = response.headers.get('Retry-After')
-  const retryAfter = retryHeader && /^\d+$/.test(retryHeader) ? Number(retryHeader) : undefined
+  const retrySeconds = retryHeader && /^\d+$/.test(retryHeader) ? Number(retryHeader) : undefined
+  const retryAfter = retrySeconds !== undefined && Number.isSafeInteger(retrySeconds) &&
+    retrySeconds <= Number.MAX_SAFE_INTEGER / 1000 ? retrySeconds : undefined
   if (name === 'stale_unlink') {
-    if (!record(details) || !isLink(details.current_link, context.channelId)) return null
+    if (!exactKeys(value.detail, ['code', 'message', 'details']) || !record(details) ||
+        !exactKeys(details, ['current_link']) || !isLink(details.current_link, context.channelId)) return null
     return new ApiError(code, message, false, undefined, details.current_link)
   }
-  return new ApiError(code, message, false, retryAfter)
+  if (!exactKeys(value.detail, ['code', 'message'])) return null
+  if (name === 'rate_limit_exceeded' && retryAfter === undefined) return null
+  return new ApiError(code, message, false, response.status === 429 ? retryAfter : undefined)
 }
 
 export function createChannelApi(origin: string, fetcher: typeof fetch = fetch): ChannelApi {

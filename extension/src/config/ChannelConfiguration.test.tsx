@@ -276,3 +276,101 @@ test('known unlink failure preserves the saved link and requires a fresh explici
   fireEvent.click(screen.getByRole('button', { name: 'Unlink profile' }))
   expect(await screen.findByText('Profile unlinked.')).toBeTruthy()
 })
+
+
+test.each(['invalid_request', 'invalid_preview', 'preview_expired', 'player_id_mismatch', 'cs2_required'])(
+  'confirmation rejection %s prevents reuse without a fresh lookup', async code => {
+    const api = client()
+    vi.mocked(api.read).mockResolvedValue({ link })
+    vi.mocked(api.confirm).mockRejectedValue(new ApiError('channel_links.' + code, 'Rejected'))
+    render(<ChannelConfiguration api={api} authorization={auth} />)
+    fireEvent.click(await selectCandidate(api))
+    if (code === 'cs2_required') {
+      expect(await screen.findByText(/A linked CS2 account is required/i)).toBeTruthy()
+      expect((screen.getByRole('button', { name: 'Confirm profile' }) as HTMLButtonElement).disabled).toBe(true)
+    } else {
+      expect(await screen.findByText(/Search again/)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Confirm profile' })).toBeNull()
+    }
+    expect(screen.getByText('FixturePlayer')).toBeTruthy()
+    expect(api.confirm).toHaveBeenCalledTimes(1)
+  })
+
+test('explicitly canceling the initial pending lookup ignores its late result', async () => {
+  const api = client()
+  vi.mocked(api.read).mockResolvedValue({ link: null })
+  let finish!: (preview: Preview) => void
+  vi.mocked(api.preview).mockImplementation(() => new Promise(resolve => { finish = resolve }))
+  render(<ChannelConfiguration api={api} authorization={auth} />)
+  const input = await screen.findByLabelText('FACEIT nickname')
+  fireEvent.change(input, { target: { value: 'Candidate' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel search' }))
+  expect(screen.queryByText('Checking FACEIT…')).toBeNull()
+  await act(async () => finish(eligible))
+  expect(screen.queryByText('Candidate')).toBeNull()
+  expect((screen.getByRole('button', { name: 'Search' }) as HTMLButtonElement).disabled).toBe(false)
+  expect(document.activeElement).toBe(input)
+})
+
+test.each(['rate_limit_exceeded', 'provider_rate_limited'])(
+  'lookup quota %s preserves visible guidance while editing until expiry', async code => {
+    vi.useFakeTimers()
+    try {
+      const api = client()
+      vi.mocked(api.read).mockResolvedValue({ link: null })
+      vi.mocked(api.preview).mockRejectedValueOnce(new ApiError('channel_links.' + code, 'Wait', false, 10))
+      await act(async () => { render(<ChannelConfiguration api={api} authorization={auth} />) })
+      const input = screen.getByLabelText('FACEIT nickname')
+      fireEvent.change(input, { target: { value: 'Candidate' } })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Search' })) })
+      fireEvent.change(input, { target: { value: 'Other' } })
+      expect(screen.getByText(/10 seconds/i)).toBeTruthy()
+      expect((screen.getByRole('button', { name: 'Search' }) as HTMLButtonElement).disabled).toBe(true)
+      await act(async () => { vi.advanceTimersByTime(10_000) })
+      expect(screen.queryByText(/10 seconds/i)).toBeNull()
+      expect((screen.getByRole('button', { name: 'Search' }) as HTMLButtonElement).disabled).toBe(false)
+    } finally { vi.useRealTimers() }
+  })
+
+test('confirmation quota remains visible after canceling the selection', async () => {
+  const api = client()
+  vi.mocked(api.read).mockResolvedValue({ link })
+  vi.mocked(api.confirm).mockRejectedValue(new ApiError('channel_links.provider_rate_limited', 'Wait', false, 20))
+  render(<ChannelConfiguration api={api} authorization={auth} />)
+  fireEvent.click(await selectCandidate(api))
+  expect(await screen.findByText(/20 seconds/i)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel change' }))
+  expect(screen.getByText(/20 seconds/i)).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Change profile' }))
+  expect((screen.getByRole('button', { name: 'Search' }) as HTMLButtonElement).disabled).toBe(true)
+})
+
+test('unlink dialog contains focus, ignores dismissal while pending and focuses new input on success', async () => {
+  const api = client()
+  vi.mocked(api.read).mockResolvedValue({ link })
+  let finish!: (state: LinkState) => void
+  vi.mocked(api.unlink).mockImplementation(() => new Promise(resolve => { finish = resolve }))
+  render(<ChannelConfiguration api={api} authorization={auth} />)
+  const opener = await screen.findByRole('button', { name: 'Unlink' })
+  fireEvent.click(opener)
+  const dialog = screen.getByRole('dialog')
+  const cancel = screen.getByRole('button', { name: 'Cancel' })
+  const submit = screen.getByRole('button', { name: 'Unlink profile' })
+  expect(document.activeElement).toBe(cancel)
+  fireEvent.keyDown(cancel, { key: 'Tab', shiftKey: true })
+  expect(document.activeElement).toBe(submit)
+  fireEvent.keyDown(submit, { key: 'Tab' })
+  expect(document.activeElement).toBe(cancel)
+  fireEvent.keyDown(dialog, { key: 'Escape' })
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(opener)
+  fireEvent.click(opener)
+  fireEvent.click(screen.getByRole('button', { name: 'Unlink profile' }))
+  fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+  expect(screen.getByRole('dialog')).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'Cancel' }) as HTMLButtonElement).disabled).toBe(true)
+  await act(async () => finish({ link: null }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(document.activeElement).toBe(screen.getByLabelText('FACEIT nickname'))
+})

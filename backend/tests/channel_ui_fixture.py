@@ -1,5 +1,6 @@
 """Disposable loopback EBS for the rendered extension acceptance test."""
 
+import asyncio
 import base64
 import json
 import socket
@@ -51,7 +52,25 @@ def main():
     config.attributes["database_url"] = database
     command.upgrade(config, "head")
     settings = ChannelSettings(base64.b64encode(SECRET).decode(), PROOF_SECRET, "fixture-key")
-    app = create_app(database, channel_settings=settings, provider_transport=httpx.MockTransport(provider))
+    delay_started = asyncio.Event()
+    delay_release = asyncio.Event()
+
+    async def controlled_provider(request):
+        if not request.url.params and request.url.path.endswith("/Delayed"):
+            delay_started.set()
+            await delay_release.wait()
+        return provider(request)
+
+    app = create_app(database, channel_settings=settings, provider_transport=httpx.MockTransport(controlled_provider))
+
+    @app.get("/fixture/delayed")
+    async def delayed_status():
+        return {"started": delay_started.is_set()}
+
+    @app.post("/fixture/release-delayed")
+    async def release_delayed():
+        delay_release.set()
+        return {"released": True}
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         listener.listen(128)

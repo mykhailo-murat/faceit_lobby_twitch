@@ -31,6 +31,17 @@ function lookupMessage(error: unknown): string {
   }
 }
 
+type RetryRestriction = { until: number; message: string }
+
+function restrictionFor(error: unknown): RetryRestriction | null {
+  if (!(error instanceof ApiError)) return null
+  if (error.code !== 'channel_links.rate_limit_exceeded' && error.code !== 'channel_links.provider_rate_limited')
+    return null
+  const seconds = error.retryAfter ?? (error.code === 'channel_links.rate_limit_exceeded' ? 60 : 0)
+  if (!Number.isFinite(seconds) || seconds <= 0) return null
+  return { until: Date.now() + seconds * 1000, message: lookupMessage(error) }
+}
+
 function AuthorizationNotice({ invalid = false }: { invalid?: boolean }) {
   return <StatusNotice error>{invalid
     ? <>Twitch authorization unavailable. Reopen the extension configuration to try again.</>
@@ -59,7 +70,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
   const [preview, setPreview] = useState<Preview | null>(null)
   const [lookupPending, setLookupPending] = useState(false)
   const [searchError, setSearchError] = useState('')
-  const [retryAt, setRetryAt] = useState<number | null>(null)
+  const [retryRestriction, setRetryRestriction] = useState<RetryRestriction | null>(null)
   const [mutationPending, setMutationPending] = useState(false)
   const [unknownOutcome, setUnknownOutcome] = useState(false)
   const [actionNotice, setActionNotice] = useState('')
@@ -94,7 +105,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
       setLink(null)
       setEditing(false)
       setNickname('')
-      setRetryAt(null)
+      setRetryRestriction(null)
       setRemoval(null)
       setUnknownOutcome(false)
       setActionNotice('')
@@ -150,13 +161,19 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
   }, [preview, clearSelection, mutationPending])
 
   useEffect(() => {
-    if (retryAt === null) return
-    const timer = window.setTimeout(() => setRetryAt(null), Math.max(0, retryAt - Date.now()))
+    if (!retryRestriction) return
+    let timer: number
+    function releaseWhenDue() {
+      const remaining = retryRestriction!.until - Date.now()
+      if (remaining <= 0) setRetryRestriction(null)
+      else timer = window.setTimeout(releaseWhenDue, Math.min(remaining, 2_147_483_647))
+    }
+    releaseWhenDue()
     return () => window.clearTimeout(timer)
-  }, [retryAt])
+  }, [retryRestriction])
 
   async function search() {
-    if (mutationLock.current) return
+    if (mutationLock.current || retryRestriction) return
     setActionNotice('')
     clearSelection()
     const trimmed = nickname.trim()
@@ -180,9 +197,9 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
     } catch (error) {
       if (id !== lookupGeneration.current) return
       if (deny(error)) return
-      setSearchError(lookupMessage(error))
-      if (error instanceof ApiError && error.retryAfter !== undefined)
-        setRetryAt(Date.now() + error.retryAfter * 1000)
+      const restriction = restrictionFor(error)
+      if (restriction) setRetryRestriction(restriction)
+      else setSearchError(lookupMessage(error))
     } finally {
       if (id === lookupGeneration.current) setLookupPending(false)
     }
@@ -208,7 +225,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
   }
 
   async function confirm() {
-    if (mutationLock.current || !preview?.cs2_eligible || retryAt !== null) return
+    if (mutationLock.current || !preview?.cs2_eligible || retryRestriction !== null) return
     const selected = preview
     if (Date.parse(selected.preview_expires_at) <= Date.now()) {
       clearSelection()
@@ -243,6 +260,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
         return
       }
       switch (error.code) {
+        case 'channel_links.invalid_request':
         case 'channel_links.invalid_preview':
         case 'channel_links.preview_expired':
           clearSelection()
@@ -263,8 +281,11 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
           setConfirmationError('Could not save the profile. Try again.')
           break
         default:
-          setConfirmationError(lookupMessage(error))
-          if (error.retryAfter !== undefined) setRetryAt(Date.now() + error.retryAfter * 1000)
+          {
+            const restriction = restrictionFor(error)
+            if (restriction) setRetryRestriction(restriction)
+            else setConfirmationError(lookupMessage(error))
+          }
       }
     } finally {
       if (id === generation.current) {
@@ -349,6 +370,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
 
   return <>
     {resultNotice}
+    {retryRestriction && <StatusNotice error>{retryRestriction.message}</StatusNotice>}
     {actionNotice && <StatusNotice error={actionError}>{actionNotice}</StatusNotice>}
     {link ? <section className={styles.section} aria-label="Linked FACEIT profile">
       <h2>Linked FACEIT profile</h2>
@@ -362,8 +384,9 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
     {(!link || editing) && !removal && <section className={styles.section} aria-label={link ? 'Change profile' : 'Link profile'}>
       {link && <h2>Change profile</h2>}
       <ProfileSearchForm nickname={nickname} onChange={value => { clearSelection(); setNickname(value) }}
-        onSearch={() => void search()} error={searchError} pending={lookupPending}
-        disabled={mutationPending} retryBlocked={retryAt !== null} inputRef={inputRef} />
+        onSearch={() => void search()} onCancel={() => { clearSelection(); inputRef.current?.focus() }}
+        error={searchError} pending={lookupPending}
+        disabled={mutationPending} retryBlocked={retryRestriction !== null} inputRef={inputRef} />
       {preview && <section className={styles.preview} aria-label="Profile preview">
         <h2>Profile preview</h2>
         <ProfileSummary profile={preview.profile} />
@@ -372,7 +395,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
         {mutationPending && <StatusNotice>Verifying and saving…</StatusNotice>}
         {confirmationError && <StatusNotice error>{confirmationError}</StatusNotice>}
         <div className={styles.actions}>
-          <button disabled={!preview.cs2_eligible || mutationPending || retryAt !== null} onClick={() => void confirm()}>Confirm profile</button>
+          <button disabled={!preview.cs2_eligible || mutationPending || retryRestriction !== null} onClick={() => void confirm()}>Confirm profile</button>
           <button disabled={mutationPending} onClick={() => { clearSelection(); inputRef.current?.focus() }}>Cancel</button>
         </div>
       </section>}

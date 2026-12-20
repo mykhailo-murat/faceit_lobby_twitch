@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { createChannelApi } from './api'
 import { ChannelConfiguration } from './ChannelConfiguration'
@@ -50,19 +50,38 @@ test('real configuration journey through the typed client, signed authorization,
       await new Promise(resolve => setTimeout(resolve, 50))
     }
     expect(health, logs).toBe(true)
-    let lostResponse = false
+    let lostMode: 'before-delete' | 'after-delete' | 'delayed-put' | null = null
     let removals = 0
+    let deliveredRemovals = 0
+    let delayedDelivery: Promise<Response> | undefined
     const api = createChannelApi(fixture.origin, async (input, options) => {
-      const response = await fetch(input, options)
       if (options?.method === 'DELETE') {
         removals++
-        if (lostResponse) {
-          lostResponse = false
+        if (lostMode === 'before-delete') {
+          lostMode = null
+          throw new TypeError('fixture response lost before request delivery')
+        }
+        deliveredRemovals++
+        const response = await fetch(input, options)
+        if (lostMode === 'after-delete') {
+          lostMode = null
           await response.text()
           throw new TypeError('fixture response lost after committed deletion')
         }
+        return response
       }
-      return response
+      if (options?.method === 'PUT' && lostMode === 'delayed-put') {
+        lostMode = null
+        delayedDelivery = fetch(input, options)
+        void delayedDelivery.catch(() => {})
+        for (let attempt = 0; attempt < 100; attempt++) {
+          const status = await fetch(fixture.origin + '/fixture/delayed').then(response => response.json())
+          if (status.started) throw new TypeError('fixture response lost while verification is pending')
+          await new Promise(resolve => setTimeout(resolve, 20))
+        }
+        throw new Error('Delayed fixture was not reached')
+      }
+      return fetch(input, options)
     })
 
     let view = render(<ChannelConfiguration api={api} authorization={fixture.owner} />)
@@ -105,13 +124,49 @@ test('real configuration journey through the typed client, signed authorization,
     expect(screen.getByText('Newer')).toBeTruthy()
 
     fireEvent.click(screen.getByRole('button', { name: 'Unlink' }))
-    lostResponse = true
+    lostMode = 'before-delete'
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink profile' }))
+    expect(await screen.findByText(/The previous operation result is unknown/i)).toBeTruthy()
+    await waitFor(() => expect((screen.getByRole('button', { name: 'Unlink' }) as HTMLButtonElement).disabled).toBe(false))
+    expect(screen.getByText('Newer')).toBeTruthy()
+    expect((await api.read(fixture.owner)).link?.faceit_player_id).toBe('Newer')
+    expect(deliveredRemovals).toBe(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink' }))
+    lostMode = 'after-delete'
     fireEvent.click(screen.getByRole('button', { name: 'Unlink profile' }))
     expect(await screen.findByText(/No FACEIT profile linked/i)).toBeTruthy()
     expect(screen.getByText(/The previous operation result is unknown/i)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
     expect(await screen.findByText(/No FACEIT profile linked/i)).toBeTruthy()
-    expect(removals).toBe(2)
+    expect(removals).toBe(3)
+    expect(deliveredRemovals).toBe(2)
+
+    await search('Delayed')
+    lostMode = 'delayed-put'
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm profile' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Confirm profile' })).toBeNull())
+    expect(await screen.findByText(/No FACEIT profile linked/i)).toBeTruthy()
+    expect(screen.getByText(/The previous operation result is unknown/i)).toBeTruthy()
+    expect((await api.read(fixture.owner)).link).toBeNull()
+    const status = await fetch(fixture.origin + '/fixture/delayed').then(response => response.json())
+    expect(status.started).toBe(true)
+    expect(delayedDelivery).toBeDefined()
+    expect((await fetch(fixture.origin + '/fixture/release-delayed', { method: 'POST' })).ok).toBe(true)
+    const completed = await delayedDelivery!
+    expect(completed.status).toBe(200)
+    expect(screen.queryByText('Delayed')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Check again' }))
+    expect(await screen.findByText('Delayed')).toBeTruthy()
+    expect(screen.queryByText('Profile saved.')).toBeNull()
+    expect(screen.getByText(/The previous operation result is unknown/i)).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink profile' }))
+    expect(await screen.findByText('Profile unlinked.')).toBeTruthy()
+    expect(screen.getByText(/The previous operation result is unknown/i)).toBeTruthy()
+    expect(removals).toBe(4)
+    expect(deliveredRemovals).toBe(3)
     expect((await api.read(fixture.other)).link?.faceit_player_id).toBe('Enrolled')
 
     view.rerender(<ChannelConfiguration api={api} authorization={fixture.viewer} />)

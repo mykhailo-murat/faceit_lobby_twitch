@@ -61,3 +61,40 @@ test('unexpected contract errors and mismatched committed identity are ambiguous
   await expect(api.unlink(context, 'p')).rejects.toMatchObject({ unknown: true })
   await expect(api.confirm(context, 'different', 'proof')).rejects.toMatchObject({ unknown: true })
 })
+
+
+test('contradictory and non-contract mutation envelopes require reconciliation', async () => {
+  const fetcher = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ link: null, detail: {
+      code: 'channel_links.storage_write_failed', message: 'Failed',
+    } }))
+    .mockResolvedValueOnce(Response.json({ link, detail: {
+      code: 'channel_links.storage_write_failed', message: 'Failed',
+    } }, { status: 500 }))
+    .mockResolvedValueOnce(Response.json({ detail: {
+      code: 'channel_links.invalid_request', message: 'Failed', details: { current_link: link },
+    } }, { status: 422 }))
+    .mockResolvedValueOnce(Response.json({ link: { ...link, unexpected: true } }))
+  const api = createChannelApi('https://ebs.example.test', fetcher)
+  await expect(api.unlink(context, 'p')).rejects.toMatchObject({ unknown: true })
+  await expect(api.confirm(context, 'p', 'proof')).rejects.toMatchObject({ unknown: true })
+  await expect(api.unlink(context, 'p')).rejects.toMatchObject({ unknown: true })
+  await expect(api.confirm(context, link.faceit_player_id, 'proof')).rejects.toMatchObject({ unknown: true })
+})
+
+
+test.each(['Nick%ZZ', '{}', 'Nick/../../', '%2e%2e', '%2fother', '%C2%85', 'Nick\\other'])(
+  'an unusable profile URL in a mutation result requires reconciliation (%s)', async invalidPath => {
+    const bad = { ...link, faceit_profile_url: 'https://www.faceit.com/en/players/' + invalidPath }
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ link: bad }))
+    const api = createChannelApi('https://ebs.example.test', fetcher)
+    await expect(api.confirm(context, link.faceit_player_id, 'proof')).rejects.toMatchObject({ unknown: true })
+  })
+
+
+test('encoded non-whitespace Unicode segment is accepted by the client', async () => {
+  const valid = { ...link, faceit_profile_url: 'https://www.faceit.com/en/players/%EF%BB%BF' }
+  const fetcher = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ link: valid }))
+  const api = createChannelApi('https://ebs.example.test', fetcher)
+  expect(await api.confirm(context, link.faceit_player_id, 'proof')).toEqual({ link: valid })
+})
