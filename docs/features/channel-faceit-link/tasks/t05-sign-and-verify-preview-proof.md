@@ -9,8 +9,8 @@ files_hint: ["backend/app/channels/selection.py","backend/tests/test_channel_sel
 owner: "Backend Lead"
 estimate: "4h"
 context_budget: "S"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T5 — Issue and verify expiring channel-bound profile proofs
