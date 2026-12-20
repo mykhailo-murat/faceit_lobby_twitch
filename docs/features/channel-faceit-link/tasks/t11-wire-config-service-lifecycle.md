@@ -9,8 +9,8 @@ files_hint: ["backend/app/main.py","backend/app/channels/settings.py","backend/t
 owner: "Backend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T11 — Wire channel configuration resources and protected service settings
