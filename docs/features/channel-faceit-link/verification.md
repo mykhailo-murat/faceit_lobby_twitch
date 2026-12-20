@@ -1,24 +1,24 @@
 ---
 status: Local verification passed
-updated_at: "2026-12-19"
+updated_at: "2026-12-20"
 feature_size: "M"
 ---
 
 # Verification — channel-faceit-link
 
-The local implementation and automated acceptance checks passed against the real EBS and migrated SQLite storage. The external FACEIT profile checks also passed. Hosted Twitch acceptance remains pending.
+The local implementation and automated acceptance checks passed against the real EBS and migrated SQLite storage. The external FACEIT profile checks also passed, including reruns after the review corrections. Hosted Twitch acceptance remains pending.
 
 ## Repository gates
 
 | Gate | Result |
 |---|---|
-| Backend unit and SQLite integration suite | 57 passed; one full-duration verification scenario is opt-in and passed separately. |
-| Frontend component, client and integrated acceptance suite | 21 passed across five test files. |
+| Backend unit and SQLite integration suite | 73 passed; six full-duration verification scenarios are opt-in and passed separately (180 signed requests). |
+| Frontend component, client and integrated acceptance suite | 40 passed across five test files. |
 | Backend lint and frontend lint | Passed. |
 | Backend wheel and frontend production build | Passed; both Twitch entry points emitted. |
 | Migration | Upgrade from baseline, constraint enforcement, downgrade, reapply and startup passed on disposable SQLite. |
 
-The dedicated rendered-UI acceptance test starts a loopback EBS with the actual authorization verifier and a migrated temporary database, using synthetic signed Twitch-shaped tokens and controlled provider responses. It exercises the actual configuration component, typed HTTP client, EBS routes, repository and selection-proof mechanism. It covers initial absence, ineligible preview, eligible save, session reopen, replacement, independent shared-player link, stale removal, ambiguous deletion and fresh state check, and viewer/cross-channel denial. The UI is rendered in a DOM harness. Hosted Twitch iframe rendering and real Helper tokens are still required for hosted acceptance.
+The dedicated rendered-UI acceptance test starts a loopback EBS with the actual authorization verifier and a migrated temporary database, using synthetic signed Twitch-shaped tokens and controlled provider responses. It exercises the actual configuration component, typed HTTP client, EBS routes, repository and selection-proof mechanism. It covers initial absence, ineligible preview, eligible save, session reopen, replacement, independent shared-player link, stale removal, ambiguous deletion before and after delivery, delayed confirmation with recheck, and persistent unknown-result notice after a later deliberate action, and viewer/cross-channel denial. The UI is rendered in a DOM harness. Hosted Twitch iframe rendering and real Helper tokens are still required for hosted acceptance.
 
 ## Local NFR evidence
 
@@ -26,16 +26,16 @@ The paced runs used a real disposable SQLite database, ten distinct authorized c
 
 | Requirement | Measured result | Verdict |
 |---|---|---|
-| p95 configuration load ≤ 500 ms | 30.9 ms across 50 reads | Pass |
-| p95 initial save ≤ 500 ms | 232.9 ms across 50 saves | Pass |
-| p95 replacement ≤ 500 ms | 206.0 ms across 50 replacements | Pass |
-| p95 unlink ≤ 500 ms | 201.7 ms across 50 unlinks | Pass |
-| Verification timeout ≤ 10 s | 9.901 s worst case across ten simultaneous requests, including near-deadline successes and deadline failures | Pass |
+| p95 configuration load ≤ 500 ms | 30.7 ms across 50 reads | Pass |
+| p95 initial save ≤ 500 ms | 196.9 ms across 50 saves | Pass |
+| p95 replacement ≤ 500 ms | 207.1 ms across 50 replacements | Pass |
+| p95 unlink ≤ 500 ms | 279.8 ms across 50 unlinks | Pass |
+| Verification timeout ≤ 10 s | 9.914 s worst case across 180 authorized requests, with three ten-channel waves per lookup/confirmation and near-deadline, timeout and unavailable variants | Pass |
 | Concurrent channel operations ≥ 10 | Ten simultaneous provider verifications observed in the five-minute workload | Pass |
 | Association integrity 100% | 30/30 current associations persisted across three service restart rounds; both competing-commit orders and channel isolation passed | Pass |
 | Failure preservation 100% | 50/50 channel cases across five paced failure/cancellation waves, including real storage failures; additional UI cancellation and reconciliation tests passed | Pass |
 
-The first full-duration timeout test measured 10.004 s. The adapter now reserves 100 ms within the ten-second ceiling for cancellation/error handling, and the reruns passed. The short controlled timeout and provider-unavailable cases also passed. The separate five-minute latency/deadline run finished in 311.04 s, the three-minute integrity run in 180.91 s, and the five-minute failure-preservation run in 301.07 s. The Docker-backed gate is unavailable on this host. This feature's native SQLite integration checks ran against a real database engine.
+The first full-duration timeout test measured 10.004 s. The adapter now reserves 100 ms within the ten-second ceiling for cancellation/error handling, and the reruns passed. The short controlled timeout and provider-unavailable cases also passed. The independent review expanded the full-duration matrix to six authorized EBS/SQLite scenarios (lookup and confirmation with near-deadline success, timeout and unavailable provider), each with three waves of ten distinct channels and quota reset between waves. All 180 verifications passed their expected classification; reads proved the prior association was preserved for failed confirmation and all lookups. The matrix completed in 123.82 s after the final review corrections. The final corrected five-minute latency run finished in 301.08 s, the three-minute integrity run in 181.01 s, and the five-minute failure-preservation run in 301.21 s. The Docker-backed gate is unavailable on this host. This feature's native SQLite integration checks ran against a real database engine.
 
 Reproduce the paced checks from the repository root with the backend virtual environment active:
 
