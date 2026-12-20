@@ -102,4 +102,4 @@ Research for step 7 can proceed alongside development. Its implementation and th
 |---|---|---|
 | Establish the scaffold | 2026-12-16 | `d6165dc` scaffold commit, [tasks](features/_scaffold/) |
 | Verify baseline FACEIT matchmaking | 2026-12-19 | `c25b3e3` prototype commit, [verification evidence](faceit-verification.md) |
-| Link a FACEIT profile once | 2026-12-20 | [Changelog](features/channel-faceit-link/CHANGELOG.md), [local verification](features/channel-faceit-link/verification.md), PR pending |
+| Link a FACEIT profile once | 2026-12-20 | [Changelog](features/channel-faceit-link/CHANGELOG.md), [local verification](features/channel-faceit-link/verification.md), [PR #1](https://github.com/mykhailo-murat/faceit_lobby_twitch/pull/1) |
