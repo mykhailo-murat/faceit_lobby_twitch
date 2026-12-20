@@ -17,14 +17,14 @@ Viewers of FACEIT CS2 streams need to recognize who is playing with and against 
 
 The development sequence approved by the project owner calls for delivering the roster overlay using pre-enrolled test players. Real matchmaking verification observed creation and ready notifications before gameplay and complete 5×5 rosters from match details. It also observed a finish notification and found that player history omitted matches in progress. The evidence supports developing baseline matchmaking while coverage of other match types and missed-event recovery remains open.
 
-The approach is to discover matches automatically from verified FACEIT match lifecycle notifications, associate a confirmed match with the channel link by FACEIT Player ID, and present the two complete teams in the Twitch player's interactive overlay from game start until match completion or cancellation. Viewers share the match data for a channel and interact with the overlay independently.
+The approach is to discover matches automatically from verified FACEIT match lifecycle notifications, associate a confirmed match with the channel link by FACEIT Player ID, and make the two complete teams accessible in the Twitch player from game start until match completion or cancellation. The default view contains a left and a right team icon. Hovering an icon reveals its team panel from the corresponding edge. Viewers share the match data for a channel and interact with the overlay independently.
 
 This increment follows the [development sequencing decision](../../faceit-verification.md#development-sequencing-decision) and roadmap step 4. Existing channel configuration and channel-scoped authorization remain prerequisites. The architecture map places match state and FACEIT integration in dedicated modules and the roster presentation in the existing viewer surface.
 
 ## 2. Goals
 
 - Automatically associate a confirmed current match with its linked Twitch channel using the stable FACEIT profile identity.
-- Make the complete two-team roster available to viewers during the match, with a clear and unobtrusive experience when no roster is confirmed.
+- Make both five-player teams available through on-demand side panels that leave most of the video unobstructed during gameplay and disappear when no roster is confirmed.
 - Keep roster visibility aligned with match lifecycle and channel-link changes, with independent viewer interactions.
 
 ## 3. Non-goals
@@ -48,7 +48,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **As a** Viewer
 
-**I want** to see both teams and recognize the linked FACEIT profile during gameplay
+**I want** to inspect either team by hovering its icon and recognize the linked FACEIT profile during gameplay
 
 **So that** I know who is playing in the match I am watching.
 
@@ -56,7 +56,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **As a** Viewer
 
-**I want** to open the stream during an already discovered current match and immediately see its roster
+**I want** to open the stream during an already discovered current match and immediately have both team icons available
 
 **So that** I can identify players even if I missed the match start.
 
@@ -64,7 +64,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **As a** Viewer
 
-**I want** to collapse and reopen the roster overlay independently
+**I want** a team panel to open only while I hover over its icon or panel and close when I move the pointer away
 
 **So that** I can choose how much of the video is visible to me.
 
@@ -100,7 +100,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** the match is confirmed to be in gameplay with a complete match roster containing the linked FACEIT Player ID
 
-**Then** the channel's current match becomes available automatically to its viewers, without any match entry or additional broadcaster action.
+**Then** the channel's current match becomes available automatically to its viewers through two team icons, without any match entry or additional broadcaster action.
 
 ### AC-02 (US-01) — domain invariant
 
@@ -108,15 +108,23 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** its match roster becomes available before game start
 
-**Then** the roster remains hidden from viewers until gameplay is confirmed. Only a confirmed current match is eligible for display.
+**Then** both team icons and team panels remain hidden until gameplay is confirmed. Only a confirmed current match is eligible for display.
 
 ### AC-03 (US-02) — happy
 
 **Given** a match roster has been confirmed for the channel's current match
 
-**When** a Viewer watches the channel with the roster overlay open
+**When** a Viewer watches the channel without hovering over either team icon
 
-**Then** the Viewer sees two groups of five FACEIT nicknames, with the linked player's team on the left, the opposing team on the right, and the linked player's nickname visually identifiable. The team grouping remains consistent when gameplay sides change.
+**Then** the Viewer sees one team icon on the left edge and one on the right edge of the video. Both team panels are closed, and the remainder of the video is unobstructed by the roster.
+
+### AC-03b (US-02) — happy
+
+**Given** both team icons are available for the current match
+
+**When** the Viewer hovers over either team icon
+
+**Then** its team panel opens from the matching edge and occupies approximately one fifth of the video width. The panel identifies that team and displays its five FACEIT nicknames. The left team follows the first team in the FACEIT source order and the right team follows the second team, with the linked player's nickname highlighted wherever it occurs. These assignments remain consistent when gameplay sides change.
 
 ### AC-04 (US-03) — happy
 
@@ -124,23 +132,23 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** a Viewer joins the stream or reloads the extension during gameplay
 
-**Then** the current roster is displayed without waiting for another match lifecycle notification or requiring a new match to start.
+**Then** both team icons are available with their panels initially closed. Hovering either icon reveals the corresponding current team without waiting for another match lifecycle notification or requiring a new match to start.
 
 ### AC-05 (US-04) — happy
 
 **Given** two Viewers are watching the same channel during a current match
 
-**When** one Viewer collapses or reopens the roster overlay
+**When** one Viewer hovers over either team icon, moves the pointer into the opened team panel, and then moves it outside the icon and panel
 
-**Then** that Viewer alone sees the visibility change, while the other Viewer retains their own visibility choice and both are associated with the same current match. A newly opened viewer session starts with the roster open when a current match is available.
+**Then** that Viewer's team panel opens from the corresponding edge, stays open while the pointer is over the icon or panel, and closes when the pointer leaves both. The other Viewer's panel state is unaffected and both viewers are associated with the same current match.
 
 ### AC-06 (US-05) — happy
 
-**Given** a current match roster is visible or collapsed
+**Given** the current match's team icons are available with either panel open or both closed
 
 **When** FACEIT confirms a terminal outcome for that match
 
-**Then** the extension clears the match and the roster for existing and newly joining viewers. Viewers no longer see nicknames from the ended match.
+**Then** the extension clears the match, hides both team icons and closes any open team panel for existing and newly joining viewers. Viewers no longer see nicknames from the ended match.
 
 ### AC-07 (US-05) — domain invariant
 
@@ -156,7 +164,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** the Broadcaster replaces or unlinks the saved profile
 
-**Then** viewers of that channel stop receiving the prior profile's roster, including after subsequent notifications for the old profile. If the new linked profile has a known current match, its verified roster becomes available. Other channels linked to either profile retain their own associations.
+**Then** viewers of that channel stop receiving the prior profile's roster and any panel showing it is cleared, including after subsequent notifications for the old profile. If the new linked profile has a known current match, both team icons become available for its verified roster with their panels closed. Other channels linked to either profile retain their own associations.
 
 ### AC-09 (US-07) — authorization
 
@@ -180,7 +188,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** the match details are evaluated for display in the channel
 
-**Then** no roster from that match is shown for that channel until the two teams and membership are confirmed. Viewers see no fabricated or partial player list.
+**Then** no team icons or panels for that match are available in that channel until the two teams and membership are confirmed. Viewers see no fabricated or partial player list.
 
 ### AC-12 (US-07) — error
 
@@ -188,7 +196,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** a Viewer accesses the roster overlay
 
-**Then** the player list is hidden if there is no eligible confirmed roster. A temporary retrieval failure is distinguishable from a confirmed absence of a match when the Viewer opens the extension's status. If a previously confirmed current roster is still eligible and only an unrelated refresh failed, the extension may preserve it while indicating temporary unavailability. A confirmed terminal outcome or link change always removes the now-ineligible roster.
+**Then** both team icons and team panels are hidden if there is no eligible confirmed roster, leaving the video unobstructed. A temporary retrieval failure is distinguishable from a confirmed absence of a match through a compact status when the Viewer opens the extension. If a previously confirmed current roster is still eligible and only an unrelated refresh failed, the extension may preserve it while indicating temporary unavailability. A confirmed terminal outcome or link change always removes the now-ineligible roster.
 
 ### AC-13 (US-07) — cross-context
 
@@ -196,18 +204,19 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** an eligible match is discovered or ends for a linked FACEIT Player ID
 
-**Then** every channel currently linked to a participant in that match receives its corresponding current match state, while channels linked to non-participants are unaffected. Each channel's team presentation identifies its own linked player.
+**Then** every channel currently linked to a participant in that match receives its corresponding current match state, while channels linked to non-participants are unaffected. Every channel uses the same FACEIT team order for a given match and highlights its own linked player.
 
 ## 6. Non-functional requirements
 
 | Aspect | Target | Measurement |
 |---|---|---|
-| Roster presentation latency | p95 ≤ 10 s after both gameplay and complete roster eligibility can be confirmed through FACEIT | Timestamp provider eligibility confirmation and first rendered roster during the local integration exercise. In both real test match journeys also measure actual gameplay start to first rendered roster, including match discovery delay. The acceptable end-to-end detection bound remains an open question. |
-| Terminal and link-change visibility | p95 ≤ 10 s after the terminal outcome or link change has been accepted | Compare accepted transitions and roster removal in existing viewer sessions during paced lifecycle cases |
+| Roster availability latency | p95 ≤ 10 s after both gameplay and complete roster eligibility can be confirmed through FACEIT | Timestamp provider eligibility confirmation and both rendered team icons during the local integration exercise. In both real test match journeys also measure actual gameplay start to icon availability, including match discovery delay. The acceptable end-to-end detection bound remains an open question. |
+| Team panel interaction latency | p95 ≤ 500 ms from hover until the corresponding confirmed team panel is visible, or from pointer exit until it is closed | Measure hover-to-visible and pointer-exit-to-closed in the local viewer interaction exercise with known eligible roster state. |
+| Terminal and link-change visibility | p95 ≤ 10 s after the terminal outcome or link change has been accepted | Compare accepted transitions with removal of team icons and closure of open panels in existing viewer sessions during paced lifecycle cases |
 | Viewer-state read latency | p95 ≤ 500 ms for ten concurrent local viewer sessions once eligible match state is known | Measure channel-authorized state reads in the local concurrent acceptance exercise |
 | Provider verification timeout | ≤ 10 s per FACEIT verification attempt | Simulated unavailable and delayed provider cases |
-| Concurrent viewers | ≥ 10 local viewer sessions across at least two channels, including two viewers of one channel | Exercise concurrent reads and independent visibility changes |
-| Roster accuracy and isolation | 100% of the planned acceptance cases satisfy roster eligibility, channel isolation and terminal-state invariants | Assert two groups of five distinct player identities, linked-player membership, correct channel, and no resurrection of ended matches |
+| Concurrent viewers | ≥ 10 local viewer sessions across at least two channels, including two viewers of one channel | Exercise concurrent reads and independent panel hover and exit interactions |
+| Roster accuracy and isolation | 100% of the planned acceptance cases satisfy roster eligibility, channel isolation and terminal-state invariants | Assert two groups of five distinct player identities, FACEIT team order, linked-player highlight, correct channel, and no resurrection of ended matches |
 
 ## 6.1 Security / privacy
 
@@ -224,22 +233,22 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 ## 7. Metrics / KPIs
 
-- **Automatic roster discovery** — baseline: independent FACEIT verification exists, but zero verified integrated roster overlay match journeys; target: both pre-enrolled test profiles complete at least one regular matchmaking discovery-to-finish journey before feature acceptance, recording actual gameplay start, first rendered roster, terminal outcome, and roster clearance for each.
-- **Roster completeness** — baseline: zero integrated viewer rosters verified; target: 100% of confirmed active-match acceptance journeys display the two correct five-player teams before feature acceptance.
+- **Automatic roster discovery** — baseline: independent FACEIT verification exists, but zero verified integrated roster overlay match journeys; target: both pre-enrolled test profiles complete at least one regular matchmaking discovery-to-finish journey before feature acceptance, recording actual gameplay start, both team icons becoming available, successful revelation of each team panel, terminal outcome, and roster clearance for each.
+- **Roster completeness** — baseline: zero integrated viewer rosters verified; target: 100% of confirmed active-match acceptance journeys reveal the two correct five-player teams through the corresponding icons, preserving FACEIT team order and the linked-player highlight, before feature acceptance.
 - **Lifecycle correctness** — baseline: zero integrated viewer lifecycle scenarios verified; target: 100% of planned pre-start, terminal, duplicate-notification, link-change and invalid-roster acceptance cases pass before feature acceptance.
-- **Independent viewing** — baseline: zero integrated independent-viewer roster journeys; target: two simultaneous viewers of one channel and two different channel contexts pass the planned isolation and visibility checks before feature acceptance.
+- **Independent viewing** — baseline: zero integrated independent-viewer roster journeys; target: two simultaneous viewers of one channel and two different channel contexts pass the planned isolation and hover-to-open, pointer-exit-to-close checks before feature acceptance.
 
 ## 8. Open questions
 
-- [ ] What observable FACEIT indication confirms gameplay start, and what acceptable end-to-end bound from actual gameplay start to first rendered roster can be supported in the pre-enrolled matchmaking flow? Default now — require confirmed gameplay, measure actual start to presentation in both real test journeys, and also measure the provisional eligibility-to-presentation target. — owner: Tech Lead, due: before sdd:design.
+- [ ] What observable FACEIT indication confirms gameplay start, and what acceptable end-to-end bound from actual gameplay start to both team icons becoming available can be supported in the pre-enrolled matchmaking flow? Default now — require confirmed gameplay, measure actual start to icon availability in both real test journeys, and also measure the provisional eligibility-to-availability target. — owner: Tech Lead, due: before sdd:design.
 - [ ] What transient-failure freshness limit should apply to a previously confirmed roster when FACEIT cannot confirm its current lifecycle state? Default now — preserve only an otherwise eligible confirmed roster, expose temporary unavailability, and clear on a confirmed terminal outcome or link change. — owner: Tech Lead, due: before sdd:design.
 - [ ] What numeric viewer and FACEIT notification rate limits match the test deployment and provider quota? Default now — bounded work without a fixed production quota. — owner: Tech Lead, due: before sdd:tasks.
 
 ### Assumptions ledger (Easy depth)
 
 - Size M and route standard follow roadmap step 4 and the cross-module event, match-state and viewer work.
-- The initial viewer presentation opens automatically for a confirmed current match and can be collapsed independently. The linked profile's team appears on the left, with its nickname identifiable. A new viewer session begins in the default open state.
-- Idle or unconfigured channels show no player list. Unavailability is available as a compact status when the extension is opened. A temporarily unavailable provider cannot cause a partial or unverified new roster to appear.
-- The provisional latency and local concurrency targets in §6 are proposed acceptance targets for this development increment. Production-scale service objectives and video synchronization remain later release work.
-- Existing idea-brief and verification evidence are reused. The Easy-depth ideation suite is omitted.
-- Independent review amendment — measure real end-to-end gameplay-start-to-render delay in addition to eligible-data presentation latency. The end-to-end detection bound remains open.
+- Owner-confirmed viewer presentation — show one icon at each video edge during a confirmed current match. Reveal the corresponding team panel from that edge on hover, at approximately one fifth of video width. Keep it open while the pointer is within the icon or panel and close it when the pointer leaves both. Preserve FACEIT team order and highlight the linked player. New viewer sessions begin with both panels closed.
+- Owner-confirmed idle and failure presentation — hide team icons and panels when there is no eligible confirmed roster. Expose temporary unavailability as a compact status when the extension is opened. A temporarily unavailable provider cannot cause a partial or unverified new roster to appear.
+- The provisional latency and local concurrency targets in §6, including the new 500 ms hover and pointer-exit target, are proposed acceptance targets for this development increment. Production-scale service objectives and video synchronization remain later release work.
+- Existing idea-brief and verification evidence are reused. The owner requested no additional reference channels. The Easy-depth ideation suite is omitted.
+- Independent review amendment — measure real end-to-end gameplay-start-to-icon-availability delay in addition to eligible-data availability latency. The end-to-end detection bound remains open.
