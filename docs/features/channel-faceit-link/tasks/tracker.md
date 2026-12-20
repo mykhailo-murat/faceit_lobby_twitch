@@ -23,7 +23,7 @@
 | T15 | [Compose configuration shell, state reader and access-denied views](t15-render-config-read-and-denial.md) | ui | Frontend Lead | 8h | T14 | done | COMMIT |
 | T16 | [Build nickname form and current eligible profile preview](t16-render-search-and-profile-preview.md) | ui | Frontend Lead | 7h | T15 | done | COMMIT |
 | T17 | [Connect explicit confirmation, replacement and actual-state recovery](t17-confirm-and-reconcile-ui.md) | ui | Frontend Lead | 8h | T16 | done | COMMIT |
-| T18 | [Implement identity-bound unlink dialog and stale-handling UI](t18-render-conditional-unlink-dialog.md) | ui | Frontend Lead | 6h | T17 | todo | — |
+| T18 | [Implement identity-bound unlink dialog and stale-handling UI](t18-render-conditional-unlink-dialog.md) | ui | Frontend Lead | 6h | T17 | done | COMMIT |
 | T19 | [Exercise backend authorization, concurrency and persistence acceptance](t19-verify-backend-integrated-acceptance.md) | tests | QA Lead | 8h | T13 | todo | — |
 | T20 | [Verify full configuration journey and record acceptance evidence](t20-verify-config-end-to-end-and-hosted-checks.md) | tests | QA Lead | 6h | T18, T19 | todo | — |
 

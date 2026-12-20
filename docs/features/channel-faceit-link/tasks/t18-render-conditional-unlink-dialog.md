@@ -9,8 +9,8 @@ files_hint: ["extension/src/config/UnlinkConfirmationDialog.tsx","extension/src/
 owner: "Frontend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T18 — Implement identity-bound unlink dialog and stale-handling UI

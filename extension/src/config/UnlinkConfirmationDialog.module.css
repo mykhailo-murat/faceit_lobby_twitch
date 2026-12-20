@@ -1,0 +1,33 @@
+.dialog {
+  box-sizing: border-box;
+  width: min(27rem, calc(100vw - 2 * var(--space)));
+  max-height: calc(100vh - 2 * var(--space));
+  overflow: auto;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: var(--space);
+  font: inherit;
+}
+
+.dialog::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.dialog h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+}
+
+.dialog p {
+  margin: 0.75rem 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: var(--space);
+}

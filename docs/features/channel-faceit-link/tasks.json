@@ -421,7 +421,7 @@
         "extension/src/config/ChannelConfiguration.test.tsx"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t18-render-conditional-unlink-dialog.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T19",

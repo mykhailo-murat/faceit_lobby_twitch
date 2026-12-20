@@ -5,6 +5,7 @@ import type { AuthorizationContext } from './twitchAuthorization'
 import { ProfileSearchForm } from './ProfileSearchForm'
 import { ProfileSummary } from './ProfileSummary'
 import { StatusNotice } from './StatusNotice'
+import { UnlinkConfirmationDialog } from './UnlinkConfirmationDialog'
 import styles from './ChannelConfiguration.module.css'
 
 const title = 'FACEIT channel configuration'
@@ -62,6 +63,10 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
   const [mutationPending, setMutationPending] = useState(false)
   const [unknownOutcome, setUnknownOutcome] = useState(false)
   const [actionNotice, setActionNotice] = useState('')
+  const [actionError, setActionError] = useState(false)
+  const [removal, setRemoval] = useState<ChannelLink | null>(null)
+  const unlinkRef = useRef<HTMLButtonElement>(null)
+  const restoreRemovalFocus = useRef(false)
   const [confirmationError, setConfirmationError] = useState('')
   const mutationLock = useRef(false)
   const auth = useRef(authorization)
@@ -90,6 +95,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
       setEditing(false)
       setNickname('')
       setRetryAt(null)
+      setRemoval(null)
       setUnknownOutcome(false)
       setActionNotice('')
       mutationLock.current = false
@@ -104,6 +110,9 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
     const id = ++generation.current
     const current = auth.current
     lastReadToken.current = current.token
+    clearSelection()
+    setEditing(false)
+    setNickname('')
     setPhase('loading')
     try {
       const state = await api.read(current)
@@ -114,7 +123,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
       if (id !== generation.current) return
       if (!deny(error)) setPhase('loadError')
     }
-  }, [api, deny])
+  }, [api, deny, clearSelection])
 
   useEffect(() => {
     void load()
@@ -187,6 +196,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
   }
 
   function finishUnknown() {
+    setRemoval(null)
     mutationLock.current = false
     setMutationPending(false)
     clearSelection()
@@ -223,6 +233,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
       clearSelection()
       setNickname('')
       setEditing(false)
+      setActionError(false)
       setActionNotice('Profile saved.')
     } catch (error) {
       if (id !== generation.current) return
@@ -263,9 +274,64 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
     }
   }
 
+  useEffect(() => {
+    if (!removal && restoreRemovalFocus.current && phase === 'ready') {
+      restoreRemovalFocus.current = false
+      if (link) unlinkRef.current?.focus()
+      else inputRef.current?.focus()
+    }
+  }, [removal, link, phase])
+
+  function openRemoval() {
+    if (mutationLock.current || !link) return
+    clearSelection()
+    setEditing(false)
+    setNickname('')
+    setActionNotice('')
+    restoreRemovalFocus.current = true
+    setRemoval(link)
+  }
+
+  async function unlink() {
+    if (mutationLock.current || !removal) return
+    const selected = removal
+    const id = generation.current
+    const current = auth.current
+    lastReadToken.current = current.token
+    mutationLock.current = true
+    setMutationPending(true)
+    setActionNotice('')
+    try {
+      const state = await api.unlink(current, selected.faceit_player_id)
+      if (id !== generation.current) return
+      if (state.link !== null) { finishUnknown(); return }
+      setLink(null)
+      setRemoval(null)
+      setActionError(false)
+      setActionNotice('Profile unlinked.')
+    } catch (error) {
+      if (id !== generation.current) return
+      if (deny(error)) return
+      if (!(error instanceof ApiError) || error.unknown) { finishUnknown(); return }
+      setRemoval(null)
+      setActionError(true)
+      if (error.code === 'channel_links.stale_unlink' && error.currentLink) {
+        setLink(error.currentLink)
+        setActionNotice('The linked profile has changed. Review the current profile before unlinking again.')
+      } else {
+        setActionNotice('Unlink failed. Confirm removal again to retry.')
+      }
+    } finally {
+      if (id === generation.current) {
+        mutationLock.current = false
+        setMutationPending(false)
+      }
+    }
+  }
+
   const resultNotice = unknownOutcome && <section className={styles.section}>
     <StatusNotice error>The previous operation result is unknown. Check the current channel configuration.</StatusNotice>
-    <button disabled={phase === 'loading' || mutationPending} onClick={() => void load()}>Check again</button>
+    <button disabled={phase === 'loading' || mutationPending || removal !== null} onClick={() => void load()}>Check again</button>
   </section>
 
   if (phase === 'invalid' || phase === 'denied') return <AuthorizationNotice invalid={phase === 'invalid'} />
@@ -284,16 +350,17 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
 
   return <>
     {resultNotice}
-    {actionNotice && <StatusNotice>{actionNotice}</StatusNotice>}
+    {actionNotice && <StatusNotice error={actionError}>{actionNotice}</StatusNotice>}
     {link ? <section className={styles.section} aria-label="Linked FACEIT profile">
       <h2>Linked FACEIT profile</h2>
       <ProfileSummary profile={link} />
       <StatusNotice>{enrollment}</StatusNotice>
       <div className={styles.actions}>
-        <button ref={changeRef} disabled={mutationPending} onClick={() => { clearSelection(); setActionNotice(''); setEditing(true) }}>Change profile</button>
+        <button ref={changeRef} disabled={mutationPending || removal !== null} onClick={() => { clearSelection(); setActionNotice(''); setEditing(true) }}>Change profile</button>
+<button ref={unlinkRef} disabled={mutationPending || removal !== null} onClick={openRemoval}>Unlink</button>
       </div>
     </section> : <StatusNotice>No FACEIT profile linked.</StatusNotice>}
-    {(!link || editing) && <section className={styles.section} aria-label={link ? 'Change profile' : 'Link profile'}>
+    {(!link || editing) && !removal && <section className={styles.section} aria-label={link ? 'Change profile' : 'Link profile'}>
       {link && <h2>Change profile</h2>}
       <ProfileSearchForm nickname={nickname} onChange={value => { clearSelection(); setNickname(value) }}
         onSearch={() => void search()} error={searchError} pending={lookupPending}
@@ -312,5 +379,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
       </section>}
       {link && <button disabled={mutationPending} onClick={cancelChange}>Cancel change</button>}
     </section>}
+    {removal && <UnlinkConfirmationDialog profile={removal} pending={mutationPending}
+      onCancel={() => { if (!mutationLock.current) setRemoval(null) }} onConfirm={() => void unlink()} />}
   </>
 }
