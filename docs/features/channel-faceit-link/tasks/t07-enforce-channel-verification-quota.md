@@ -9,8 +9,8 @@ files_hint: ["backend/app/channels/rate_limit.py","backend/tests/test_channel_ra
 owner: "Backend Lead"
 estimate: "4h"
 context_budget: "S"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T7 — Enforce rolling per-channel verification allowance

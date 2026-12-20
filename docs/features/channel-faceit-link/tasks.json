@@ -142,7 +142,7 @@
         "backend/tests/test_channel_rate_limit.py"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t07-enforce-channel-verification-quota.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T8",

@@ -12,7 +12,7 @@
 | T4 | [Verify Twitch extension owner JWT and derive channel scope](t04-verify-twitch-owner-token.md) | ports | Backend Lead | 6h | — | done | COMMIT |
 | T5 | [Issue and verify expiring channel-bound profile proofs](t05-sign-and-verify-preview-proof.md) | app | Backend Lead | 4h | T4 | done | COMMIT |
 | T6 | [Implement bounded async FACEIT profile verification](t06-bound-faceit-profile-adapter.md) | infra | Backend Lead | 8h | T4 | done | COMMIT |
-| T7 | [Enforce rolling per-channel verification allowance](t07-enforce-channel-verification-quota.md) | app | Backend Lead | 4h | — | todo | — |
+| T7 | [Enforce rolling per-channel verification allowance](t07-enforce-channel-verification-quota.md) | app | Backend Lead | 4h | — | done | COMMIT |
 | T8 | [Orchestrate nickname lookup and eligible preview issuance](t08-resolve-eligible-profile-preview.md) | app | Backend Lead | 5h | T5, T6, T7 | todo | — |
 | T9 | [Revalidate selected identity and commit channel association](t09-confirm-or-replace-link.md) | app | Backend Lead | 7h | T2, T8 | todo | — |
 | T10 | [Expose channel-scoped read and conditional unlink use cases](t10-load-and-unlink-channel-state.md) | app | Backend Lead | 4h | T3, T9 | todo | — |
