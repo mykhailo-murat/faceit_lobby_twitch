@@ -9,8 +9,8 @@ files_hint: ["extension/src/config/ChannelConfiguration.tsx","extension/src/conf
 owner: "Frontend Lead"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T16 — Build nickname form and current eligible profile preview

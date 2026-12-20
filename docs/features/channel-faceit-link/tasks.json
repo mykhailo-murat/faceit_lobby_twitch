@@ -371,7 +371,7 @@
         "extension/src/config/ChannelConfiguration.test.tsx"
       ],
       "file": "docs/features/channel-faceit-link/tasks/t16-render-search-and-profile-preview.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T17",

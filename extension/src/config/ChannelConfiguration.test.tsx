@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { ApiError, type ChannelApi, type LinkState } from './api'
+import { ApiError, type ChannelApi, type LinkState, type Preview } from './api'
 import { ChannelConfiguration } from './ChannelConfiguration'
 
 afterEach(cleanup)
@@ -57,4 +57,64 @@ test('fresh authorization after token denial reads without replay', async () => 
   expect(await screen.findByText('FixturePlayer')).toBeTruthy()
   expect(api.read).toHaveBeenCalledTimes(2)
   expect(api.confirm).not.toHaveBeenCalled()
+})
+
+
+const candidate = { faceit_player_id: 'q', faceit_nickname: 'Candidate',
+  faceit_profile_url: 'https://www.faceit.com/en/players/Candidate' }
+const eligible: Preview = { profile: candidate, cs2_eligible: true, preview_proof: 'fixture-proof',
+  preview_expires_at: new Date(Date.now() + 600_000).toISOString() }
+
+test('search displays eligible preview and edit or cancellation invalidates it', async () => {
+  const api = client()
+  vi.mocked(api.read).mockResolvedValue({ link })
+  vi.mocked(api.preview).mockResolvedValue(eligible)
+  render(<ChannelConfiguration api={api} authorization={auth} />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Change profile' }))
+  const input = screen.getByLabelText('FACEIT nickname')
+  fireEvent.change(input, { target: { value: ' Candidate ' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  expect(await screen.findByText('Candidate')).toBeTruthy()
+  expect(api.preview).toHaveBeenCalledWith(auth, 'Candidate')
+  expect(screen.getByText('FixturePlayer')).toBeTruthy()
+  fireEvent.change(input, { target: { value: 'Other' } })
+  expect(screen.queryByText('Candidate')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel change' }))
+  expect(screen.getByText('FixturePlayer')).toBeTruthy()
+  expect(api.confirm).not.toHaveBeenCalled()
+})
+
+test('blank and failed searches offer correction; ineligible preview cannot be confirmed', async () => {
+  const api = client()
+  vi.mocked(api.read).mockResolvedValue({ link: null })
+  vi.mocked(api.preview).mockRejectedValueOnce(new ApiError('channel_links.provider_timeout', 'Timeout'))
+    .mockResolvedValueOnce({ profile: candidate, cs2_eligible: false })
+  render(<ChannelConfiguration api={api} authorization={auth} />)
+  const search = await screen.findByRole('button', { name: 'Search' })
+  fireEvent.click(search)
+  expect(await screen.findByText('Enter a valid FACEIT nickname.')).toBeTruthy()
+  expect(api.preview).not.toHaveBeenCalled()
+  fireEvent.change(screen.getByLabelText('FACEIT nickname'), { target: { value: 'Candidate' } })
+  fireEvent.click(search)
+  expect(await screen.findByText('FACEIT check timed out. Try again.')).toBeTruthy()
+  fireEvent.click(search)
+  expect(await screen.findByText(/A linked CS2 account is required/i)).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'Confirm profile' }) as HTMLButtonElement).disabled).toBe(true)
+})
+
+test('superseded lookup results never restore old candidates', async () => {
+  const api = client()
+  vi.mocked(api.read).mockResolvedValue({ link: null })
+  let first!: (result: Preview) => void
+  vi.mocked(api.preview).mockImplementationOnce(() => new Promise(resolve => { first = resolve }))
+    .mockResolvedValueOnce({ ...eligible, profile: { ...candidate, faceit_nickname: 'Current' } })
+  render(<ChannelConfiguration api={api} authorization={auth} />)
+  const input = await screen.findByLabelText('FACEIT nickname')
+  fireEvent.change(input, { target: { value: 'Candidate' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  fireEvent.change(input, { target: { value: 'Current' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  expect(await screen.findByText('Current')).toBeTruthy()
+  await act(async () => first(eligible))
+  expect(screen.queryByText('Candidate')).toBeNull()
 })

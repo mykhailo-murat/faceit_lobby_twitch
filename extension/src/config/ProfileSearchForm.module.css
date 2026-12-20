@@ -1,0 +1,27 @@
+.form {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.form label {
+  font-weight: 600;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.controls input {
+  flex: 1 1 12rem;
+  box-sizing: border-box;
+  min-width: 0;
+  background: var(--control-surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.25rem;
+  padding: 0.5rem;
+  font: inherit;
+}
