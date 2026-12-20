@@ -72,3 +72,38 @@ def test_empty_and_provider_failure_do_not_write(resources):
     with pytest.raises(ProviderError, match="provider_unavailable"):
         asyncio.run(service.preview("a", "Canonical"))
     assert repo.get("a") == prior
+
+
+def test_confirmation_revalidates_exact_id_and_commits(resources):
+    from app.channels.service import ChannelLinkService
+
+    repo, _, provider, proofs, quota = resources
+    service = ChannelLinkService(provider, proofs, quota, repo)
+    selection = asyncio.run(service.preview("a", "Canonical"))
+    saved = asyncio.run(service.confirm("a", "p", selection.proof.token))
+    assert saved == repo.get("a")
+    assert provider.calls == [("nickname", "Canonical"), ("id", "p")]
+    provider.result = VerifiedProfile("p", "Renamed", "https://www.faceit.com/en/players/Renamed", True)
+    assert asyncio.run(service.confirm("a", "p", selection.proof.token)).nickname == "Renamed"
+    assert repo.get("a").nickname == "Renamed"
+
+
+@pytest.mark.parametrize("result", [
+    VerifiedProfile("p", "Name", "https://www.faceit.com/en/players/Name", False),
+    VerifiedProfile("wrong", "Name", "https://www.faceit.com/en/players/Name", True),
+    ProviderError("provider_unavailable"),
+])
+def test_failed_revalidation_preserves_saved_state(resources, result):
+    from app.channels.selection import SelectionError
+    from app.channels.service import ChannelLinkService, ChannelServiceError
+
+    repo, prior, provider, proofs, quota = resources
+    service = ChannelLinkService(provider, proofs, quota, repo)
+    with pytest.raises(SelectionError):
+        asyncio.run(service.confirm("a", "p", "invalid-proof"))
+    assert provider.calls == []
+    proof = proofs.issue("a", "p")
+    provider.result = result
+    with pytest.raises((ProviderError, ChannelServiceError)):
+        asyncio.run(service.confirm("a", "p", proof.token))
+    assert repo.get("a") == prior

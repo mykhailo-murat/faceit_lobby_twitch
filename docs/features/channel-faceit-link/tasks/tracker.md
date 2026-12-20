@@ -14,7 +14,7 @@
 | T6 | [Implement bounded async FACEIT profile verification](t06-bound-faceit-profile-adapter.md) | infra | Backend Lead | 8h | T4 | done | COMMIT |
 | T7 | [Enforce rolling per-channel verification allowance](t07-enforce-channel-verification-quota.md) | app | Backend Lead | 4h | — | done | COMMIT |
 | T8 | [Orchestrate nickname lookup and eligible preview issuance](t08-resolve-eligible-profile-preview.md) | app | Backend Lead | 5h | T5, T6, T7 | done | COMMIT |
-| T9 | [Revalidate selected identity and commit channel association](t09-confirm-or-replace-link.md) | app | Backend Lead | 7h | T2, T8 | todo | — |
+| T9 | [Revalidate selected identity and commit channel association](t09-confirm-or-replace-link.md) | app | Backend Lead | 7h | T2, T8 | done | COMMIT |
 | T10 | [Expose channel-scoped read and conditional unlink use cases](t10-load-and-unlink-channel-state.md) | app | Backend Lead | 4h | T3, T9 | todo | — |
 | T11 | [Wire channel configuration resources and protected service settings](t11-wire-config-service-lifecycle.md) | wiring | Backend Lead | 6h | T10 | todo | — |
 | T12 | [Serve authorized configuration read and preview API](t12-serve-read-and-preview-endpoints.md) | ports | Backend Lead | 8h | T11 | todo | — |

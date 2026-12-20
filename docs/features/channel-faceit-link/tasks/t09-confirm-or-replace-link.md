@@ -9,8 +9,8 @@ files_hint: ["backend/app/channels/service.py","backend/tests/test_channel_servi
 owner: "Backend Lead"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T9 — Revalidate selected identity and commit channel association

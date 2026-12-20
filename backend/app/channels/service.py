@@ -1,7 +1,10 @@
+import asyncio
 from dataclasses import dataclass
 
+from sqlalchemy.exc import SQLAlchemyError
+
 from app.channels.rate_limit import VerificationQuota
-from app.channels.repository import ChannelLinkRepository
+from app.channels.repository import ChannelLinkRepository, SavedProfile
 from app.channels.selection import PreviewProof, PreviewProofs
 from app.integrations.faceit.client import FaceitClient, VerifiedProfile
 
@@ -32,3 +35,18 @@ class ChannelLinkService:
         profile = await self._provider.lookup(nickname)
         proof = self._proofs.issue(channel_id, profile.player_id) if profile.cs2_eligible else None
         return ProfilePreview(profile, proof)
+
+
+    async def confirm(self, channel_id: str, player_id: str, proof: str) -> SavedProfile:
+        self._proofs.verify(proof, channel_id, player_id)
+        self._quota.reserve(channel_id)
+        profile = await self._provider.revalidate(player_id)
+        if profile.player_id != player_id:
+            raise ChannelServiceError("player_id_mismatch")
+        if not profile.cs2_eligible:
+            raise ChannelServiceError("cs2_required")
+        saved = SavedProfile(profile.player_id, profile.nickname, profile.profile_url)
+        try:
+            return await asyncio.to_thread(self._repository.save, channel_id, saved)
+        except SQLAlchemyError:
+            raise ChannelServiceError("storage_write_failed") from None
