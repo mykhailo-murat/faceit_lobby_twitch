@@ -479,7 +479,7 @@
         "backend/tests/test_match_performance.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t19-verify-backend-match-acceptance.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T20",

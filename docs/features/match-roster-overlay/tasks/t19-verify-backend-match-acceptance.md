@@ -9,8 +9,8 @@ files_hint: ["backend/tests/test_match_acceptance.py", "backend/tests/test_match
 owner: "Backend Lead"
 estimate: "8h"
 context_budget: "L"   # justified: the integrated backend acceptance lane needs the complete cross-aggregate transition contract
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T19 — Verify integrated backend match lifecycle and local load targets

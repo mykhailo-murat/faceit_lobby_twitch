@@ -24,7 +24,7 @@
 | T16 | [Implement one shared viewer polling and freshness controller](t16-control-viewer-roster-lifecycle.md) | ui | Frontend Lead | 8h | T14, T15 | done | COMMIT |
 | T17 | [Render desktop edge icons, five-player panels and requested status](t17-render-desktop-team-overlay.md) | ui | Frontend Lead | 8h | T16 | done | COMMIT |
 | T18 | [Render mobile selectors and one expanded five-player list](t18-render-mobile-roster-view.md) | ui | Frontend Lead | 6h | T16, T17 | done | COMMIT |
-| T19 | [Verify integrated backend match lifecycle and local load targets](t19-verify-backend-match-acceptance.md) | tests | Backend Lead | 8h | T12, T13 | todo | — |
+| T19 | [Verify integrated backend match lifecycle and local load targets](t19-verify-backend-match-acceptance.md) | tests | Backend Lead | 8h | T12, T13 | done | COMMIT |
 | T20 | [Verify end-to-end desktop/mobile journeys and document hosted evidence](t20-verify-viewer-integration-and-hosted-checks.md) | tests | Tech Lead | 8h | T17, T18, T19 | todo | — |
 
 **Total:** 20 tasks, 131 person-hours (~16.4 person-days).
