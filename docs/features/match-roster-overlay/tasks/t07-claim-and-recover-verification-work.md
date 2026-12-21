@@ -9,8 +9,8 @@ files_hint: ["backend/app/matches/work_repository.py", "backend/tests/test_match
 owner: "Backend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T7 — Claim due match work and recover abandoned generations

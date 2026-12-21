@@ -1,0 +1,81 @@
+"""Claim durable due work and fence results from stopped or abandoned attempts."""
+
+from dataclasses import dataclass
+
+from sqlalchemy import or_, select, update
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.matches.intake_repository import TERMINAL_STATES, durable_write
+from app.matches.models import Match, MatchVerificationWork
+
+
+@dataclass(frozen=True)
+class WorkClaim:
+    match_id: str
+    generation: int
+
+
+class WorkRepository:
+    def __init__(self, sessions: sessionmaker[Session]) -> None:
+        self._sessions = sessions
+
+    def claim_due(self, now_ms: int) -> WorkClaim | None:
+        with durable_write(self._sessions) as session:
+            due = session.execute(select(
+                MatchVerificationWork.faceit_match_id, MatchVerificationWork.generation,
+            ).where(
+                MatchVerificationWork.work_state == "scheduled",
+                MatchVerificationWork.claimed_generation.is_(None),
+                MatchVerificationWork.next_due_at_ms <= now_ms,
+            ).order_by(
+                MatchVerificationWork.next_due_at_ms, MatchVerificationWork.faceit_match_id,
+            ).limit(1)).one_or_none()
+            if due is None:
+                return None
+            match_id, generation = due
+            changed = session.execute(update(MatchVerificationWork).where(
+                MatchVerificationWork.faceit_match_id == match_id,
+                MatchVerificationWork.generation == generation,
+                MatchVerificationWork.claimed_generation.is_(None),
+                MatchVerificationWork.work_state == "scheduled",
+                MatchVerificationWork.next_due_at_ms <= now_ms,
+            ).values(generation=generation + 1, claimed_generation=generation + 1))
+            if changed.rowcount != 1:
+                return None
+            return WorkClaim(match_id, generation + 1)
+
+    @staticmethod
+    def current_claim(session: Session, claim: WorkClaim) -> MatchVerificationWork | None:
+        return session.scalar(select(MatchVerificationWork).join(Match).where(
+            MatchVerificationWork.faceit_match_id == claim.match_id,
+            MatchVerificationWork.generation == claim.generation,
+            MatchVerificationWork.claimed_generation == claim.generation,
+            MatchVerificationWork.work_state == "scheduled",
+            Match.lifecycle_state.not_in(TERMINAL_STATES),
+        ))
+
+    def release_claim(self, claim: WorkClaim, now_ms: int) -> bool:
+        with durable_write(self._sessions) as session:
+            work = self.current_claim(session, claim)
+            if work is None:
+                return False
+            work.generation += 1
+            work.claimed_generation = None
+            work.next_due_at_ms = now_ms
+            return True
+
+    def recover_startup(self, now_ms: int) -> None:
+        with durable_write(self._sessions) as session:
+            overdue = session.scalars(select(MatchVerificationWork).where(
+                MatchVerificationWork.work_state == "scheduled",
+                or_(MatchVerificationWork.claimed_generation.is_not(None),
+                    MatchVerificationWork.next_due_at_ms <= now_ms),
+            ))
+            for work in overdue:
+                match = session.get(Match, work.faceit_match_id)
+                if match.lifecycle_state == "ongoing" and match.roster_valid:
+                    match.requires_recheck = 1
+                if work.claimed_generation is not None:
+                    work.generation += 1
+                    work.claimed_generation = None
+                    work.next_due_at_ms = min(work.next_due_at_ms, now_ms)

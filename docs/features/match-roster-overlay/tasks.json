@@ -149,7 +149,7 @@
         "backend/tests/test_match_work_repository.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t07-claim-and-recover-verification-work.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T8",
