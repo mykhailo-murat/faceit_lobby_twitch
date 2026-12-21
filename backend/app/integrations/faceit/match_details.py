@@ -39,7 +39,7 @@ def _membership_hints(teams: object) -> tuple[tuple[str, ...], bool]:
     if not isinstance(teams, dict):
         return (), False
     ids = {}
-    complete = True
+    complete = set(teams) == {"faction1", "faction2"}
     for faction in ("faction1", "faction2"):
         team = teams.get(faction)
         roster = team.get("roster") if isinstance(team, dict) else None
@@ -72,7 +72,7 @@ def parse_match_details(data: object, expected: str) -> MatchDetails:
     teams = data.get("teams")
     normalized = []
     seen = set()
-    if not isinstance(teams, dict):
+    if not isinstance(teams, dict) or set(teams) != {"faction1", "faction2"}:
         return MatchDetails("contradictory", reason="invalid_roster",
                                 participant_ids=hints, membership_complete=complete)
     for faction in ("faction1", "faction2"):

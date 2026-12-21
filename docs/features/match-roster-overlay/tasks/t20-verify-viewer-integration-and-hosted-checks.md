@@ -9,8 +9,8 @@ files_hint: ["backend/tests/match_viewer_fixture.py", "extension/src/viewer/View
 owner: "Tech Lead"
 estimate: "8h"
 context_budget: "L"   # justified: end-to-end acceptance must exercise both viewer surfaces and the actual EBS state transitions together
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T20 — Verify end-to-end desktop/mobile journeys and document hosted evidence

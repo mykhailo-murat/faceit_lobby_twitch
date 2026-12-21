@@ -1,0 +1,73 @@
+---
+status: Draft
+owner: "Tech Lead"
+reviewers: ["Backend Lead", "Frontend Lead", "Security Lead"]
+updated_at: "2026-12-21"
+feature: match-roster-overlay
+---
+
+# Verification — match-roster-overlay
+
+Local implementation evidence, supplementary to the [test plan](test-plan.md). The hosted acceptance gate remains open. All local tests used synthetic identities and credentials with disposable migrated SQLite databases and injected provider responses. Environment: Windows, Python 3.14.3, Node.js 24.14.0, FastAPI/Uvicorn, React/Vitest/jsdom. Timing samples use monotonic elapsed time; injected clocks control lifecycle and exact expiry assertions.
+
+## Local correctness
+
+| Area | Evidence | Result |
+|---|---|---|
+| Persistence and migration | `test_migrations.py`, `test_match_models.py`, intake/work/completion repositories | Upgrade 0002→0005, downgrade→0002, reapply, prior link retention, SQLite FK enforcement, metadata parity, durable deduplication, ambiguous-commit reconciliation, claim fencing and restart recovery passed. |
+| Provider and callback | `test_match_details.py`, `test_match_notifications.py`, `test_match_webhook_api.py`, `test_match_verification_policy.py` | Known-ID bounded transport, complete ordered roster, trusted contradiction, terminal, optional hints, replay identity, authentication-before-body, size limit, source admission, retry/cooldown and observation window exercised. |
+| Authorization and snapshot | `test_roster_authorization.py`, `test_match_roster_read.py`, `test_match_roster_api.py` | Signed viewer/moderator/owner channel scope, separate owner policy, all snapshot families, complete membership, exact grace expiry, provider-independent reads, failure closure and rate limit exercised. Runtime OpenAPI validated as 3.1. |
+| Lifecycle | `test_match_acceptance.py`, `test_match_scheduler.py` | Real app, terminal race with delayed details, late and duplicate notifications, equal/newer ordering, consistent current links, replacement/unlink, contradictions, fixed first failure, recovery and durable restart. |
+| Viewer controller and components | `useRosterController.test.tsx`, `DesktopRosterOverlay.test.tsx`, `MobileRosterView.test.tsx`, `RosterStatus.test.tsx` | One local read generation, hard three-second timeout with unresolved promise, obsolete response fencing, grace timer, same-current restoration and selection reset, desktop hover/focus/escape, mobile tap/switch/dismiss and independent host visibility. Status appears under native highlight on desktop and inline on mobile. |
+| Integrated viewer journey | `Viewer.acceptance.test.tsx`, `match_viewer_fixture.py` | Ten independent mounted UI controllers connected to real loopback Uvicorn with 6/4 viewer distribution across two linked channels. Both desktop and mobile reached eligible state, displayed complete teams/own linked cues, kept independent lists, handled provider outage/expired grace/recovery, terminal clear, channel replacement, host close/reopen, and unlink. Cross-channel read was denied. |
+| Build and regressions | Backend and frontend test suites, Ruff, ESLint, TypeScript/Vite, `uv build --offline --wheel backend` | Local gate green: 174 backend tests passed (7 opt-in tests skipped in the routine gate), 68 Vitest tests passed. Wheel built; all three production HTML entry points emitted. Existing configuration and owner authorization suites retained. Docker daemon was unavailable; Docker-dependent integration checks were non-red. SQLite and real loopback EBS integration ran directly. |
+
+During integrated verification, additional regression tests first failed for a third faction in a match-detail response, a timestamp with invalid offset minutes, and polling after rejected authorization. The implementation was corrected and those tests passed. The integration-only T19 tests passed on their first run against the completed feature; T20 exercised the fixture after its initial missing-fixture failure.
+
+## Measured local timing
+
+| Scenario | Cohort and workload | Target | Observed |
+|---|---|---|---|
+| NF-04 / NF-07 authorized reads | 10 concurrent readers, 2 channels (6/4), 60 waves at 3-second cadence, 600 measured reads over 177.1 s; controlled match clock held stable to isolate viewer traffic | p95 ≤ 500 ms; no viewer-induced reference calls | Median 32.1 ms; p95 42.2 ms; max 58.6 ms; zero failed responses; zero additional FACEIT requests. |
+| NF-05 known-match transport deadline | 6 delayed injected responses; one request every 12 s, real elapsed 72.97 s | Each attempt ≤ 10 s, one in flight | Min 9.902 s, max 9.912 s; 6/6 classified timeout; peak 1; no lingering injected provider work. |
+| NF-01 eligible presentation | 10 independent local UI sessions, 5 per surface; one controlled candidate-to-eligible transition | p95 ≤ 10 s per surface | Desktop p95/max 3,020.8 ms; mobile p95/max 3,010.7 ms. |
+| NF-02 desktop hover | 30 immediate interaction cycles targeting real rendered lists in jsdom | p95 ≤ 500 ms | p95 11.5 ms, max 14.7 ms. |
+| NF-02 desktop exit | 30 interaction cycles | p95 ≤ 500 ms | p95 1.6 ms, max 2.3 ms. |
+| NF-02 mobile tap | 30 interaction cycles | p95 ≤ 500 ms | p95 10.9 ms, max 20.4 ms. |
+| NF-02 mobile dismissal | 30 interaction cycles | p95 ≤ 500 ms | p95 3.8 ms, max 4.8 ms. |
+| NF-03 accepted terminal clearing | 10 independent UI sessions, 5 per surface | p95 ≤ 10 s per surface | Desktop p95/max 3,008.4 ms; mobile p95/max 3,005.0 ms. |
+| NF-03 effective link replacement | 6 affected UI sessions, 3 per surface; other channel remains eligible | p95 ≤ 10 s per surface | Desktop p95/max 2,995.9 ms; mobile p95/max 2,989.7 ms. |
+| NF-06 freshness | Exact injected-clock first failure +60,000 ms and browser deadline tests, integrated provider interruption and recovery | No extension beyond original deadline | Positive grace at 60,000 and 1 ms, hidden at zero; repeated failure does not extend grace. Browser's unresolved EBS read clears at three seconds; local deadline hides without waiting for another read. |
+| NF-08 roster accuracy | Deterministic acceptance and boundary coverage exercised across the backend/frontend integration suites | All executed assertions pass | Passed for executed assertions, including scoped identity, team sizes/order, high-water, terminal and link changes. |
+
+The integrated UI timing samples measure DOM state through actual local HTTP and poll intervals. Host rendering and touch behavior still require a real Twitch client. The larger repeated NF-01/NF-03/NF-08 transition cohorts, the paced interaction repetitions from NF-02, the full real-time NF-06 outage cohort and the combined three-minute interactive NF-07 UI run remain scheduled acceptance evidence. The current measurements establish the local scenarios above and do not yet establish the complete extended workload.
+
+### Reproduce local timing evidence
+
+From the repository root in PowerShell, with the documented backend environment installed:
+
+```powershell
+$env:MATCH_LOAD_CYCLE_SECONDS = "3"
+$env:MATCH_LOAD_WAVES = "60"
+python -m pytest backend/tests/test_match_performance.py::test_ten_paced_roster_sessions_have_no_provider_amplification -s -q
+Remove-Item Env:MATCH_LOAD_CYCLE_SECONDS, Env:MATCH_LOAD_WAVES
+$env:MATCH_FULL_PROVIDER_DEADLINE = "1"
+python -m pytest backend/tests/test_match_performance.py::test_six_real_provider_deadlines -s -q
+Remove-Item Env:MATCH_FULL_PROVIDER_DEADLINE
+npm --prefix extension run test -- src/viewer/Viewer.acceptance.test.tsx --disableConsoleIntercept
+```
+
+## Hosted acceptance and pending evidence
+
+No hosted or live credentials were used for implementation verification. The following checks are pending before feature acceptance and release.
+
+| Check | Evidence required | Owner |
+|---|---|---|
+| Hosted configuration | Approved HTTPS EBS, exact allowed origins and connection sources; independent webhook credential configured in FACEIT App Studio; three Twitch HTML entries assigned to the correct surfaces; durable migrated database and one worker. | Tech Lead |
+| Live lifecycle | Two pre-enrolled linked real profiles play supported CS2 matchmaking. Capture authenticated lifecycle deliveries and actual preparation/ongoing/terminal detail states without exposing credentials. Confirm correct ordered complete player rosters and terminal clearing. | Backend Lead |
+| Desktop host | Actual video overlay transparency, edge hit zones, contiguous hover, width relative to the video, independent viewers, native highlight and hide/reopen callbacks. | Frontend Lead |
+| Mobile host | Hosted Twitch mobile chat/extension area, both selectors, touch targets, one expanded list, dismiss/switch, independent contexts, host close/reopen and accessibility. | Frontend Lead |
+| Gameplay-start latency and extended workloads | Measure real gameplay-start-to-visibility and eligible-evidence-to-display timestamps; agree the first bound with the owner; execute remaining extended local timing cohorts and capture hosted evidence. | Tech Lead / Product Owner |
+| Security and capacity | Independent security review of webhook authentication, request limits, token scopes, logging, quota and roster privacy; confirm upstream quota with approved enrollment and deployment. | Security Lead / Tech Lead |
+
+Historical team statistics are planned under roadmap step 5. This implementation follows the approved roster-only scope of step 4. Review the committed implementation through the independent review skill before further release work.

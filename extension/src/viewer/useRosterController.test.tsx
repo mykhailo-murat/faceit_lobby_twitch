@@ -142,3 +142,21 @@ test('the React hook discards old channel responses and stops on unmount', async
   await vi.advanceTimersByTimeAsync(10_000)
   expect(read).toHaveBeenCalledTimes(2)
 })
+
+
+
+test('a rejected current authorization waits for a fresh token or host reopen', async () => {
+  vi.useFakeTimers()
+  const read = vi.fn<Api.RosterApi['read']>().mockRejectedValueOnce(new Api.RosterApiError('invalid_token'))
+    .mockResolvedValue(available())
+  const { controller, state } = setup({ read })
+  controller.updateHost(host)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state().status).toBe('invalid_authorization')
+  await vi.advanceTimersByTimeAsync(9000)
+  expect(read).toHaveBeenCalledTimes(1)
+  controller.updateHost({ ...host, authorization: { ...host.authorization, token: 'renewed' } })
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state().snapshot?.roster).not.toBeNull()
+  controller.dispose()
+})

@@ -103,3 +103,10 @@ def test_throttle_and_timeout_are_bounded():
         return httpx.Response(200, json=details())
 
     assert verify(slow, deadline=0.01).reason == "provider_timeout"
+
+
+
+def test_extra_team_is_not_a_two_team_roster():
+    data = details()
+    data["teams"]["faction3"] = data["teams"]["faction1"]
+    assert verify(lambda _: httpx.Response(200, json=data)).kind == "contradictory"

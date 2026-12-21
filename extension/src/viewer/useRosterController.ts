@@ -131,9 +131,11 @@ export class RosterController {
     if (abort) flight.controller.abort()
     clearTimeout(this.graceTimer)
     const code = error instanceof RosterApiError ? error.code : 'read_failed'
-    if (code === 'invalid_token') this.publish('invalid_authorization', null)
-    else if (code === 'access_denied') this.publish('denied', null)
-    else if (code === 'roster_rate_limited') {
+    if (code === 'invalid_token' || code === 'access_denied') {
+      this.publish(code === 'invalid_token' ? 'invalid_authorization' : 'denied', null)
+      return
+    }
+    if (code === 'roster_rate_limited') {
       const retry = error instanceof RosterApiError ? error.retryAfterMs ?? POLL_MS : POLL_MS
       this.backoffUntil = this.now() + retry
       this.publish('rate_limited', null)

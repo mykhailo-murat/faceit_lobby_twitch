@@ -60,6 +60,7 @@ def test_hints_are_positive_and_deduplicated():
     None, [], {}, {"event": " "}, event(payload={}), event(payload={"id": " "}),
     event(payload={"id": "x" * 257}), event(event_id=" "), event(event_id=None),
     event(timestamp="2026-12-20"), event(timestamp="2026-12-20T12:00:00"),
+    event(timestamp="2026-12-20T12:00:00+00:60"),
     event(transaction_id=3), event(retry_count=True), event(retry_count=-1),
     event(version=None),
 ])

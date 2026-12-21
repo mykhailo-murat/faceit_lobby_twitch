@@ -32,7 +32,7 @@ class Notification:
 
 def _timestamp(value: object) -> int:
     if not isinstance(value, str) or re.fullmatch(
-        r"\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-]\d{2}:\d{2})", value,
+        r"\d{4}-\d{2}-\d{2}[Tt]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)", value,
     ) is None:
         raise ValueError("invalid timestamp")
     parsed = datetime.fromisoformat(value.replace("z", "Z"))
