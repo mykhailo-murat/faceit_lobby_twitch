@@ -29,6 +29,7 @@ from app.matches.intake_repository import (
     MatchCommitUnknown,
     MatchWriteFailed,
 )
+from app.matches.rate_limit import RollingQuota
 from app.matches.scheduler import MatchScheduler, utc_clock_ms
 from app.matches.settings import MatchSettings
 from app.matches.verification_policy import ProviderAdmission
@@ -56,6 +57,8 @@ def create_app(database_url: str | URL | None = None, *,
         app.state.match_store_available = False
         app.state.match_clock = match_clock
         app.state.match_settings = matches
+        app.state.match_webhook_quota = RollingQuota(matches.webhook_events_per_minute)
+        app.state.roster_quota = RollingQuota(matches.roster_reads_per_minute)
         try:
             enable_sqlite_foreign_keys(engine)
             configure_sqlite_journal(engine)

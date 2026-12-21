@@ -277,7 +277,7 @@
         "backend/tests/test_match_webhook_api.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t12-serve-faceit-webhook.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T13",
