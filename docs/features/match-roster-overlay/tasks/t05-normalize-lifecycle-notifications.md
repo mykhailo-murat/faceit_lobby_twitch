@@ -9,8 +9,8 @@ files_hint: ["backend/app/integrations/faceit/notifications.py", "backend/tests/
 owner: "Backend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T5 — Validate and normalize FACEIT lifecycle notification identity

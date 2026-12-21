@@ -106,7 +106,7 @@
         "backend/tests/test_match_notifications.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t05-normalize-lifecycle-notifications.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T6",
