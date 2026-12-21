@@ -337,7 +337,7 @@
         "extension/src/viewer/hostContext.test.ts"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t14-share-viewer-auth-and-entries.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T15",

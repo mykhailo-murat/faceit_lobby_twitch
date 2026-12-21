@@ -9,6 +9,7 @@ export default defineConfig({
     rolldownOptions: {
       input: {
         viewer: resolve(import.meta.dirname, 'viewer.html'),
+        mobile: resolve(import.meta.dirname, 'mobile.html'),
         config: resolve(import.meta.dirname, 'config.html'),
       },
     },

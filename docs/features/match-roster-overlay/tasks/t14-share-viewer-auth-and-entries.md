@@ -9,8 +9,8 @@ files_hint: ["extension/src/shared/twitchAuthorization.ts", "extension/src/confi
 owner: "Frontend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T14 — Share Twitch frontend authorization and package desktop and mobile entries

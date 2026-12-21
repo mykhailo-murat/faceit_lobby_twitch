@@ -1,6 +1,10 @@
 import { createRoot } from 'react-dom/client'
-import { ExtensionView } from '../shared/ui/ExtensionView'
+import '../shared/styles/tokens.css'
+import { useViewerHostContext } from './hostContext'
 
-createRoot(document.getElementById('root')!).render(
-  <ExtensionView title="FACEIT match overlay" />,
-)
+function ViewerEntry() {
+  useViewerHostContext('desktop')
+  return null
+}
+
+createRoot(document.getElementById('root')!).render(<ViewerEntry />)
