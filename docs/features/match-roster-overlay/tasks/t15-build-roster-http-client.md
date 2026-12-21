@@ -9,8 +9,8 @@ files_hint: ["extension/src/viewer/api.ts", "extension/src/viewer/api.test.ts", 
 owner: "Frontend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T15 — Implement typed roster HTTP client and defensive response decoding
