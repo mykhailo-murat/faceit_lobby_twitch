@@ -196,7 +196,7 @@
         "backend/tests/test_match_verification_repository.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t09-commit-match-verification.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T10",

@@ -9,8 +9,8 @@ files_hint: ["backend/app/matches/verification_repository.py", "backend/tests/te
 owner: "Backend Lead"
 estimate: "8h"
 context_budget: "L"   # justified: claim-fenced roster, selection, work and invalidation must commit atomically; splitting the transaction would violate invariants
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T9 — Commit eligible roster, player precedence and failure state atomically
