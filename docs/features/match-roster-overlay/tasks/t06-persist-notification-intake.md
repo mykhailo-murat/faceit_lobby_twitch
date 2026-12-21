@@ -9,8 +9,8 @@ files_hint: ["backend/app/matches/intake_repository.py", "backend/tests/test_mat
 owner: "Backend Lead"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T6 — Atomically persist event receipt, candidate work and terminal disposition

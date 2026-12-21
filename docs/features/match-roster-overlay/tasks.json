@@ -129,7 +129,7 @@
         "backend/tests/test_match_intake_repository.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t06-persist-notification-intake.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T7",

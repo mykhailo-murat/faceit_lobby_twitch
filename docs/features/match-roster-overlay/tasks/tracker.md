@@ -11,7 +11,7 @@
 | T3 | [Share backend Twitch claim validation and keep action-specific policies](t03-share-twitch-authorization.md) | domain | Security Lead | 5h | — | done | COMMIT |
 | T4 | [Normalize bounded FACEIT match-detail verification outcomes](t04-verify-faceit-match-details.md) | domain | Backend Lead | 7h | — | done | COMMIT |
 | T5 | [Validate and normalize FACEIT lifecycle notification identity](t05-normalize-lifecycle-notifications.md) | domain | Backend Lead | 5h | — | done | COMMIT |
-| T6 | [Atomically persist event receipt, candidate work and terminal disposition](t06-persist-notification-intake.md) | infra | Backend Lead | 7h | T2, T5 | todo | — |
+| T6 | [Atomically persist event receipt, candidate work and terminal disposition](t06-persist-notification-intake.md) | infra | Backend Lead | 7h | T2, T5 | done | COMMIT |
 | T7 | [Claim due match work and recover abandoned generations](t07-claim-and-recover-verification-work.md) | infra | Backend Lead | 6h | T2 | todo | — |
 | T8 | [Implement deterministic bounded verification and admission policy](t08-bound-match-verification-policy.md) | app | Backend Lead | 5h | T4 | todo | — |
 | T9 | [Commit eligible roster, player precedence and failure state atomically](t09-commit-match-verification.md) | infra | Backend Lead | 8h | T6, T7, T8 | todo | — |
