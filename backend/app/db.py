@@ -22,3 +22,10 @@ def enable_sqlite_foreign_keys(engine: Engine) -> None:
                 cursor.execute("PRAGMA foreign_keys=ON")
             finally:
                 cursor.close()
+
+
+def configure_sqlite_journal(engine: Engine) -> None:
+    """Keep SQLite readers independent of short durable writer transactions."""
+    if engine.dialect.name == "sqlite" and engine.url.database not in (None, "", ":memory:"):
+        with engine.connect() as connection:
+            connection.exec_driver_sql("PRAGMA journal_mode=WAL")
