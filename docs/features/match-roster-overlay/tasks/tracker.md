@@ -13,7 +13,7 @@
 | T5 | [Validate and normalize FACEIT lifecycle notification identity](t05-normalize-lifecycle-notifications.md) | domain | Backend Lead | 5h | — | done | COMMIT |
 | T6 | [Atomically persist event receipt, candidate work and terminal disposition](t06-persist-notification-intake.md) | infra | Backend Lead | 7h | T2, T5 | done | COMMIT |
 | T7 | [Claim due match work and recover abandoned generations](t07-claim-and-recover-verification-work.md) | infra | Backend Lead | 6h | T2 | done | COMMIT |
-| T8 | [Implement deterministic bounded verification and admission policy](t08-bound-match-verification-policy.md) | app | Backend Lead | 5h | T4 | todo | — |
+| T8 | [Implement deterministic bounded verification and admission policy](t08-bound-match-verification-policy.md) | app | Backend Lead | 5h | T4 | done | COMMIT |
 | T9 | [Commit eligible roster, player precedence and failure state atomically](t09-commit-match-verification.md) | infra | Backend Lead | 8h | T6, T7, T8 | todo | — |
 | T10 | [Wire lifespan scheduler and independently configured match capabilities](t10-wire-match-scheduler-and-settings.md) | wiring | Backend Lead | 7h | T3, T6, T7, T8, T9 | todo | — |
 | T11 | [Resolve current channel roster in one authorized consistent snapshot](t11-resolve-channel-roster-snapshot.md) | app | Backend Lead | 7h | T2, T6, T9 | todo | — |

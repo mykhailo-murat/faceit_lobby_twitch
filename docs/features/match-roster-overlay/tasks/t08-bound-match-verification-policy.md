@@ -9,8 +9,8 @@ files_hint: ["backend/app/matches/verification_policy.py", "backend/tests/test_m
 owner: "Backend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T8 — Implement deterministic bounded verification and admission policy
