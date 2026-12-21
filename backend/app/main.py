@@ -31,6 +31,7 @@ from app.matches.intake_repository import (
 )
 from app.matches.rate_limit import RollingQuota
 from app.matches.scheduler import MatchScheduler, utc_clock_ms
+from app.matches.schemas import publish_match_contract
 from app.matches.settings import MatchSettings
 from app.matches.verification_policy import ProviderAdmission
 
@@ -133,6 +134,7 @@ def create_app(database_url: str | URL | None = None, *,
     app.include_router(channels_router)
     app.include_router(matches_router)
     publish_channel_contract(app)
+    publish_match_contract(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:

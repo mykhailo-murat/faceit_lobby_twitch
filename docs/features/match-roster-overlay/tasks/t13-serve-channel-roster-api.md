@@ -9,8 +9,8 @@ files_hint: ["backend/app/matches/routes.py", "backend/app/matches/schemas.py", 
 owner: "Backend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T13 — Serve the authorized roster read and publish match API schemas

@@ -309,7 +309,7 @@
         "backend/tests/test_match_roster_api.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t13-serve-channel-roster-api.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T14",
