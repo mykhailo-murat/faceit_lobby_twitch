@@ -422,7 +422,7 @@
         "extension/src/viewer/RosterStatus.test.tsx"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t17-render-desktop-team-overlay.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T18",

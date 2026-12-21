@@ -1,0 +1,47 @@
+.list {
+  min-width: 0;
+  color: var(--text);
+  padding: 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.375rem;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+
+.list h2 {
+  margin: 0 0 0.625rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.list ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.25rem;
+}
+
+.list li {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.45rem 0.5rem;
+  font-size: 0.875rem;
+  line-height: 1.3;
+  border-left: 2px solid transparent;
+  background: var(--notice-surface);
+  border-radius: 0.2rem;
+}
+
+.list .linked {
+  border-left-color: var(--accent);
+  font-weight: 650;
+}
+
+.cue {
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 600;
+}

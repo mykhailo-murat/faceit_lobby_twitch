@@ -9,8 +9,8 @@ files_hint: ["extension/src/viewer/DesktopRosterOverlay.tsx", "extension/src/vie
 owner: "Frontend Lead"
 estimate: "8h"
 context_budget: "L"   # justified: the tightly coupled shared list/status and desktop interaction surface must render the declared states together
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T17 — Render desktop edge icons, five-player panels and requested status
