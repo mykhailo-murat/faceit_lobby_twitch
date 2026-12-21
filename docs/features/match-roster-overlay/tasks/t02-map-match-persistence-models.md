@@ -9,8 +9,8 @@ files_hint: ["backend/app/matches/models.py", "backend/migrations/env.py", "back
 owner: "Backend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T2 — Map canonical match, selection and durable work ORM entities

@@ -47,7 +47,7 @@
         "backend/tests/test_match_models.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t02-map-match-persistence-models.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T3",
