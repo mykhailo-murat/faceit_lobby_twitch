@@ -452,7 +452,7 @@
         "extension/src/shared/ui/ExtensionView.test.tsx"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t18-render-mobile-roster-view.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T19",

@@ -9,8 +9,8 @@ files_hint: ["extension/src/viewer/MobileRosterView.tsx", "extension/src/viewer/
 owner: "Frontend Lead"
 estimate: "6h"
 context_budget: "L"   # justified: the single mobile surface composes the shared controls and preserves local selection across all declared states
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T18 — Render mobile selectors and one expanded five-player list
