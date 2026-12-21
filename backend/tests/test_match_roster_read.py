@@ -1,0 +1,112 @@
+from importlib.util import find_spec
+
+from test_match_intake_repository import notification, repository
+from test_match_intake_repository import sessions as intake_sessions
+from test_match_verification_repository import candidate, completion, eligible
+from test_match_work_repository import work_repository
+
+from app.channels.models import ChannelLink
+from app.integrations.faceit.match_details import MatchDetails
+from app.matches.models import Match, MatchRosterPlayer
+
+sessions = intake_sessions
+
+
+def roster_service(sessions):
+    assert find_spec("app.matches.roster_service") is not None, "Channel roster snapshot missing"
+    from app.matches.roster_service import RosterService
+    return RosterService(sessions)
+
+
+def link(sessions, channel, player):
+    with sessions.begin() as session:
+        session.merge(ChannelLink(twitch_channel_id=channel, faceit_player_id=player,
+                                  faceit_nickname="Fixture", faceit_profile_url="https://faceit.com/players/Fixture"))
+
+
+def test_shared_canonical_roster_is_scoped_to_current_link(sessions):
+    roster = roster_service(sessions)
+    assert roster.read("a", 99)["state"] == "unconfigured"
+    for channel, player in (("a", "p1-0"), ("b", "p2-0"), ("c", "unrelated"), ("d", "p1-0")):
+        link(sessions, channel, player)
+    assert roster.read("a", 100)["state"] == "no_match"
+    claim = candidate(sessions, "m", 100)
+    completion(sessions).complete(claim, eligible("m", 42), 101)
+    a = roster.read("a", 102)
+    b = roster.read("b", 102)
+    assert a["state"] == b["state"] == "available"
+    assert a["roster"]["teams"] == b["roster"]["teams"]
+    assert a["roster"]["linked_faceit_player_id"] == "p1-0"
+    assert b["roster"]["linked_faceit_player_id"] == "p2-0"
+    assert roster.read("d", 102) == a
+    assert roster.read("c", 102)["roster"] is None
+    link(sessions, "a", "unrelated")
+    assert roster.read("a", 103)["roster"] is None
+    assert roster.read("d", 103)["roster"] is not None
+
+
+def test_exact_grace_boundary_and_restart_guard(sessions):
+    link(sessions, "a", "p1-0")
+    roster = roster_service(sessions)
+    claim = candidate(sessions, "m", 100)
+    repo = completion(sessions)
+    repo.complete(claim, eligible("m", 42), 101)
+    work = work_repository(sessions)
+    claim = work.claim_due(15101)
+    repo.complete(claim, MatchDetails("unsuccessful"), 15102)
+    assert roster.read("a", 15102)["grace_remaining_ms"] == 60000
+    assert roster.read("a", 75101)["grace_remaining_ms"] == 1
+    expired = roster.read("a", 75102)
+    assert expired == {"state": "temporarily_unavailable", "roster": None, "grace_remaining_ms": None}
+    work.recover_startup(20000)
+    assert roster.read("a", 20000)["roster"] is not None
+    work.recover_startup(20102)
+    assert roster.read("a", 20102)["roster"] is None
+
+
+def test_candidates_never_disclose_roster_and_terminal_clears(sessions):
+    link(sessions, "a", "p")
+    link(sessions, "b", "other")
+    roster = roster_service(sessions)
+    repository(sessions).accept(notification(), 100)
+    assert roster.read("a", 100)["state"] == "preparing"
+    assert roster.read("b", 100)["state"] == "no_match"
+    assert roster.read("a", 100)["roster"] is None
+    claim = work_repository(sessions).claim_due(100)
+    completion(sessions).complete(claim, MatchDetails("unsuccessful"), 101)
+    assert roster.read("a", 101)["state"] == "temporarily_unavailable"
+    repository(sessions).accept(notification("match_status_finished"), 102)
+    assert roster.read("a", 102)["state"] == "no_match"
+    assert roster.read("b", 102, provider_available=False)["state"] == "temporarily_unavailable"
+
+
+def test_authoritative_invalidation_never_returns_cached_partial_data(sessions):
+    link(sessions, "a", "p1-0")
+    claim = candidate(sessions, "m", 100)
+    repo = completion(sessions)
+    repo.complete(claim, eligible("m", 42), 101)
+    claim = work_repository(sessions).claim_due(15101)
+    repo.complete(claim, MatchDetails("contradictory"), 15102)
+    assert roster_service(sessions).read("a", 15103) == {
+        "state": "invalid_roster", "roster": None, "grace_remaining_ms": None,
+    }
+    with sessions.begin() as session:
+        match = session.get(Match, "m")
+        match.roster_valid = 1
+        match.requires_recheck = 1
+    assert roster_service(sessions).read("a", 15103)["roster"] is None
+
+
+
+def test_snapshot_fails_closed_on_partial_roster_and_unlink(sessions):
+    link(sessions, "a", "p1-0")
+    claim = candidate(sessions, "m", 100)
+    completion(sessions).complete(claim, eligible("m", 42), 101)
+    roster = roster_service(sessions)
+    with sessions.begin() as session:
+        session.delete(session.get(MatchRosterPlayer, ("m", "p2-0")))
+    assert roster.read("a", 102)["state"] == "invalid_roster"
+    assert roster.read("a", 102)["roster"] is None
+    with sessions.begin() as session:
+        session.delete(session.get(ChannelLink, "a"))
+    assert roster.read("a", 103)["state"] == "unconfigured"

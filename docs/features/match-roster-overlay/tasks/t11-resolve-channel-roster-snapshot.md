@@ -9,8 +9,8 @@ files_hint: ["backend/app/matches/read_repository.py", "backend/app/matches/rost
 owner: "Backend Lead"
 estimate: "7h"
 context_budget: "L"   # justified: one consistent current-link read must project membership, visibility, freshness, hints and each exact eligibility/invalidity branch together
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T11 — Resolve current channel roster in one authorized consistent snapshot

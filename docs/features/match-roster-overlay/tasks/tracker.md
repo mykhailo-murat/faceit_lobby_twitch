@@ -16,7 +16,7 @@
 | T8 | [Implement deterministic bounded verification and admission policy](t08-bound-match-verification-policy.md) | app | Backend Lead | 5h | T4 | done | COMMIT |
 | T9 | [Commit eligible roster, player precedence and failure state atomically](t09-commit-match-verification.md) | infra | Backend Lead | 8h | T6, T7, T8 | done | COMMIT |
 | T10 | [Wire lifespan scheduler and independently configured match capabilities](t10-wire-match-scheduler-and-settings.md) | wiring | Backend Lead | 7h | T3, T6, T7, T8, T9 | done | COMMIT |
-| T11 | [Resolve current channel roster in one authorized consistent snapshot](t11-resolve-channel-roster-snapshot.md) | app | Backend Lead | 7h | T2, T6, T9 | todo | — |
+| T11 | [Resolve current channel roster in one authorized consistent snapshot](t11-resolve-channel-roster-snapshot.md) | app | Backend Lead | 7h | T2, T6, T9 | done | COMMIT |
 | T12 | [Serve authenticated FACEIT webhook intake contract](t12-serve-faceit-webhook.md) | ports | Backend Lead | 6h | T5, T6, T10 | todo | — |
 | T13 | [Serve the authorized roster read and publish match API schemas](t13-serve-channel-roster-api.md) | ports | Backend Lead | 6h | T3, T10, T11, T12 | todo | — |
 | T14 | [Share Twitch frontend authorization and package desktop and mobile entries](t14-share-viewer-auth-and-entries.md) | ui | Frontend Lead | 6h | — | todo | — |

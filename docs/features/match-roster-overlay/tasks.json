@@ -252,7 +252,7 @@
         "backend/tests/test_match_roster_read.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t11-resolve-channel-roster-snapshot.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T12",

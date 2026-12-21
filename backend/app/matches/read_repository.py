@@ -1,0 +1,123 @@
+"""Read an effective Twitch channel's roster within a single SQLite snapshot."""
+
+from sqlalchemy import or_, select, text
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.channels.models import ChannelLink
+from app.integrations.faceit.match_details import valid_text
+from app.matches.intake_repository import TERMINAL_STATES
+from app.matches.models import (
+    Match,
+    MatchCandidatePlayer,
+    MatchRosterPlayer,
+    MatchTeam,
+    MatchVerificationWork,
+    PlayerMatchSelection,
+)
+from app.matches.verification_policy import GRACE_MS
+
+
+def hidden(state: str) -> dict:
+    return {"state": state, "roster": None, "grace_remaining_ms": None}
+
+
+def _complete_roster(session: Session, match_id: str, player_id: str) -> dict | None:
+    teams = session.scalars(select(MatchTeam).where(
+        MatchTeam.faceit_match_id == match_id,
+    ).order_by(MatchTeam.team_position).limit(3)).all()
+    if [team.team_position for team in teams] != [1, 2]:
+        return None
+    players = session.scalars(select(MatchRosterPlayer).where(
+        MatchRosterPlayer.faceit_match_id == match_id,
+    ).order_by(MatchRosterPlayer.team_position, MatchRosterPlayer.player_position).limit(11)).all()
+    seen = {player.faceit_player_id for player in players}
+    if len(players) != 10 or len(seen) != 10 or player_id not in seen:
+        return None
+    if not all(valid_text(player.faceit_player_id) and valid_text(player.nickname) for player in players):
+        return None
+    result = []
+    for team in teams:
+        members = [p for p in players if p.team_position == team.team_position]
+        if [p.player_position for p in members] != [1, 2, 3, 4, 5]:
+            return None
+        result.append({
+            "team_position": team.team_position, "team_name": team.team_name,
+            "players": [{"faceit_player_id": p.faceit_player_id, "nickname": p.nickname}
+                        for p in members],
+        })
+    return {"faceit_match_id": match_id, "linked_faceit_player_id": player_id, "teams": result}
+
+
+def _candidate_state(session: Session, player_id: str, selection: PlayerMatchSelection | None) -> str:
+    query = select(MatchVerificationWork).join(
+        MatchCandidatePlayer,
+        MatchCandidatePlayer.faceit_match_id == MatchVerificationWork.faceit_match_id,
+    ).join(Match, Match.faceit_match_id == MatchVerificationWork.faceit_match_id).where(
+        MatchCandidatePlayer.faceit_player_id == player_id,
+        Match.lifecycle_state.not_in(TERMINAL_STATES),
+        MatchVerificationWork.work_state.in_(("scheduled", "exhausted")),
+        or_(MatchVerificationWork.last_outcome.in_(("invalid", "unavailable")),
+            MatchVerificationWork.work_state == "scheduled"),
+    )
+    if selection is not None:
+        query = query.where(or_(
+            Match.faceit_match_id == selection.latest_faceit_match_id,
+            Match.gameplay_started_at.is_(None),
+            Match.gameplay_started_at > selection.latest_started_at,
+        ))
+    work = session.scalar(query.order_by(
+        MatchVerificationWork.observation_started_at_ms.desc(),
+        MatchVerificationWork.faceit_match_id,
+    ).limit(1))
+    if work is None:
+        return "no_match"
+    if work.last_outcome == "invalid":
+        return "invalid_roster"
+    if work.last_outcome == "unavailable":
+        return "temporarily_unavailable"
+    return "preparing"
+
+
+class RosterReadRepository:
+    def __init__(self, sessions: sessionmaker[Session]) -> None:
+        self._sessions = sessions
+
+    def snapshot(self, channel_id: str, now_ms: int, provider_available: bool) -> dict:
+        with self._sessions() as session:
+            session.execute(text("BEGIN"))
+            link = session.get(ChannelLink, channel_id)
+            if link is None:
+                return hidden("unconfigured")
+            player_id = link.faceit_player_id
+            selection = session.get(PlayerMatchSelection, player_id)
+            if selection is not None:
+                match = session.get(Match, selection.latest_faceit_match_id)
+                if match is not None and match.lifecycle_state not in TERMINAL_STATES:
+                    if match.requires_recheck:
+                        return hidden("temporarily_unavailable")
+                    if not match.roster_valid or match.lifecycle_state != "ongoing":
+                        return hidden("invalid_roster")
+                    if match.gameplay_started_at is None or match.gameplay_started_at <= 0:
+                        return hidden("invalid_roster")
+                    if session.get(MatchRosterPlayer, (match.faceit_match_id, player_id)) is None:
+                        return hidden("invalid_roster")
+
+                    remaining = None
+                    if match.first_failure_at_ms is not None:
+                        remaining = min(GRACE_MS, match.first_failure_at_ms + GRACE_MS - now_ms)
+                        if remaining <= 0:
+                            return hidden("temporarily_unavailable")
+                    elif not provider_available:
+                        return hidden("temporarily_unavailable")
+                    roster = _complete_roster(session, match.faceit_match_id, player_id)
+                    if roster is None:
+                        return hidden("invalid_roster")
+                    return {
+                        "state": "available" if remaining is None else "temporarily_unavailable",
+                        "roster": roster, "grace_remaining_ms": remaining,
+                    }
+
+            state = _candidate_state(session, player_id, selection)
+            if state == "no_match" and not provider_available:
+                state = "temporarily_unavailable"
+            return hidden(state)
