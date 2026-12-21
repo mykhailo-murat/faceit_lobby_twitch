@@ -29,7 +29,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 ## 3. Non-goals
 
-- Historical player cards, expanded per-player statistics and current-match statistics are separate increments because their contents and data availability require additional decisions.
+- Historical player statistics remain the separate roadmap step 5. The owner-approved follow-on interaction displays compact historic statistic cards for all five players directly when their team is opened on desktop or selected on mobile, without a separate player-level hover, click or tap. Its enriched desktop panel targets approximately 40% of video width, and mobile uses a vertical list with scrolling when needed. The [approved historical statistics concept](../../design-concepts/historical-team-stats.png) records that future presentation. This roster-only increment retains its nickname lists and compact approximately one-fifth desktop panel under AC-03b. Current-match per-player statistics remain a separate later increment.
 - Manual match entry, FACEIT account enrollment management and public self-serve activation are outside the agreed step 4 workflow, which uses pre-enrolled test players.
 - Verification of club and tournament coverage, recovery from missed notifications or startup mid-match without known match state, and comprehensive consecutive-match evidence belong to roadmap step 6.
 - Twitch public release and full verification of video-delay alignment remain later release work.
@@ -116,7 +116,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** its match roster becomes available before game start
 
-**Then** desktop team icons and panels remain hidden and the mobile extension offers no team selections or player lists until FACEIT confirms gameplay and the complete eligible roster. Creation or readiness alone does not establish gameplay. The discovered match is rechecked as described in AC-01b during its pre-game observation window.
+**Then** desktop team icons and panels remain hidden and the mobile extension offers no team selections or player lists until FACEIT confirms gameplay and the complete eligible roster. Creation or readiness alone does not establish gameplay. The discovered match is rechecked as described in AC-01b during its pre-game observation window. If a subsequent trustworthy current evaluation of a previously confirmed match affirmatively reports ordinary preparation instead of ongoing gameplay, that roster loses eligibility immediately and both surfaces close its lists. Restore only after a fresh eligible ongoing confirmation for the still-latest, nonterminal match. An unsuccessful or inconclusive retrieval follows the temporary-failure behavior in AC-12b.
 
 ### AC-03 (US-02) — happy
 
@@ -188,7 +188,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** the newer confirmed match becomes eligible while the older match has no confirmed terminal outcome
 
-**Then** the extension replaces the older match with the newer one and clears any open desktop panel or mobile player list for the older match. Both new desktop team icons and mobile team selectors are available with their lists closed. Later notifications or verification results for the older match do not restore it or clear the newer match. When the source does not establish that a candidate is newer, the previously confirmed current match remains selected while it is eligible.
+**Then** the extension replaces the older match with the newer one and clears any open desktop panel or mobile player list for the older match. Both new desktop team icons and mobile team selectors are available with their lists closed. Later notifications or verification results for the older match do not restore it or clear the newer match. When the source does not establish that a candidate is newer, the previously confirmed current match remains selected while it is eligible. A distinct candidate with an equal, earlier or indeterminate gameplay start cannot replace the player's latest confirmed match even after that prior match loses eligibility or terminates. Retain the player's latest confirmed start for subsequent comparisons. A fresh eligible confirmation of the same latest match can restore its roster while the match is nonterminal and remains the latest confirmed selection.
 
 ### AC-08 (US-06) — cross-context
 
@@ -220,7 +220,7 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 
 **When** the match details are evaluated for display in the channel
 
-**Then** no desktop team icons or panels and no mobile team selectors or player lists for that match are available in that channel until the two teams and membership are confirmed. A newer successful response that contradicts the previously confirmed roster by reporting invalid team sizes, duplicate or missing player identities or absence of the linked player invalidates that roster for the affected channel. Hide its desktop and mobile roster controls and lists until eligible details are confirmed again. Viewers see no fabricated or partial player list.
+**Then** no desktop team icons or panels and no mobile team selectors or player lists for that match are available in that channel until the two teams and membership are confirmed. A newer trustworthy successful response that contradicts the previously confirmed roster by reporting invalid team sizes, duplicate or missing player identities, missing or empty nicknames, or absence of the linked player invalidates that roster for the affected channel immediately. This authoritative contradiction is distinct from an unsuccessful or untrusted retrieval in AC-12b. Hide its desktop and mobile roster controls and lists until eligible details are confirmed again. Viewers see no fabricated or partial player list.
 
 ### AC-12 (US-07) — error
 
@@ -285,6 +285,10 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 - [x] Desktop temporary-unavailability status — resolved in UX flows. The documented Twitch player extension-menu highlight signal supports video overlays, so the status appears while the native extension highlight is active and closes when it ends. The opened mobile extension displays failure status in its own chat-area view. Confirm both in hosted testing. — owner: Project owner, resolved during sdd:ux-flows. [Twitch Extensions Reference](https://dev.twitch.tv/docs/extensions/reference/#onhighlightchanged).
 - [x] Local and hosted-test verification cadence and admission limits — resolved by [ADR 0005](adr/0005-schedule-bounded-match-verification-in-ebs.md) and [ADR 0007](adr/0007-limit-viewer-and-webhook-traffic-separately.md) during `sdd:design`. The owner approved the bounded observation/retry policy, one concurrent match request with 30 starts/minute, 300 roster reads/minute/channel and 120 webhook admissions/minute/source. Aggregate FACEIT quota and public-release capacity remain an open risk in [SAD §11](sad.md#11-risks-and-technical-debt). — owner: Tech Lead, resolved during sdd:design.
 
+- [x] Follow-on historical statistics presentation — owner approved the team-level interaction and dense five-player cards in the [visual concept](../../design-concepts/historical-team-stats.png). Opening a team reveals every player's available statistics directly. Use an approximately 40%-wide enriched desktop panel and a vertical mobile list. The current roster-only scope and AC-03b compact panel remain applicable until roadmap step 5 is delivered. — owner: Project owner, resolved during sdd:clarify.
+- [ ] Which candidate historical metrics, source and completed-match window can be supported in roadmap step 5? Default now: use the approved visual field set as a design target (ELO, level/rank badge, recent W/L, win rate, Rating, Swing, K/D, average kills, K/D/A, RWS and ADR). Treat visual values as illustrative. Verify availability and meaning, including whether derived calculations are feasible, and obtain approval of a precise lookback and final field set before they become acceptance criteria. — owner: Tech Lead, due: before specifying roadmap step 5.
+- [ ] How should historical card loading, unavailable values, freshness and provider-work limits behave when the five players' statistics cannot all be obtained promptly? Default now: preserve the eligible team roster and explicitly indicate unavailable/loading statistics without fabricating numbers or requiring further player-level interaction. Define the measurable latency, freshness and bounded request policy for the historical statistics increment. — owner: Tech Lead, due: before finalizing the specification for roadmap step 5.
+
 ### Assumptions ledger (Easy depth)
 
 - Size M and route standard follow roadmap step 4 and the cross-module event, match-state and viewer work.
@@ -305,3 +309,9 @@ This increment follows the [development sequencing decision](../../faceit-verifi
 - Resolved (under-specified-AC, AC-12b; §6; §8) — owner selected a maximum 60-second uninterrupted temporary-failure interval after the first failed verification; later failures do not extend it. Clear earlier when eligibility is disproven.
 - Resolved during UX flows (under-specified-AC, AC-12; §8) — the desktop Twitch extension-menu highlight reveals temporary-unavailability status, while the mobile extension presents it when opened. Hosted interaction verification remains part of feature acceptance.
 - Deferred (unmeasured-NFR, §6.1; §8) — concrete request limits, pre-game observation window and bounded retry parameters depend on provider quotas and the test deployment; retain the Tech Lead as owner and the due stage before tasks.
+
+- Resolved (scope-creep, §3 and roadmap step 5) — user-approved design changes the future statistics reveal from per-player hover/tap to all five compact cards in an opened team panel. Current step 4 remains roster-only with its compact panel. Approved concept preserved with source reference.
+- Resolved (under-specified-AC, AC-11) — a missing or empty nickname in trustworthy newer roster evidence immediately invalidates affected eligibility, consistent with SAD §6 and the data model's canonical roster invariant.
+- Resolved (under-specified-AC, AC-02/12b) — trustworthy affirmative preparation reported for a previously visible match invalidates ongoing eligibility immediately; inconclusive/provider retrieval failure retains its separately bounded behavior.
+- Resolved (under-specified-AC, AC-07b) — high-water precedence persists after the selected match becomes ineligible or terminal. Distinct equal, earlier or indeterminate starts cannot replace it, while the same still-latest nonterminal match may recover, consistent with ADR 0004 and the data model.
+- Deferred (undefined historical field definitions and scope-dependent NFR, §8 and roadmap step 5) — verify actual supported historical source, calculation, lookback, unavailable-stat behavior, timing and provider limits before specifying the follow-on increment. The approved visual layout does not establish the availability or semantics of its illustrative metrics.
