@@ -9,8 +9,8 @@ files_hint: ["backend/app/integrations/faceit/client.py", "backend/app/integrati
 owner: "Backend Lead"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T4 — Normalize bounded FACEIT match-detail verification outcomes

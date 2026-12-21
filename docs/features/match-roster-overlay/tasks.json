@@ -88,7 +88,7 @@
         "backend/tests/test_match_details.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t04-verify-faceit-match-details.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T5",

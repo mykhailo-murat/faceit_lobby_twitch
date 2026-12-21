@@ -2,12 +2,19 @@ import asyncio
 import json
 import math
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
 
 import httpx
+
+from app.integrations.faceit.match_details import (
+    MatchDetails,
+    parse_match_details,
+    valid_text,
+)
 
 
 class ProviderError(Exception):
@@ -38,14 +45,7 @@ def _retry_interval(value: str | None) -> int | None:
         return None
 
 
-def _nonempty(value: object) -> bool:
-    if not isinstance(value, str) or not value.strip():
-        return False
-    try:
-        value.encode("utf-8")
-    except UnicodeError:
-        return False
-    return True
+_nonempty = valid_text
 
 
 def normalize_profile_url(value: str) -> str:
@@ -106,13 +106,24 @@ class FaceitClient:
         self._deadline = deadline
 
     async def lookup(self, nickname: str) -> VerifiedProfile:
-        return await self._fetch("/players", {"nickname": nickname}, None)
+        return await self._fetch("/players", {"nickname": nickname},
+                                 lambda data: _parse_profile(data, None), lookup=True)
 
     async def revalidate(self, player_id: str) -> VerifiedProfile:
-        return await self._fetch("/players/" + quote(player_id, safe=""), None, player_id)
+        return await self._fetch("/players/" + quote(player_id, safe=""), None,
+                                 lambda data: _parse_profile(data, player_id))
 
-    async def _fetch(self, path: str, params: dict[str, str] | None,
-                     expected: str | None) -> VerifiedProfile:
+    async def verify_match(self, match_id: str) -> MatchDetails:
+        if not valid_text(match_id) or match_id in (".", ".."):
+            return MatchDetails("unsuccessful", reason="invalid_match_id")
+        try:
+            return await self._fetch("/matches/" + quote(match_id, safe=""), None,
+                                     lambda data: parse_match_details(data, match_id))
+        except ProviderError as error:
+            return MatchDetails("unsuccessful", reason=str(error), retry_after=error.retry_after)
+
+    async def _fetch[T](self, path: str, params: dict[str, str] | None,
+                        parse: Callable[[object], T], *, lookup: bool = False) -> T:
         try:
             async with asyncio.timeout(self._deadline):
                 async with self._http.stream(
@@ -123,7 +134,7 @@ class FaceitClient:
                     code = response.status_code
                     if code == 404:
                         raise ProviderError("profile_not_found")
-                    if code == 400 and expected is None:
+                    if code == 400 and lookup:
                         raise ProviderError("invalid_nickname")
                     if code == 429:
                         raise ProviderError("provider_rate_limited",
@@ -138,7 +149,7 @@ class FaceitClient:
                             raise ProviderError("provider_invalid_response")
                         body.extend(chunk)
                     try:
-                        return _parse_profile(json.loads(body), expected)
+                        return parse(json.loads(body))
                     except (ValueError, UnicodeError, RecursionError):
                         raise ProviderError("provider_invalid_response") from None
         except (TimeoutError, httpx.TimeoutException):
