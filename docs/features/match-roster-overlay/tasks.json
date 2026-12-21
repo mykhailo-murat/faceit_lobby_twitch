@@ -1,0 +1,514 @@
+{
+  "slug": "match-roster-overlay",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Promote staged match migrations and enable SQLite FK enforcement",
+      "layer": "migration",
+      "deps": [],
+      "acs": [
+        "AC-01",
+        "AC-06",
+        "AC-07"
+      ],
+      "dod": "Disposable SQLite migration cycle tests prove exact staged schema, all FK/index constraints, per-connection enforcement and retained 0002 links.",
+      "files_hint": [
+        "docs/features/match-roster-overlay/migrations/01_create_canonical_matches.up.sql",
+        "docs/features/match-roster-overlay/migrations/01_create_canonical_matches.down.sql",
+        "docs/features/match-roster-overlay/migrations/02_create_player_match_selections.up.sql",
+        "docs/features/match-roster-overlay/migrations/02_create_player_match_selections.down.sql",
+        "docs/features/match-roster-overlay/migrations/03_create_match_intake_work.up.sql",
+        "docs/features/match-roster-overlay/migrations/03_create_match_intake_work.down.sql",
+        "backend/app/db.py",
+        "backend/app/main.py",
+        "backend/migrations/env.py",
+        "backend/tests/test_migrations.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t01-promote-match-migrations.md",
+      "status": "todo"
+    },
+    {
+      "id": "T2",
+      "title": "Map canonical match, selection and durable work ORM entities",
+      "layer": "infra",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-07b",
+        "AC-11",
+        "AC-13"
+      ],
+      "dod": "ORM-to-live-SQLite metadata parity tests pass for all seven tables and named/implicit constraints, while ChannelLink mapping remains compatible.",
+      "files_hint": [
+        "backend/app/matches/models.py",
+        "backend/migrations/env.py",
+        "backend/tests/test_match_models.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t02-map-match-persistence-models.md",
+      "status": "todo"
+    },
+    {
+      "id": "T3",
+      "title": "Share backend Twitch claim validation and keep action-specific policies",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-09"
+      ],
+      "dod": "New read-policy and existing owner-policy tests pass for all signed/invalid roles and cross-channel boundaries without broadening configuration access.",
+      "files_hint": [
+        "backend/app/shared/authorization.py",
+        "backend/app/shared/__init__.py",
+        "backend/app/channels/authorization.py",
+        "backend/tests/test_channel_authorization.py",
+        "backend/tests/test_roster_authorization.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t03-share-twitch-authorization.md",
+      "status": "todo"
+    },
+    {
+      "id": "T4",
+      "title": "Normalize bounded FACEIT match-detail verification outcomes",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-01",
+        "AC-01b",
+        "AC-02",
+        "AC-06",
+        "AC-11"
+      ],
+      "dod": "Typed provider adapter tests cover eligibility, source order, terminal/preparation/contradiction and bounded failure classifications, with existing profile-provider tests green.",
+      "files_hint": [
+        "backend/app/integrations/faceit/client.py",
+        "backend/app/integrations/faceit/match_details.py",
+        "backend/tests/test_faceit_client.py",
+        "backend/tests/test_match_details.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t04-verify-faceit-match-details.md",
+      "status": "todo"
+    },
+    {
+      "id": "T5",
+      "title": "Validate and normalize FACEIT lifecycle notification identity",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-01",
+        "AC-07",
+        "AC-10"
+      ],
+      "dod": "Pure notification tests prove supported/ignored/malformed distinction, deterministic replay-safe identity, optional metadata validation and safe hint extraction.",
+      "files_hint": [
+        "backend/app/integrations/faceit/notifications.py",
+        "backend/tests/test_match_notifications.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t05-normalize-lifecycle-notifications.md",
+      "status": "todo"
+    },
+    {
+      "id": "T6",
+      "title": "Atomically persist event receipt, candidate work and terminal disposition",
+      "layer": "infra",
+      "deps": [
+        "T2",
+        "T5"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-01b",
+        "AC-06",
+        "AC-07",
+        "AC-10"
+      ],
+      "dod": "Real SQLite intake integration tests prove durable deduplication, bounded candidate reopening, immediate terminal dominance and safe rollback/unknown commit.",
+      "files_hint": [
+        "backend/app/matches/intake_repository.py",
+        "backend/tests/test_match_intake_repository.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t06-persist-notification-intake.md",
+      "status": "todo"
+    },
+    {
+      "id": "T7",
+      "title": "Claim due match work and recover abandoned generations",
+      "layer": "infra",
+      "deps": [
+        "T2"
+      ],
+      "acs": [
+        "AC-01b",
+        "AC-07",
+        "AC-12b"
+      ],
+      "dod": "Disposable SQLite work tests pass for due index and CAS, stale-generation guards, abandoned recovery and persisted restart freshness gating.",
+      "files_hint": [
+        "backend/app/matches/work_repository.py",
+        "backend/tests/test_match_work_repository.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t07-claim-and-recover-verification-work.md",
+      "status": "todo"
+    },
+    {
+      "id": "T8",
+      "title": "Implement deterministic bounded verification and admission policy",
+      "layer": "app",
+      "deps": [
+        "T4"
+      ],
+      "acs": [
+        "AC-01b",
+        "AC-02",
+        "AC-12b"
+      ],
+      "dod": "Fake-clock policy tests prove all accepted observation, retry and admission bounds and the fixed first-failure rule.",
+      "files_hint": [
+        "backend/app/matches/verification_policy.py",
+        "backend/tests/test_match_verification_policy.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t08-bound-match-verification-policy.md",
+      "status": "todo"
+    },
+    {
+      "id": "T9",
+      "title": "Commit eligible roster, player precedence and failure state atomically",
+      "layer": "infra",
+      "deps": [
+        "T6",
+        "T7",
+        "T8"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-06",
+        "AC-07",
+        "AC-07b",
+        "AC-11",
+        "AC-12b",
+        "AC-13"
+      ],
+      "dod": "Guarded real-SQLite completion tests pass for atomic roster replacement, strictly newer precedence, terminal race, trust classification, membership, grace and rollback.",
+      "files_hint": [
+        "backend/app/matches/verification_repository.py",
+        "backend/tests/test_match_verification_repository.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t09-commit-match-verification.md",
+      "status": "todo"
+    },
+    {
+      "id": "T10",
+      "title": "Wire lifespan scheduler and independently configured match capabilities",
+      "layer": "wiring",
+      "deps": [
+        "T3",
+        "T6",
+        "T7",
+        "T8",
+        "T9"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-01b",
+        "AC-06",
+        "AC-12b"
+      ],
+      "dod": "Lifespan and deterministic scheduler tests prove recoverable work, independent configuration, bounded I/O, cancellation and existing app health/config behavior.",
+      "files_hint": [
+        "backend/app/matches/scheduler.py",
+        "backend/app/matches/settings.py",
+        "backend/app/main.py",
+        "backend/app/matches/__init__.py",
+        "backend/tests/test_match_scheduler.py",
+        "backend/tests/test_match_wiring.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t10-wire-match-scheduler-and-settings.md",
+      "status": "todo"
+    },
+    {
+      "id": "T11",
+      "title": "Resolve current channel roster in one authorized consistent snapshot",
+      "layer": "app",
+      "deps": [
+        "T2",
+        "T6",
+        "T9"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-06",
+        "AC-08",
+        "AC-11",
+        "AC-12",
+        "AC-12b",
+        "AC-13"
+      ],
+      "dod": "Consistent real-SQLite snapshot tests pass for every state, channel isolation, current-link change, exact grace and no provider traffic.",
+      "files_hint": [
+        "backend/app/matches/read_repository.py",
+        "backend/app/matches/roster_service.py",
+        "backend/tests/test_match_roster_read.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t11-resolve-channel-roster-snapshot.md",
+      "status": "todo"
+    },
+    {
+      "id": "T12",
+      "title": "Serve authenticated FACEIT webhook intake contract",
+      "layer": "ports",
+      "deps": [
+        "T5",
+        "T6",
+        "T10"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-06",
+        "AC-07",
+        "AC-10"
+      ],
+      "dod": "Webhook HTTP contract tests pass all 204 and 400/401/413/422/429/503 outcomes, durability, security order and no-store behavior.",
+      "files_hint": [
+        "backend/app/matches/routes.py",
+        "backend/app/matches/errors.py",
+        "backend/app/matches/__init__.py",
+        "backend/tests/test_match_webhook_api.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t12-serve-faceit-webhook.md",
+      "status": "todo"
+    },
+    {
+      "id": "T13",
+      "title": "Serve the authorized roster read and publish match API schemas",
+      "layer": "ports",
+      "deps": [
+        "T3",
+        "T10",
+        "T11",
+        "T12"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-08",
+        "AC-09",
+        "AC-11",
+        "AC-12",
+        "AC-12b",
+        "AC-13"
+      ],
+      "dod": "Live local FastAPI route/contract tests pass all roster snapshot and error variants, auth/quota/isolation, no provider I/O, and channel contract regressions.",
+      "files_hint": [
+        "backend/app/matches/routes.py",
+        "backend/app/matches/schemas.py",
+        "backend/app/matches/errors.py",
+        "backend/app/matches/__init__.py",
+        "backend/app/channels/errors.py",
+        "backend/app/main.py",
+        "backend/tests/test_match_roster_api.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t13-serve-channel-roster-api.md",
+      "status": "todo"
+    },
+    {
+      "id": "T14",
+      "title": "Share Twitch frontend authorization and package desktop and mobile entries",
+      "layer": "ui",
+      "deps": [],
+      "acs": [
+        "AC-04",
+        "AC-05b",
+        "AC-09",
+        "AC-12"
+      ],
+      "dod": "Vitest auth/host lifecycle and config regressions pass. Production Vite build emits three correctly scoped HTML entries.",
+      "files_hint": [
+        "extension/src/shared/twitchAuthorization.ts",
+        "extension/src/config/twitchAuthorization.ts",
+        "extension/src/config/main.tsx",
+        "extension/src/viewer/hostContext.ts",
+        "extension/src/viewer/main.tsx",
+        "extension/src/viewer/mobile.tsx",
+        "extension/viewer.html",
+        "extension/mobile.html",
+        "extension/vite.config.ts",
+        "extension/src/config/twitchAuthorization.test.ts",
+        "extension/src/viewer/hostContext.test.ts"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t14-share-viewer-auth-and-entries.md",
+      "status": "todo"
+    },
+    {
+      "id": "T15",
+      "title": "Implement typed roster HTTP client and defensive response decoding",
+      "layer": "ui",
+      "deps": [
+        "T14"
+      ],
+      "acs": [
+        "AC-03b",
+        "AC-03c",
+        "AC-09",
+        "AC-11",
+        "AC-12b"
+      ],
+      "dod": "Vitest roster HTTP/decoder tests pass every typed state, negative contract/authorization case and origin/token safety. Frontend compile remains green.",
+      "files_hint": [
+        "extension/src/viewer/api.ts",
+        "extension/src/viewer/api.test.ts",
+        "extension/src/shared/ebsOrigin.ts",
+        "extension/src/config/api.ts",
+        "extension/src/config/api.test.ts"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t15-build-roster-http-client.md",
+      "status": "todo"
+    },
+    {
+      "id": "T16",
+      "title": "Implement one shared viewer polling and freshness controller",
+      "layer": "ui",
+      "deps": [
+        "T14",
+        "T15"
+      ],
+      "acs": [
+        "AC-04",
+        "AC-06",
+        "AC-07b",
+        "AC-08",
+        "AC-09",
+        "AC-12",
+        "AC-12b"
+      ],
+      "dod": "Fake-timer/controller tests verify independent read and grace deadlines, backoff, visibility/generation race safety, one in-flight read and correct identity reset.",
+      "files_hint": [
+        "extension/src/viewer/useRosterController.ts",
+        "extension/src/viewer/useRosterController.test.tsx"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t16-control-viewer-roster-lifecycle.md",
+      "status": "todo"
+    },
+    {
+      "id": "T17",
+      "title": "Render desktop edge icons, five-player panels and requested status",
+      "layer": "ui",
+      "deps": [
+        "T16"
+      ],
+      "acs": [
+        "AC-03",
+        "AC-03b",
+        "AC-05",
+        "AC-06",
+        "AC-11",
+        "AC-12",
+        "AC-12b"
+      ],
+      "dod": "Desktop component tests pass SCR-01/02/03/06/08 states, order/highlight, contiguous hover/exit, independent viewers and host-gated status. Existing config UI remains compatible.",
+      "files_hint": [
+        "extension/src/viewer/DesktopRosterOverlay.tsx",
+        "extension/src/viewer/DesktopRosterOverlay.module.css",
+        "extension/src/viewer/TeamEdgeTrigger.tsx",
+        "extension/src/viewer/TeamRosterList.tsx",
+        "extension/src/viewer/TeamRosterList.module.css",
+        "extension/src/viewer/RosterStatus.tsx",
+        "extension/src/viewer/RosterStatus.module.css",
+        "extension/src/shared/ui/StatusNotice.tsx",
+        "extension/src/shared/ui/StatusNotice.module.css",
+        "extension/src/config/StatusNotice.tsx",
+        "extension/src/viewer/main.tsx",
+        "extension/src/viewer/DesktopRosterOverlay.test.tsx",
+        "extension/src/viewer/RosterStatus.test.tsx"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t17-render-desktop-team-overlay.md",
+      "status": "todo"
+    },
+    {
+      "id": "T18",
+      "title": "Render mobile selectors and one expanded five-player list",
+      "layer": "ui",
+      "deps": [
+        "T16",
+        "T17"
+      ],
+      "acs": [
+        "AC-03c",
+        "AC-04",
+        "AC-05b",
+        "AC-08",
+        "AC-12",
+        "AC-12b",
+        "AC-13"
+      ],
+      "dod": "Mobile Vitest tests cover SCR-04/05/06/08, touch selection and collapse/reset, independent views, current eligibility and shared component regression.",
+      "files_hint": [
+        "extension/src/viewer/MobileRosterView.tsx",
+        "extension/src/viewer/MobileRosterView.module.css",
+        "extension/src/viewer/mobile.tsx",
+        "extension/src/shared/ui/ExtensionView.tsx",
+        "extension/src/shared/ui/ExtensionView.module.css",
+        "extension/src/viewer/MobileRosterView.test.tsx",
+        "extension/src/shared/ui/ExtensionView.test.tsx"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t18-render-mobile-roster-view.md",
+      "status": "todo"
+    },
+    {
+      "id": "T19",
+      "title": "Verify integrated backend match lifecycle and local load targets",
+      "layer": "tests",
+      "deps": [
+        "T12",
+        "T13"
+      ],
+      "acs": [
+        "AC-01b",
+        "AC-06",
+        "AC-07",
+        "AC-07b",
+        "AC-08",
+        "AC-09",
+        "AC-11",
+        "AC-12b",
+        "AC-13"
+      ],
+      "dod": "Backend integration and paced load tests prove lifecycle, isolation, expiry, concurrency and p95 read target on migrated disposable SQLite with injected verification.",
+      "files_hint": [
+        "backend/tests/test_match_acceptance.py",
+        "backend/tests/test_match_performance.py"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t19-verify-backend-match-acceptance.md",
+      "status": "todo"
+    },
+    {
+      "id": "T20",
+      "title": "Verify end-to-end desktop/mobile journeys and document hosted evidence",
+      "layer": "tests",
+      "deps": [
+        "T17",
+        "T18",
+        "T19"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-04",
+        "AC-05",
+        "AC-05b",
+        "AC-06",
+        "AC-08",
+        "AC-12b",
+        "AC-13"
+      ],
+      "dod": "Integrated local EBS/viewer acceptance tests and repository gates pass, actual local latency results and real-player/hosted evidence or precise pending external verification are recorded.",
+      "files_hint": [
+        "backend/tests/match_viewer_fixture.py",
+        "extension/src/viewer/Viewer.acceptance.test.tsx",
+        "docs/features/match-roster-overlay/verification.md",
+        "CLAUDE.md"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t20-verify-viewer-integration-and-hosted-checks.md",
+      "status": "todo"
+    }
+  ]
+}

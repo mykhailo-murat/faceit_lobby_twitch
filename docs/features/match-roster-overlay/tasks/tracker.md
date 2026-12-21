@@ -1,0 +1,30 @@
+# Tracker — match-roster-overlay
+
+> Status of every task in the epic. `implement` updates Status and Step after each task execution.
+> Status: `todo` · `in_progress` · `blocked` · `review` · `done`.
+> Step: `SELECT` · `RED` · `GREEN` · `REFACTOR` · `GATE` · `REVIEW` · `COMMIT` (— before work starts).
+
+| # | Task | Layer | Owner | Estimate | Blocked by | Status | Step |
+|---|---|---|---|---|---|---|---|
+| T1 | [Promote staged match migrations and enable SQLite FK enforcement](t01-promote-match-migrations.md) | migration | Backend Lead | 8h | — | todo | — |
+| T2 | [Map canonical match, selection and durable work ORM entities](t02-map-match-persistence-models.md) | infra | Backend Lead | 5h | T1 | todo | — |
+| T3 | [Share backend Twitch claim validation and keep action-specific policies](t03-share-twitch-authorization.md) | domain | Security Lead | 5h | — | todo | — |
+| T4 | [Normalize bounded FACEIT match-detail verification outcomes](t04-verify-faceit-match-details.md) | domain | Backend Lead | 7h | — | todo | — |
+| T5 | [Validate and normalize FACEIT lifecycle notification identity](t05-normalize-lifecycle-notifications.md) | domain | Backend Lead | 5h | — | todo | — |
+| T6 | [Atomically persist event receipt, candidate work and terminal disposition](t06-persist-notification-intake.md) | infra | Backend Lead | 7h | T2, T5 | todo | — |
+| T7 | [Claim due match work and recover abandoned generations](t07-claim-and-recover-verification-work.md) | infra | Backend Lead | 6h | T2 | todo | — |
+| T8 | [Implement deterministic bounded verification and admission policy](t08-bound-match-verification-policy.md) | app | Backend Lead | 5h | T4 | todo | — |
+| T9 | [Commit eligible roster, player precedence and failure state atomically](t09-commit-match-verification.md) | infra | Backend Lead | 8h | T6, T7, T8 | todo | — |
+| T10 | [Wire lifespan scheduler and independently configured match capabilities](t10-wire-match-scheduler-and-settings.md) | wiring | Backend Lead | 7h | T3, T6, T7, T8, T9 | todo | — |
+| T11 | [Resolve current channel roster in one authorized consistent snapshot](t11-resolve-channel-roster-snapshot.md) | app | Backend Lead | 7h | T2, T6, T9 | todo | — |
+| T12 | [Serve authenticated FACEIT webhook intake contract](t12-serve-faceit-webhook.md) | ports | Backend Lead | 6h | T5, T6, T10 | todo | — |
+| T13 | [Serve the authorized roster read and publish match API schemas](t13-serve-channel-roster-api.md) | ports | Backend Lead | 6h | T3, T10, T11, T12 | todo | — |
+| T14 | [Share Twitch frontend authorization and package desktop and mobile entries](t14-share-viewer-auth-and-entries.md) | ui | Frontend Lead | 6h | — | todo | — |
+| T15 | [Implement typed roster HTTP client and defensive response decoding](t15-build-roster-http-client.md) | ui | Frontend Lead | 5h | T14 | todo | — |
+| T16 | [Implement one shared viewer polling and freshness controller](t16-control-viewer-roster-lifecycle.md) | ui | Frontend Lead | 8h | T14, T15 | todo | — |
+| T17 | [Render desktop edge icons, five-player panels and requested status](t17-render-desktop-team-overlay.md) | ui | Frontend Lead | 8h | T16 | todo | — |
+| T18 | [Render mobile selectors and one expanded five-player list](t18-render-mobile-roster-view.md) | ui | Frontend Lead | 6h | T16, T17 | todo | — |
+| T19 | [Verify integrated backend match lifecycle and local load targets](t19-verify-backend-match-acceptance.md) | tests | Backend Lead | 8h | T12, T13 | todo | — |
+| T20 | [Verify end-to-end desktop/mobile journeys and document hosted evidence](t20-verify-viewer-integration-and-hosted-checks.md) | tests | Tech Lead | 8h | T17, T18, T19 | todo | — |
+
+**Total:** 20 tasks, 131 person-hours (~16.4 person-days).
