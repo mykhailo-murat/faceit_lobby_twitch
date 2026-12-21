@@ -9,8 +9,8 @@ files_hint: ["extension/src/viewer/useRosterController.ts", "extension/src/viewe
 owner: "Frontend Lead"
 estimate: "8h"
 context_budget: "L"   # justified: one shared controller owns the intertwined auth, visibility, read deadline and grace transitions
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T16 — Implement one shared viewer polling and freshness controller

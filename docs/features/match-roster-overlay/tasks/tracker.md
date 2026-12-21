@@ -21,7 +21,7 @@
 | T13 | [Serve the authorized roster read and publish match API schemas](t13-serve-channel-roster-api.md) | ports | Backend Lead | 6h | T3, T10, T11, T12 | done | COMMIT |
 | T14 | [Share Twitch frontend authorization and package desktop and mobile entries](t14-share-viewer-auth-and-entries.md) | ui | Frontend Lead | 6h | — | done | COMMIT |
 | T15 | [Implement typed roster HTTP client and defensive response decoding](t15-build-roster-http-client.md) | ui | Frontend Lead | 5h | T14 | done | COMMIT |
-| T16 | [Implement one shared viewer polling and freshness controller](t16-control-viewer-roster-lifecycle.md) | ui | Frontend Lead | 8h | T14, T15 | todo | — |
+| T16 | [Implement one shared viewer polling and freshness controller](t16-control-viewer-roster-lifecycle.md) | ui | Frontend Lead | 8h | T14, T15 | done | COMMIT |
 | T17 | [Render desktop edge icons, five-player panels and requested status](t17-render-desktop-team-overlay.md) | ui | Frontend Lead | 8h | T16 | todo | — |
 | T18 | [Render mobile selectors and one expanded five-player list](t18-render-mobile-roster-view.md) | ui | Frontend Lead | 6h | T16, T17 | todo | — |
 | T19 | [Verify integrated backend match lifecycle and local load targets](t19-verify-backend-match-acceptance.md) | tests | Backend Lead | 8h | T12, T13 | todo | — |

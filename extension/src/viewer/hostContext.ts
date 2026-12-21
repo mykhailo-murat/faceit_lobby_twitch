@@ -65,11 +65,15 @@ export function subscribeViewerHost(
     highlighted = false
     emit()
   }
-  document.addEventListener('visibilitychange', emit)
+  const onDocumentVisibility = () => {
+    if (document.visibilityState === 'hidden') highlighted = false
+    emit()
+  }
+  document.addEventListener('visibilitychange', onDocumentVisibility)
   return () => {
     active = false
     unsubscribe()
-    document.removeEventListener('visibilitychange', emit)
+    document.removeEventListener('visibilitychange', onDocumentVisibility)
   }
 }
 

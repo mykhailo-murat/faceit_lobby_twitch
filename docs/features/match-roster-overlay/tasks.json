@@ -387,7 +387,7 @@
         "extension/src/viewer/useRosterController.test.tsx"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t16-control-viewer-roster-lifecycle.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T17",
