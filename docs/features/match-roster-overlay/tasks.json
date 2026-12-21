@@ -225,7 +225,7 @@
         "backend/tests/test_match_wiring.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t10-wire-match-scheduler-and-settings.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T11",

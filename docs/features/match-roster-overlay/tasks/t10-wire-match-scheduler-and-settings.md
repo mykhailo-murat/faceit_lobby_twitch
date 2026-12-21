@@ -9,8 +9,8 @@ files_hint: ["backend/app/matches/scheduler.py", "backend/app/matches/settings.p
 owner: "Backend Lead"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T10 — Wire lifespan scheduler and independently configured match capabilities

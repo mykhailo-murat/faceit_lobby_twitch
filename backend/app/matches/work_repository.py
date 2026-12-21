@@ -13,6 +13,7 @@ from app.matches.models import Match, MatchVerificationWork
 class WorkClaim:
     match_id: str
     generation: int
+    due_at_ms: int
 
 
 class WorkRepository:
@@ -23,6 +24,7 @@ class WorkRepository:
         with durable_write(self._sessions) as session:
             due = session.execute(select(
                 MatchVerificationWork.faceit_match_id, MatchVerificationWork.generation,
+                MatchVerificationWork.next_due_at_ms,
             ).where(
                 MatchVerificationWork.work_state == "scheduled",
                 MatchVerificationWork.claimed_generation.is_(None),
@@ -32,7 +34,7 @@ class WorkRepository:
             ).limit(1)).one_or_none()
             if due is None:
                 return None
-            match_id, generation = due
+            match_id, generation, due_at_ms = due
             changed = session.execute(update(MatchVerificationWork).where(
                 MatchVerificationWork.faceit_match_id == match_id,
                 MatchVerificationWork.generation == generation,
@@ -42,7 +44,7 @@ class WorkRepository:
             ).values(generation=generation + 1, claimed_generation=generation + 1))
             if changed.rowcount != 1:
                 return None
-            return WorkClaim(match_id, generation + 1)
+            return WorkClaim(match_id, generation + 1, due_at_ms)
 
     @staticmethod
     def current_claim(session: Session, claim: WorkClaim) -> MatchVerificationWork | None:
