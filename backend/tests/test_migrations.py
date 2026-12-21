@@ -49,5 +49,40 @@ def test_sqlite_migration_cycle(tmp_path: Path) -> None:
     app = create_app(database_url)
     with TestClient(app) as client, app.state.session_factory() as session:
         assert client.get("/health").status_code == 200
-        assert MigrationContext.configure(session.connection()).get_current_revision() == "0002"
+        assert MigrationContext.configure(session.connection()).get_current_revision() == "0005"
         assert session.execute(text("SELECT count(*) FROM channel_links")).scalar_one() == 0
+
+
+def test_match_migrations_preserve_links_and_enforce_foreign_keys(tmp_path: Path) -> None:
+    url = URL.create("sqlite", database=str(tmp_path / "matches.sqlite3"))
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    config.attributes["database_url"] = url
+    command.upgrade(config, "0002")
+    engine = create_engine(url)
+    match_tables = {
+        "matches", "match_teams", "match_roster_players", "player_match_selections",
+        "match_event_receipts", "match_verification_work", "match_candidate_players",
+    }
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO channel_links VALUES ('a','p','Name','url')"))
+        command.upgrade(config, "head")
+        assert match_tables <= set(inspect(engine).get_table_names())
+        app = create_app(url)
+        with TestClient(app), app.state.session_factory() as session:
+            assert session.execute(text("PRAGMA foreign_keys")).scalar_one() == 1
+            with pytest.raises(IntegrityError):
+                session.execute(text("INSERT INTO match_candidate_players VALUES ('missing','p')"))
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO matches VALUES ('m','preparing',NULL,0,NULL,NULL,NULL,0)"))
+            connection.execute(text("INSERT INTO match_candidate_players VALUES ('m','p')"))
+        command.downgrade(config, "0002")
+        assert not match_tables & set(inspect(engine).get_table_names())
+        command.upgrade(config, "head")
+        assert match_tables <= set(inspect(engine).get_table_names())
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT * FROM channel_links")).one() == (
+                "a", "p", "Name", "url",
+            )
+    finally:
+        engine.dispose()

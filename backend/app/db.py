@@ -1,5 +1,6 @@
 from os import getenv
 
+from sqlalchemy import Engine, event
 from sqlalchemy.orm import DeclarativeBase
 
 
@@ -9,3 +10,15 @@ class Base(DeclarativeBase):
 
 def get_database_url() -> str:
     return getenv("FACEIT_LOBBY_DATABASE_URL", "sqlite:///faceit_lobby.sqlite3")
+
+
+
+def enable_sqlite_foreign_keys(engine: Engine) -> None:
+    if engine.dialect.name == "sqlite":
+        @event.listens_for(engine, "connect")
+        def set_foreign_keys(connection, _record) -> None:
+            cursor = connection.cursor()
+            try:
+                cursor.execute("PRAGMA foreign_keys=ON")
+            finally:
+                cursor.close()

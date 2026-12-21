@@ -6,7 +6,7 @@
 
 | # | Task | Layer | Owner | Estimate | Blocked by | Status | Step |
 |---|---|---|---|---|---|---|---|
-| T1 | [Promote staged match migrations and enable SQLite FK enforcement](t01-promote-match-migrations.md) | migration | Backend Lead | 8h | — | todo | — |
+| T1 | [Promote staged match migrations and enable SQLite FK enforcement](t01-promote-match-migrations.md) | migration | Backend Lead | 8h | — | done | COMMIT |
 | T2 | [Map canonical match, selection and durable work ORM entities](t02-map-match-persistence-models.md) | infra | Backend Lead | 5h | T1 | todo | — |
 | T3 | [Share backend Twitch claim validation and keep action-specific policies](t03-share-twitch-authorization.md) | domain | Security Lead | 5h | — | todo | — |
 | T4 | [Normalize bounded FACEIT match-detail verification outcomes](t04-verify-faceit-match-details.md) | domain | Backend Lead | 7h | — | todo | — |

@@ -9,8 +9,8 @@ files_hint: ["docs/features/match-roster-overlay/migrations/01_create_canonical_
 owner: "Backend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T1 — Promote staged match migrations and enable SQLite FK enforcement
