@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from threading import Lock
 
 from sqlalchemy import delete
 from sqlalchemy.dialects.sqlite import insert
@@ -28,6 +29,7 @@ class AmbiguousWriteError(Exception):
 class ChannelLinkRepository:
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self._sessions = sessions
+        self._write_lock = Lock()
 
     def get(self, channel_id: str) -> SavedProfile | None:
         with self._sessions() as session:
@@ -43,7 +45,7 @@ class ChannelLinkRepository:
     @contextmanager
     def _mutation(self) -> Iterator[Session]:
         try:
-            with self._sessions() as session:
+            with self._write_lock, self._sessions() as session:
                 try:
                     yield session
                 except SQLAlchemyError:
