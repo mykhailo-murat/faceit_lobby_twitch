@@ -9,8 +9,8 @@ files_hint: ["backend/app/shared/authorization.py", "backend/app/shared/__init__
 owner: "Security Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T3 — Share backend Twitch claim validation and keep action-specific policies
