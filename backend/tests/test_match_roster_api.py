@@ -106,7 +106,9 @@ def test_available_grace_and_malformed_snapshot_route(tmp_path, monkeypatch):
         assert len(response.json()["roster"]["teams"][0]["players"]) == 5
         with app.state.session_factory.begin() as session:
             session.get(Match, "m").first_failure_at_ms = 11
-        assert client.get(path("a"), headers=auth).json()["grace_remaining_ms"] == 59999
+        grace = client.get(path("a"), headers=auth).json()
+        assert grace["grace_remaining_ms"] == 59999
+        assert grace["grace_started_at_ms"] == 11
         monkeypatch.setattr(RosterService, "read", lambda *_: {
             "state": "available", "roster": None, "grace_remaining_ms": None,
         })

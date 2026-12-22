@@ -668,10 +668,17 @@
         "extension/src/viewer/api.ts",
         "backend/app/matches/read_repository.py",
         "backend/app/matches/schemas.py",
-        "docs/features/match-roster-overlay/contracts/openapi.yaml"
+        "docs/features/match-roster-overlay/contracts/openapi.yaml",
+        "extension/src/viewer/api.test.ts",
+        "extension/src/viewer/DesktopRosterOverlay.test.tsx",
+        "extension/src/viewer/MobileRosterView.test.tsx",
+        "backend/tests/test_match_roster_read.py",
+        "backend/tests/test_match_roster_api.py",
+        "docs/features/match-roster-overlay/contracts/api-sync-report.md",
+        "docs/features/match-roster-overlay/adr/0002-poll-channel-roster-state-every-three-seconds.md"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t27-reconcile-distinct-grace-interruptions.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T28",

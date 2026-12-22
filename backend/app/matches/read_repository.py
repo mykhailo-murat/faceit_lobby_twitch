@@ -113,9 +113,12 @@ class RosterReadRepository:
                     roster = _complete_roster(session, match.faceit_match_id, player_id)
                     if roster is None:
                         return hidden("invalid_roster")
+                    if remaining is None:
+                        return {"state": "available", "roster": roster, "grace_remaining_ms": None}
                     return {
-                        "state": "available" if remaining is None else "temporarily_unavailable",
-                        "roster": roster, "grace_remaining_ms": remaining,
+                        "state": "temporarily_unavailable", "roster": roster,
+                        "grace_remaining_ms": remaining,
+                        "grace_started_at_ms": match.first_failure_at_ms,
                     }
 
             state = _candidate_state(session, player_id, selection)

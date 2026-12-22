@@ -8,7 +8,7 @@ const roster = {
     players: Array.from({ length: 5 }, (_, i) => ({ faceit_player_id: 'p' + team + '-' + i, nickname: 'Nick ' + i })) })),
 }
 const available = { state: 'available', roster, grace_remaining_ms: null }
-const grace = { state: 'temporarily_unavailable', roster, grace_remaining_ms: 60_000 }
+const grace = { state: 'temporarily_unavailable', roster, grace_remaining_ms: 60_000, grace_started_at_ms: 123 }
 
 test('reads authenticated channel with safe origin and caller signal', async () => {
   expect(Api, 'Roster HTTP client missing').toBeDefined()
@@ -34,7 +34,8 @@ test('decodes only complete exact snapshot variants', () => {
   for (const invalid of [
     { ...available, grace_remaining_ms: 1 },
     { ...grace, grace_remaining_ms: 0 }, { ...grace, grace_remaining_ms: 60001 },
-    { ...grace, grace_remaining_ms: '15' }, { ...available, extra: true },
+    { ...grace, grace_remaining_ms: '15' }, { ...grace, grace_started_at_ms: null },
+    { ...grace, grace_started_at_ms: 1.5 }, { ...grace, grace_started_at_ms: undefined }, { ...available, extra: true },
     { ...available, roster: null },
     { ...available, roster: { ...roster, linked_faceit_player_id: 'foreign' } },
     { ...available, roster: { ...roster, teams: [...roster.teams].reverse() } },

@@ -48,7 +48,7 @@ test('grace keeps selection; replacement, invalidation and hide/reopen clear it'
   const { rerender } = render(<Mobile.MobileRosterView host={host} state={state()} />)
   fireEvent.click(screen.getByRole('button', { name: 'Team 2' }))
   const grace: RosterControllerState = { ...state(), snapshot: {
-    state: 'temporarily_unavailable', roster: state().snapshot!.roster!, grace_remaining_ms: 1,
+    state: 'temporarily_unavailable', roster: state().snapshot!.roster!, grace_remaining_ms: 1, grace_started_at_ms: 100,
   } }
   rerender(<Mobile.MobileRosterView host={host} state={grace} />)
   expect(screen.getByRole('list')).toBeTruthy()

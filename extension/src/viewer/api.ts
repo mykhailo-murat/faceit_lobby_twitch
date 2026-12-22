@@ -7,7 +7,7 @@ export type MatchRoster = { faceit_match_id: string; linked_faceit_player_id: st
 export type HiddenRosterState = 'unconfigured' | 'no_match' | 'preparing' | 'invalid_roster' | 'temporarily_unavailable'
 export type RosterSnapshot =
   | { state: 'available'; roster: MatchRoster; grace_remaining_ms: null }
-  | { state: 'temporarily_unavailable'; roster: MatchRoster; grace_remaining_ms: number }
+  | { state: 'temporarily_unavailable'; roster: MatchRoster; grace_remaining_ms: number; grace_started_at_ms: number }
   | { state: HiddenRosterState; roster: null; grace_remaining_ms: null }
 
 const statuses = {
@@ -64,18 +64,23 @@ const hiddenStates: readonly HiddenRosterState[] = [
 ]
 
 export function decodeSnapshot(value: unknown): RosterSnapshot | null {
-  if (!record(value) || !exactKeys(value, ['state', 'roster', 'grace_remaining_ms'])) return null
-  if (value.roster === null && value.grace_remaining_ms === null &&
+  if (!record(value)) return null
+  const baseKeys = ['state', 'roster', 'grace_remaining_ms']
+  if (exactKeys(value, baseKeys) && value.roster === null && value.grace_remaining_ms === null &&
       typeof value.state === 'string' && hiddenStates.includes(value.state as HiddenRosterState)) {
     return { state: value.state as HiddenRosterState, roster: null, grace_remaining_ms: null }
   }
   if (!isRoster(value.roster)) return null
-  if (value.state === 'available' && value.grace_remaining_ms === null) {
+  if (exactKeys(value, baseKeys) && value.state === 'available' && value.grace_remaining_ms === null) {
     return { state: 'available', roster: value.roster, grace_remaining_ms: null }
   }
-  if (value.state === 'temporarily_unavailable' && typeof value.grace_remaining_ms === 'number' &&
-      Number.isInteger(value.grace_remaining_ms) && value.grace_remaining_ms >= 1 && value.grace_remaining_ms <= 60_000) {
-    return { state: 'temporarily_unavailable', roster: value.roster, grace_remaining_ms: value.grace_remaining_ms }
+  if (exactKeys(value, [...baseKeys, 'grace_started_at_ms']) && value.state === 'temporarily_unavailable' &&
+      typeof value.grace_remaining_ms === 'number' && Number.isInteger(value.grace_remaining_ms) &&
+      value.grace_remaining_ms >= 1 && value.grace_remaining_ms <= 60_000 &&
+      typeof value.grace_started_at_ms === 'number' && Number.isSafeInteger(value.grace_started_at_ms) &&
+      value.grace_started_at_ms >= 0) {
+    return { state: 'temporarily_unavailable', roster: value.roster, grace_remaining_ms: value.grace_remaining_ms,
+      grace_started_at_ms: value.grace_started_at_ms }
   }
   return null
 }

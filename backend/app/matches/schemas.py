@@ -52,6 +52,7 @@ class GraceRosterState(ClosedModel):
     state: Literal["temporarily_unavailable"]
     roster: MatchRoster
     grace_remaining_ms: Annotated[int, Field(ge=1, le=60000)]
+    grace_started_at_ms: Annotated[int, Field(ge=0, le=9007199254740991)]
 
 
 class HiddenRosterState(ClosedModel):

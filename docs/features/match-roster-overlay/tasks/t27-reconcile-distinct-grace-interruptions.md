@@ -5,12 +5,12 @@ layer: "ui"
 deps: ["T29"]
 blocks: ["T28"]
 acs: ["AC-04", "AC-12b"]
-files_hint: ["extension/src/viewer/useRosterController.ts", "extension/src/viewer/useRosterController.test.tsx", "extension/src/viewer/api.ts", "backend/app/matches/read_repository.py", "backend/app/matches/schemas.py", "docs/features/match-roster-overlay/contracts/openapi.yaml"]
+files_hint: ["extension/src/viewer/useRosterController.ts", "extension/src/viewer/useRosterController.test.tsx", "extension/src/viewer/api.ts", "backend/app/matches/read_repository.py", "backend/app/matches/schemas.py", "docs/features/match-roster-overlay/contracts/openapi.yaml", "extension/src/viewer/api.test.ts", "extension/src/viewer/DesktopRosterOverlay.test.tsx", "extension/src/viewer/MobileRosterView.test.tsx", "backend/tests/test_match_roster_read.py", "backend/tests/test_match_roster_api.py", "docs/features/match-roster-overlay/contracts/api-sync-report.md", "docs/features/match-roster-overlay/adr/0002-poll-channel-roster-state-every-three-seconds.md"]
 owner: "Frontend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T27 — Reconcile distinct provider grace interruptions across viewer closure

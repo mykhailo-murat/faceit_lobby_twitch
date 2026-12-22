@@ -152,6 +152,7 @@ paths:
                         - faceit_player_id: fixture-player-10
                           nickname: FixturePlayer10
                     grace_remaining_ms: 34000
+                    grace_started_at_ms: 1797720026000
                 unconfigured:
                   value:
                     state: unconfigured
@@ -762,6 +763,7 @@ components:
       - state
       - roster
       - grace_remaining_ms
+      - grace_started_at_ms
       additionalProperties: false
       properties:
         state:
@@ -775,6 +777,12 @@ components:
           maximum: 60000
           description: Remaining portion of the fixed provider interruption interval at the server read. Measure
             conservatively from client request start. Never extend the deadline because of repeated failures.
+        grace_started_at_ms:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Stable UTC millisecond identity of this provider interruption. A new interruption after
+            confirmed recovery has its own start; clients use the marker only to distinguish intervals.
       description: Previously confirmed and otherwise eligible current roster within original grace interval.
     HiddenRosterState:
       type: object

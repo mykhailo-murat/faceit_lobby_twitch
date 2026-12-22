@@ -56,6 +56,8 @@ def test_exact_grace_boundary_and_restart_guard(sessions):
     claim = work.claim_due(15101)
     repo.complete(claim, MatchDetails("unsuccessful"), 15102)
     assert roster.read("a", 15102)["grace_remaining_ms"] == 60000
+    assert roster.read("a", 15102)["grace_started_at_ms"] == 15102
+    assert roster.read("a", 75101)["grace_started_at_ms"] == 15102
     assert roster.read("a", 75101)["grace_remaining_ms"] == 1
     expired = roster.read("a", 75102)
     assert expired == {"state": "temporarily_unavailable", "roster": None, "grace_remaining_ms": None}

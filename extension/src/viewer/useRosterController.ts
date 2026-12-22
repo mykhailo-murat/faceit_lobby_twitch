@@ -154,7 +154,7 @@ export class RosterController {
     if (snapshot.state === 'available') {
       this.grace = undefined
     } else if (snapshot.roster && snapshot.grace_remaining_ms !== null) {
-      const key = JSON.stringify([this.channel, identity(snapshot)])
+      const key = JSON.stringify([this.channel, identity(snapshot), snapshot.grace_started_at_ms])
       const inferred = flight.startedAt + snapshot.grace_remaining_ms
       const deadline = this.grace?.key === key ? Math.min(this.grace.deadline, inferred) : inferred
       this.grace = { key, deadline }

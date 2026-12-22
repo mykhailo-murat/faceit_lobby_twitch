@@ -60,7 +60,7 @@ test('fresh revision closes panels, deliberate keyboard selection and escape wor
 
 test('native highlight gates safe status while grace preserves controls', () => {
   const grace: RosterControllerState = { ...state(), snapshot: {
-    state: 'temporarily_unavailable', roster: state().snapshot!.roster!, grace_remaining_ms: 1000,
+    state: 'temporarily_unavailable', roster: state().snapshot!.roster!, grace_remaining_ms: 1000, grace_started_at_ms: 100,
   } }
   const { rerender } = render(<Desktop.DesktopRosterOverlay host={host} state={grace} />)
   expect(screen.getAllByRole('button')).toHaveLength(2)

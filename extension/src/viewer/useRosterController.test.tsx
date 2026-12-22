@@ -19,8 +19,8 @@ function available(match = 'm'): Api.RosterSnapshot {
   } }
 }
 
-function grace(remaining: number): Api.RosterSnapshot {
-  return { ...available(), state: 'temporarily_unavailable', grace_remaining_ms: remaining } as Api.RosterSnapshot
+function grace(remaining: number, startedAt = 100): Api.RosterSnapshot {
+  return { ...available(), state: 'temporarily_unavailable', grace_remaining_ms: remaining, grace_started_at_ms: startedAt } as Api.RosterSnapshot
 }
 
 function setup(api: Api.RosterApi) {
@@ -158,5 +158,40 @@ test('a rejected current authorization waits for a fresh token or host reopen', 
   controller.updateHost({ ...host, authorization: { ...host.authorization, token: 'renewed' } })
   await vi.advanceTimersByTimeAsync(0)
   expect(state().snapshot?.roster).not.toBeNull()
+  controller.dispose()
+})
+
+
+test('reopening the same match during a distinct outage uses its new grace interval', async () => {
+  vi.useFakeTimers()
+  const read = vi.fn<Api.RosterApi['read']>().mockResolvedValueOnce(grace(1000, 100))
+    .mockResolvedValue(grace(60_000, 200))
+  const { controller, state } = setup({ read })
+  controller.updateHost(host)
+  await vi.advanceTimersByTimeAsync(0)
+  controller.updateHost({ ...host, visible: false })
+  await vi.advanceTimersByTimeAsync(10_000)
+  controller.updateHost(host)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state().snapshot?.roster?.faceit_match_id).toBe('m')
+  expect(state().snapshot?.grace_remaining_ms).toBe(60_000)
+  controller.dispose()
+})
+
+test('a failed read cannot extend the same interruption but a new interruption restores it', async () => {
+  vi.useFakeTimers()
+  const read = vi.fn<Api.RosterApi['read']>().mockResolvedValueOnce(grace(5000, 100))
+    .mockRejectedValueOnce(new Api.RosterApiError('read_failed'))
+    .mockResolvedValueOnce(grace(60_000, 100))
+    .mockResolvedValue(grace(60_000, 200))
+  const { controller, state } = setup({ read })
+  controller.updateHost(host)
+  await vi.advanceTimersByTimeAsync(0)
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(state().status).toBe('read_error')
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(state().snapshot?.roster).toBeNull()
+  await vi.advanceTimersByTimeAsync(3000)
+  expect(state().snapshot?.roster?.faceit_match_id).toBe('m')
   controller.dispose()
 })
