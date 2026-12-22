@@ -110,3 +110,12 @@ def test_extra_team_is_not_a_two_team_roster():
     data = details()
     data["teams"]["faction3"] = data["teams"]["faction1"]
     assert verify(lambda _: httpx.Response(200, json=data)).kind == "contradictory"
+
+
+@pytest.mark.parametrize("status", [401, 403, 404, 429, 503])
+def test_match_failure_preserves_valid_provider_retry_after(status):
+    result = verify(lambda _: httpx.Response(status, headers={"Retry-After": "60"}))
+    assert result.kind == "unsuccessful"
+    assert result.retry_after == 60
+    malformed = verify(lambda _: httpx.Response(status, headers={"Retry-After": "-1"}))
+    assert malformed.retry_after is None

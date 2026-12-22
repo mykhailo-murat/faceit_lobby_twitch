@@ -118,12 +118,14 @@ class FaceitClient:
             return MatchDetails("unsuccessful", reason="invalid_match_id")
         try:
             return await self._fetch("/matches/" + quote(match_id, safe=""), None,
-                                     lambda data: parse_match_details(data, match_id))
+                                     lambda data: parse_match_details(data, match_id),
+                                     match_verification=True)
         except ProviderError as error:
             return MatchDetails("unsuccessful", reason=str(error), retry_after=error.retry_after)
 
     async def _fetch[T](self, path: str, params: dict[str, str] | None,
-                        parse: Callable[[object], T], *, lookup: bool = False) -> T:
+                        parse: Callable[[object], T], *, lookup: bool = False,
+                        match_verification: bool = False) -> T:
         try:
             async with asyncio.timeout(self._deadline):
                 async with self._http.stream(
@@ -132,17 +134,18 @@ class FaceitClient:
                     timeout=self._deadline, follow_redirects=False,
                 ) as response:
                     code = response.status_code
+                    retry_after = (_retry_interval(response.headers.get("Retry-After"))
+                                   if match_verification or code == 429 else None)
                     if code == 404:
-                        raise ProviderError("profile_not_found")
+                        raise ProviderError("profile_not_found", retry_after)
                     if code == 400 and lookup:
                         raise ProviderError("invalid_nickname")
                     if code == 429:
-                        raise ProviderError("provider_rate_limited",
-                                            _retry_interval(response.headers.get("Retry-After")))
+                        raise ProviderError("provider_rate_limited", retry_after)
                     if code >= 500 or code in (401, 403):
-                        raise ProviderError("provider_unavailable")
+                        raise ProviderError("provider_unavailable", retry_after)
                     if code != 200:
-                        raise ProviderError("provider_invalid_response")
+                        raise ProviderError("provider_invalid_response", retry_after)
                     body = bytearray()
                     async for chunk in response.aiter_bytes():
                         if len(body) + len(chunk) > 262144:

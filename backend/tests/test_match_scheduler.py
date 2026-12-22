@@ -1,6 +1,7 @@
 import asyncio
 from importlib.util import find_spec
 
+import httpx
 from test_match_intake_repository import notification, repository
 from test_match_intake_repository import sessions as intake_sessions
 from test_match_verification_repository import eligible
@@ -65,5 +66,36 @@ def test_cancelled_provider_leaves_recoverable_claim(sessions):
         work = WorkRepository(sessions)
         work.recover_startup(200)
         assert work.claim_due(200) is not None
+
+    asyncio.run(exercise())
+
+
+def test_provider_503_retry_after_keeps_due_work_without_starting_early(sessions):
+    from app.integrations.faceit.client import FaceitClient
+    from app.matches.scheduler import MatchScheduler
+
+    async def exercise():
+        repository(sessions).accept(notification(), 100)
+        now = 100
+        calls = []
+
+        def unavailable(request):
+            calls.append(request)
+            return httpx.Response(503, headers={"Retry-After": "60"})
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(unavailable)) as http:
+            scheduler = MatchScheduler(sessions, FaceitClient(http, "fixture-key"),
+                                       utc_ms=lambda: now, monotonic_ms=lambda: now)
+            assert await scheduler.run_once()
+            now = 5100
+            assert not await scheduler.run_once()
+            now = 60099
+            assert not await scheduler.run_once()
+            with sessions() as session:
+                row = session.get(MatchVerificationWork, "m")
+                assert row.next_due_at_ms == 5100 and row.claimed_generation is None
+            now = 60100
+            assert await scheduler.run_once()
+            assert len(calls) == 2
 
     asyncio.run(exercise())

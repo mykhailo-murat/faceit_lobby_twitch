@@ -575,7 +575,7 @@
         "backend/tests/test_match_verification_policy.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t23-honor-provider-retry-after.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T24",

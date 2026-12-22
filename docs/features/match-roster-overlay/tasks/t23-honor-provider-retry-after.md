@@ -9,8 +9,8 @@ files_hint: ["backend/app/integrations/faceit/client.py", "backend/app/matches/s
 owner: "Backend Lead"
 estimate: "3h"
 context_budget: "M"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T23 — Honor upstream Retry-After on failed match verification
