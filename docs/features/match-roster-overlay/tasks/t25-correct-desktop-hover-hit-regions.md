@@ -5,12 +5,12 @@ layer: "ui"
 deps: ["T29"]
 blocks: ["T26"]
 acs: ["AC-03", "AC-05"]
-files_hint: ["extension/src/viewer/DesktopRosterOverlay.module.css", "extension/src/viewer/DesktopRosterOverlay.tsx", "extension/src/viewer/DesktopRosterOverlay.test.tsx", "docs/features/match-roster-overlay/verification.md"]
+files_hint: ["extension/src/viewer/DesktopRosterOverlay.module.css", "extension/src/viewer/DesktopRosterOverlay.tsx", "extension/src/viewer/DesktopRosterOverlay.test.tsx", "docs/features/match-roster-overlay/verification.md", "extension/tests/desktop-geometry.mjs"]
 owner: "Frontend Lead"
 estimate: "4h"
 context_budget: "M"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T25 — Limit desktop roster hit regions to actual controls
