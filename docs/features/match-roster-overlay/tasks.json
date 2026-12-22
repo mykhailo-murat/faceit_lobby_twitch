@@ -644,10 +644,11 @@
         "extension/src/viewer/DesktopRosterOverlay.module.css",
         "extension/src/viewer/TeamRosterList.module.css",
         "extension/src/viewer/DesktopRosterOverlay.test.tsx",
-        "docs/features/match-roster-overlay/verification.md"
+        "docs/features/match-roster-overlay/verification.md",
+        "extension/tests/desktop-geometry.mjs"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t26-preserve-desktop-panel-width.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T27",

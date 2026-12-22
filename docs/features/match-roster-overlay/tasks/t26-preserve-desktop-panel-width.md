@@ -5,12 +5,12 @@ layer: "ui"
 deps: ["T25"]
 blocks: ["T28"]
 acs: ["AC-03b"]
-files_hint: ["extension/src/viewer/DesktopRosterOverlay.module.css", "extension/src/viewer/TeamRosterList.module.css", "extension/src/viewer/DesktopRosterOverlay.test.tsx", "docs/features/match-roster-overlay/verification.md"]
+files_hint: ["extension/src/viewer/DesktopRosterOverlay.module.css", "extension/src/viewer/TeamRosterList.module.css", "extension/src/viewer/DesktopRosterOverlay.test.tsx", "docs/features/match-roster-overlay/verification.md", "extension/tests/desktop-geometry.mjs"]
 owner: "Frontend Lead"
 estimate: "2h"
 context_budget: "M"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T26 — Preserve roster panel width on constrained desktop video

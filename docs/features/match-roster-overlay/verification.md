@@ -81,3 +81,5 @@ After correction the focused channel test measured read/save/replace/unlink p95 
 ## Review follow-up T25 — real Chromium hit testing
 
 Run `node extension/tests/desktop-geometry.mjs` using the installed Chrome/Edge or a Chromium path via the CHROME_PATH environment variable. The test launches an isolated headless profile and loopback Vite server with synthetic host/roster data, then drives the actual viewer entry with mouse movement and browser hit testing. The original code failed when the transparent strip above the icon received pointer input. After moving hit regions onto the visible trigger and panel, both source teams passed contiguous hover, transparent video pass-through and exit closure checks at an 800 × 600 viewport.
+
+T26 extended the same Chromium test to four viewport widths. At 320, 480, 800 and 1,280 CSS px, measured outer panel widths were respectively 64, 96, 160 and 256 CSS px (20% each); the opposite trigger remained visible. Before removing the minimum, the narrowest case failed at 160 CSS px.

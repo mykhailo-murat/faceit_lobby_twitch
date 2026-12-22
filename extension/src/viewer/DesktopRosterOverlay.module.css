@@ -64,7 +64,7 @@
 .panel {
   pointer-events: auto;
   width: 20vw;
-  min-width: min(10rem, calc(100vw - 5.5rem));
+  min-width: 0;
   max-width: calc(100vw - 5.5rem);
   max-height: calc(100vh - 1rem);
   overflow-y: auto;

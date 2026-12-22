@@ -134,6 +134,21 @@ try {
     await until(async () => !await expanded(team), 'Leaving both visible regions must close the panel')
     console.log('Team', team, 'contiguous hover, transparent hit target and exit passed')
   }
+  for (const width of [320, 480, 800, 1280]) {
+    await size(width)
+    await move(width / 2, 10)
+    const icon = await rect(1)
+    await move(icon.x + icon.width / 2, icon.y + icon.height / 2)
+    await until(() => expanded(1), 'Narrow viewport did not open team 1')
+    const panel = await panelRect(1)
+    assert.ok(Math.abs(panel.width - width * 0.2) <= 2,
+      'Panel outer width ' + panel.width + ' exceeds the approximately 20% target at ' + width)
+    const opposite = await rect(2)
+    assert.ok(opposite.right <= width && opposite.left >= 0, 'Opposite control must stay visible')
+    console.log('Viewport', width, 'panel width', panel.width)
+    await move(width / 2, 10)
+    await until(async () => !await expanded(1), 'Panel did not close')
+  }
   socket.close()
   child.kill()
   await exited
