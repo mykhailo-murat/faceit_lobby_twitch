@@ -89,6 +89,8 @@ class VerificationRepository:
             if (match.last_eligible_verified_at_ms is None and start is not None
                     and now_ms >= start + OBSERVATION_MS):
                 work.work_state = "exhausted"
+                if work.last_outcome == "invalid":
+                    work.last_outcome = "unavailable"
                 work.claimed_generation = None
                 work.next_due_at_ms = None
                 return True

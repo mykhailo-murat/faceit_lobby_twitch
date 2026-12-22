@@ -72,7 +72,8 @@ def _candidate_state(session: Session, player_id: str, selection: PlayerMatchSel
     if work is None:
         return "no_match"
     if work.last_outcome == "invalid":
-        return "invalid_roster"
+        # Older persisted exhausted candidates used the invalid outcome.
+        return "temporarily_unavailable" if work.work_state == "exhausted" else "invalid_roster"
     if work.last_outcome == "unavailable":
         return "temporarily_unavailable"
     return "preparing"

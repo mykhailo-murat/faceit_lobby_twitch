@@ -46,7 +46,8 @@ def next_verification(kind: str, *, now_ms: int, observation_started_at_ms: int 
         deadline = (observation_started_at_ms if observation_started_at_ms is not None else now_ms)
         deadline += OBSERVATION_MS
         if failures >= 4 or next_due >= deadline:
-            return VerificationDecision("exhausted", None, failures, outcome, first_failure_at_ms)
+            return VerificationDecision("exhausted", None, failures,
+                                        "unavailable" if failure else outcome, first_failure_at_ms)
     return VerificationDecision("scheduled", next_due, failures, outcome, first_failure_at_ms)
 
 

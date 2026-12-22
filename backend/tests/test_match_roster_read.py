@@ -1,12 +1,13 @@
 from importlib.util import find_spec
 
+from test_match_details import details
 from test_match_intake_repository import notification, repository
 from test_match_intake_repository import sessions as intake_sessions
 from test_match_verification_repository import candidate, completion, eligible
 from test_match_work_repository import work_repository
 
 from app.channels.models import ChannelLink
-from app.integrations.faceit.match_details import MatchDetails
+from app.integrations.faceit.match_details import MatchDetails, parse_match_details
 from app.matches.models import Match, MatchRosterPlayer
 
 sessions = intake_sessions
@@ -110,3 +111,40 @@ def test_snapshot_fails_closed_on_partial_roster_and_unlink(sessions):
     with sessions.begin() as session:
         session.delete(session.get(ChannelLink, "a"))
     assert roster.read("a", 103)["state"] == "unconfigured"
+
+
+def test_incomplete_initial_roster_exhausts_to_unavailable_and_reopens(sessions):
+    link(sessions, "a", "p1-0")
+    roster = roster_service(sessions)
+    repo = completion(sessions)
+    work = work_repository(sessions)
+    claim = candidate(sessions, "m", 100)
+    data = details(match_id="m")
+    del data["teams"]["faction1"]["roster"][0]["nickname"]
+    incomplete = parse_match_details(data, "m")
+    now = 100
+    for delay in (5_000, 10_000, 20_000, None):
+        assert repo.complete(claim, incomplete, now)
+        assert roster.read("a", now)["roster"] is None
+        if delay is not None:
+            now += delay
+            claim = work.claim_due(now)
+            assert claim is not None
+    assert work.claim_due(now + 30_000) is None
+    assert roster.read("a", now)["state"] == "temporarily_unavailable"
+    repository(sessions).accept(notification("match_status_ready", event_id="later"), now + 1)
+    assert repo.complete(work.claim_due(now + 1), eligible("m", 42), now + 2)
+    assert roster.read("a", now + 2)["state"] == "available"
+
+
+def test_incomplete_candidate_window_expiry_remains_unavailable(sessions):
+    link(sessions, "a", "p1-0")
+    repo = completion(sessions)
+    work = work_repository(sessions)
+    claim = candidate(sessions, "m", 100)
+    data = details(match_id="m")
+    del data["teams"]["faction1"]["roster"][0]["nickname"]
+    assert repo.complete(claim, parse_match_details(data, "m"), 100)
+    claim = work.claim_due(900100)
+    assert repo.expire_if_window_elapsed(claim, 900100)
+    assert roster_service(sessions).read("a", 900100)["state"] == "temporarily_unavailable"

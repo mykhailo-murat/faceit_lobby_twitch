@@ -9,8 +9,8 @@ files_hint: ["backend/app/integrations/faceit/match_details.py", "backend/app/ma
 owner: "Backend Lead"
 estimate: "4h"
 context_budget: "M"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T21 — Report temporary unavailability for exhausted incomplete candidates
