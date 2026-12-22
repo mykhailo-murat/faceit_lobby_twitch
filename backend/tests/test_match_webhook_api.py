@@ -1,3 +1,5 @@
+import logging
+
 import httpx
 from fastapi.testclient import TestClient
 from sqlalchemy import select
@@ -78,3 +80,27 @@ def test_missing_webhook_configuration_and_ambiguous_commit(tmp_path):
     with TestClient(app) as client:
         app.state.match_intake = Uncertain()
         assert_error(client.post(PATH, headers=HEADERS, json=event()), 503, "webhook_storage_unavailable")
+
+
+def test_webhook_records_safe_operational_dispositions(tmp_path, caplog):
+    app = make_app(tmp_path, limit=3)
+    caplog.set_level(logging.INFO, logger="app.matches.routes")
+    with TestClient(app) as client:
+        assert client.post(PATH, headers={"X-Faceit-Webhook-Token": "forged-secret"}, json=event()).status_code == 401
+        assert client.post(PATH, headers=HEADERS, content=b"private-payload" * 100000).status_code == 413
+        assert client.post(PATH, headers=HEADERS, content=b"private-payload").status_code == 400
+        assert client.post(PATH, headers=HEADERS, json={"event": "match_status_ready"}).status_code == 422
+        assert client.post(PATH, headers=HEADERS, json=event()).status_code == 204
+        assert client.post(PATH, headers=HEADERS, json=event()).status_code == 204
+        assert client.post(PATH, headers=HEADERS, json={"event": "private-payload"}).status_code == 204
+        assert client.post(PATH, headers=HEADERS, json=event("match_status_finished")).status_code == 429
+        assert client.post(PATH, headers=HEADERS, json=event("match_status_finished")).status_code == 429
+        messages = [record.getMessage() for record in caplog.records if record.name == "app.matches.routes"]
+        for reason in ("invalid_webhook_token", "notification_too_large", "invalid_notification_json",
+                       "invalid_notification", "accepted", "duplicate", "ignored", "webhook_rate_limited"):
+            assert any(reason in message for message in messages), reason
+        assert app.state.match_webhook_rejections["webhook_rate_limited"] == 2
+        assert not any(secret in " ".join(messages) for secret in (TOKEN, "forged-secret", "private-payload"))
+        with app.state.session_factory() as session:
+            assert len(session.scalars(select(MatchEventReceipt)).all()) == 1
+            assert session.get(Match, "m").lifecycle_state != "finished"

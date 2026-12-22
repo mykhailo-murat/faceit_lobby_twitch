@@ -1,5 +1,7 @@
 import hmac
 import json
+import logging
+import time
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
@@ -14,9 +16,17 @@ from app.matches.roster_service import RosterService, RosterStorageError
 from app.matches.scheduler import database_call
 from app.matches.schemas import roster_adapter
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter()
 WEBHOOK_PATH = "/api/v1/matches/faceit/webhook"
 MAX_NOTIFICATION_BYTES = 1_048_576
+
+
+def _reject_webhook(request: Request, code: str, retry_after: int | None = None) -> Response:
+    request.app.state.match_webhook_rejections[code] += 1
+    logger.warning("FACEIT webhook rejected: %s", code)
+    return match_error(code, retry_after)
 
 
 def _invalid_constant(_value: str):
@@ -26,42 +36,50 @@ def _invalid_constant(_value: str):
 @router.post(WEBHOOK_PATH, status_code=204, response_class=Response,
              operation_id="receiveFaceitNotification")
 async def receive_faceit_notification(request: Request) -> Response:
+    started = time.monotonic()
     state = request.app.state
     expected = state.match_webhook_token
     if expected is None:
-        return match_error("webhook_unavailable")
+        return _reject_webhook(request, "webhook_unavailable")
     supplied = request.headers.getlist("X-Faceit-Webhook-Token")
     if len(supplied) != 1 or not hmac.compare_digest(supplied[0].encode(), expected.encode()):
-        return match_error("invalid_webhook_token")
+        return _reject_webhook(request, "invalid_webhook_token")
 
     body = bytearray()
     try:
         async for chunk in request.stream():
             if len(body) + len(chunk) > MAX_NOTIFICATION_BYTES:
-                return match_error("notification_too_large")
+                return _reject_webhook(request, "notification_too_large")
             body.extend(chunk)
         decoded = json.loads(body.decode("utf-8"), parse_constant=_invalid_constant)
     except (ValueError, UnicodeError, RecursionError, ClientDisconnect):
-        return match_error("invalid_notification_json")
+        return _reject_webhook(request, "invalid_notification_json")
     if not isinstance(decoded, dict):
-        return match_error("invalid_notification_json")
+        return _reject_webhook(request, "invalid_notification_json")
     try:
         event = normalize_notification(decoded)
     except (ValueError, OverflowError):
-        return match_error("invalid_notification")
+        return _reject_webhook(request, "invalid_notification")
 
     retry_after = state.match_webhook_quota.reserve("configured-source")
     if retry_after is not None:
-        return match_error("webhook_rate_limited", retry_after)
+        return _reject_webhook(request, "webhook_rate_limited", retry_after)
     if event is not None:
         if not state.match_store_available or state.match_intake is None:
-            return match_error("webhook_storage_unavailable")
+            return _reject_webhook(request, "webhook_storage_unavailable")
         try:
-            await database_call(state.match_intake.accept, event, state.match_clock())
+            disposition = await database_call(state.match_intake.accept, event, state.match_clock())
         except (MatchWriteFailed, MatchCommitUnknown):
-            return match_error("webhook_storage_unavailable")
+            return _reject_webhook(request, "webhook_storage_unavailable")
+        if event.terminal_state is not None:
+            logger.info("FACEIT webhook disposition=%s terminal_commit_ms=%.1f",
+                        disposition, (time.monotonic() - started) * 1000)
+        else:
+            logger.info("FACEIT webhook disposition=%s", disposition)
         if state.match_scheduler is not None:
             state.match_scheduler.wake()
+    else:
+        logger.info("FACEIT webhook disposition=ignored")
     return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 

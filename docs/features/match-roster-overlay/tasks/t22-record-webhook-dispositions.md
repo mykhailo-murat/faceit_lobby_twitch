@@ -5,12 +5,12 @@ layer: "ports"
 deps: ["T29"]
 blocks: ["T28"]
 acs: ["AC-10"]
-files_hint: ["backend/app/matches/routes.py", "backend/app/matches/errors.py", "backend/tests/test_match_webhook_api.py"]
+files_hint: ["backend/app/matches/routes.py", "backend/app/matches/errors.py", "backend/tests/test_match_webhook_api.py", "backend/app/main.py"]
 owner: "Backend Lead"
 estimate: "3h"
 context_budget: "M"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T22 — Record sanitized webhook rejection reasons and admission counts

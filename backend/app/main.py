@@ -1,4 +1,5 @@
 import asyncio
+from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager, suppress
 
@@ -59,6 +60,7 @@ def create_app(database_url: str | URL | None = None, *,
         app.state.match_clock = match_clock
         app.state.match_settings = matches
         app.state.match_webhook_quota = RollingQuota(matches.webhook_events_per_minute)
+        app.state.match_webhook_rejections = Counter()
         app.state.roster_quota = RollingQuota(matches.roster_reads_per_minute)
         try:
             enable_sqlite_foreign_keys(engine)

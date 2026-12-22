@@ -549,10 +549,11 @@
       "files_hint": [
         "backend/app/matches/routes.py",
         "backend/app/matches/errors.py",
-        "backend/tests/test_match_webhook_api.py"
+        "backend/tests/test_match_webhook_api.py",
+        "backend/app/main.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t22-record-webhook-dispositions.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T23",
