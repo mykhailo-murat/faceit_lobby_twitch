@@ -597,10 +597,15 @@
         "backend/app/matches/models.py",
         "backend/tests/test_match_intake_repository.py",
         "backend/tests/test_match_verification_repository.py",
-        "backend/tests/test_match_roster_read.py"
+        "backend/tests/test_match_roster_read.py",
+        "backend/migrations/versions/0006_add_candidate_membership_provenance.py",
+        "backend/tests/test_migrations.py",
+        "docs/features/match-roster-overlay/data-model.md",
+        "docs/features/match-roster-overlay/migrations/04_add_candidate_membership_provenance.up.sql",
+        "docs/features/match-roster-overlay/migrations/04_add_candidate_membership_provenance.down.sql"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t24-fence-disproven-candidate-hints.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T25",

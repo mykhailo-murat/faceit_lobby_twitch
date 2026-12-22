@@ -91,6 +91,7 @@ class MatchVerificationWork(Base):
     next_due_at_ms: Mapped[int | None] = mapped_column(Integer)
     consecutive_failures: Mapped[int] = mapped_column(Integer)
     last_outcome: Mapped[str] = mapped_column(Text)
+    candidate_membership_verified_at_ms: Mapped[int | None] = mapped_column(Integer)
 
 
 class MatchCandidatePlayer(Base):

@@ -1,0 +1,1 @@
+ALTER TABLE match_verification_work ADD COLUMN candidate_membership_verified_at_ms INTEGER;

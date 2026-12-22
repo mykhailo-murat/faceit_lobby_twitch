@@ -2,7 +2,7 @@
 status: Draft
 owner: "Backend Lead"
 reviewers: ["Project owner", "Tech Lead"]
-updated_at: "2026-12-20"
+updated_at: "2026-12-22"
 feature_size: "M"
 ---
 
@@ -64,6 +64,7 @@ erDiagram
         integer next_due_at_ms
         integer consecutive_failures
         text last_outcome
+        integer candidate_membership_verified_at_ms
     }
     MATCH_CANDIDATE_PLAYERS {
         text faceit_match_id PK, FK
@@ -177,6 +178,7 @@ The existing schema has no generic audit columns, DB defaults, CHECK constraints
 | `next_due_at_ms` | INTEGER | nullable | Scheduled UTC due time. Required when work is scheduled, NULL on exhaustion or stop. Retain due time while claimed. |
 | `consecutive_failures` | INTEGER | NOT NULL | 0 on creation and successful verification, increment for transient/incomplete failures, saturating after the initial failure plus three retries. |
 | `last_outcome` | TEXT | NOT NULL | `pending`, `preparing`, `eligible`, `unavailable`, `invalid`, `terminal`. Distinguishes ordinary absence, temporary failure and authoritative invalidity for snapshot status. |
+| `candidate_membership_verified_at_ms` | INTEGER | nullable | UTC instant of latest complete trusted candidate membership reconciliation before eligibility; retains precedence over notification hints across retries/restart. NULL means unverified or unknown legacy provenance. |
 
 **Aggregate root:** match intake and work. Record claim before provider I/O and release the transaction. Complete work only with matching generation and claimed marker, nonterminal canonical state and valid current domain predicates. Atomically clear the claim and set next due or exhausted disposition with any canonical/player changes. Under provider admission backpressure keep work durably due. Candidate observation every five seconds is bounded by fifteen minutes. Failure retry delays are five, ten and twenty seconds, subject to remaining candidate budget and upstream cooldown. After four consecutive failed attempts, candidates exhaust; previously active matches keep scheduled recovery no faster than thirty seconds. Active regular verification runs every fifteen seconds while at least one player's high-water still points to the match. Full supersession stops its periodic work. The original grace clock for an otherwise eligible active match belongs to canonical state and is unchanged by work retries.
 
@@ -189,7 +191,7 @@ Release abandoned claims and advance their generation on process restart. Mark p
 | `faceit_match_id` | TEXT | PK part, NOT NULL, FK → `matches(faceit_match_id)` | Known candidate match. |
 | `faceit_player_id` | TEXT | PK part, NOT NULL | Validated opaque participant hint from authenticated event or trusted noneligible details, never confirmed membership. |
 
-**Aggregate root:** match intake and work. Retain minimal positive hints for known candidates so pending/unavailable status can be scoped through current Player ID. Never create rows based on arbitrary linked users when a notification has no participants. On trusted complete verification or terminal state discard/reconcile stale hints for that match, and do not use hints to attribute terminal or superseded rosters. If a later trusted response disproves a hint, remove it. Hints have no team, nickname, ordering or eligibility flags and never supply roster data. If no candidate participant is established, return ordinary absence unless the service can safely report generic provider-wide unavailability, with no unrelated match ID.
+**Aggregate root:** match intake and work. Retain minimal positive hints for known candidates so pending/unavailable status can be scoped through current Player ID. Never create rows based on arbitrary linked users when a notification has no participants. On trusted complete verification or terminal state discard/reconcile stale hints for that match, and do not use hints to attribute terminal or superseded rosters. If a later trusted response disproves a hint, remove it. Record complete trusted membership provenance in verification work; subsequent webhook hints cannot replace that membership. Later trusted details can reconcile it again. For legacy rows lacking provenance, obsolete notifications after recorded verification cannot add hints; genuinely later notifications still permit normal re-verification. Hints have no team, nickname, ordering or eligibility flags and never supply roster data. If no candidate participant is established, return ordinary absence unless the service can safely report generic provider-wide unavailability, with no unrelated match ID.
 
 
 ## Transaction and query semantics
@@ -319,5 +321,6 @@ Exercise schema FK enforcement, non-null columns, unique players and ordered pos
 - [01_create_canonical_matches.up.sql](migrations/01_create_canonical_matches.up.sql) and [rollback](migrations/01_create_canonical_matches.down.sql)
 - [02_create_player_match_selections.up.sql](migrations/02_create_player_match_selections.up.sql) and [rollback](migrations/02_create_player_match_selections.down.sql)
 - [03_create_match_intake_work.up.sql](migrations/03_create_match_intake_work.up.sql) and [rollback](migrations/03_create_match_intake_work.down.sql)
+- [04_add_candidate_membership_provenance.up.sql](migrations/04_add_candidate_membership_provenance.up.sql) and [rollback](migrations/04_add_candidate_membership_provenance.down.sql) (T24 review follow-up).
 
-Promote these feature-local ordinal pairs in order into equivalent Alembic Python revisions under `backend/migrations/versions/`; assign actual revision IDs at implementation based on then-current head. Roll back in reverse order. No existing application table is altered or backfilled. Downgrade removes new match data including high-water and terminal tombstones while retaining existing channel links. Before applying the new revisions, arrange a shared SQLite connect hook enabling `PRAGMA foreign_keys=ON` for every application and online Alembic connection, and register the matches ORM mappings with the existing shared Base metadata. Verify the resulting FK pragma and schema/mapping parity in the migration cycle. This enforcement requirement is a consequence of the new declared relational FKs; it does not alter the channel-link schema.
+Promote these feature-local ordinal pairs in order into equivalent Alembic Python revisions under `backend/migrations/versions/`; assign actual revision IDs at implementation based on then-current head. Roll back in reverse order. The follow-up adds a nullable provenance column to the match verification work table; existing channel data and unknown earlier provenance are retained. Downgrade removes new match data including high-water and terminal tombstones while retaining existing channel links. Before applying the new revisions, arrange a shared SQLite connect hook enabling `PRAGMA foreign_keys=ON` for every application and online Alembic connection, and register the matches ORM mappings with the existing shared Base metadata. Verify the resulting FK pragma and schema/mapping parity in the migration cycle. This enforcement requirement is a consequence of the new declared relational FKs; it does not alter the channel-link schema.

@@ -5,12 +5,12 @@ layer: "infra"
 deps: ["T29"]
 blocks: ["T28"]
 acs: ["AC-11", "AC-12", "AC-13"]
-files_hint: ["backend/app/matches/intake_repository.py", "backend/app/matches/verification_repository.py", "backend/app/matches/read_repository.py", "backend/app/matches/models.py", "backend/tests/test_match_intake_repository.py", "backend/tests/test_match_verification_repository.py", "backend/tests/test_match_roster_read.py"]
+files_hint: ["backend/app/matches/intake_repository.py", "backend/app/matches/verification_repository.py", "backend/app/matches/read_repository.py", "backend/app/matches/models.py", "backend/tests/test_match_intake_repository.py", "backend/tests/test_match_verification_repository.py", "backend/tests/test_match_roster_read.py", "backend/migrations/versions/0006_add_candidate_membership_provenance.py", "backend/tests/test_migrations.py", "docs/features/match-roster-overlay/data-model.md", "docs/features/match-roster-overlay/migrations/04_add_candidate_membership_provenance.up.sql", "docs/features/match-roster-overlay/migrations/04_add_candidate_membership_provenance.down.sql"]
 owner: "Backend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T24 — Fence disproven candidate hints against late notifications

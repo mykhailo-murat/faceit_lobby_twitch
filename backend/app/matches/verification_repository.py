@@ -120,6 +120,7 @@ class VerificationRepository:
 
             if outcome.kind != "eligible" and not previously_active:
                 if outcome.membership_complete:
+                    work.candidate_membership_verified_at_ms = now_ms
                     session.execute(delete(MatchCandidatePlayer).where(
                         MatchCandidatePlayer.faceit_match_id == claim.match_id,
                     ))

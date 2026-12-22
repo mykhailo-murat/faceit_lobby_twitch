@@ -119,14 +119,18 @@ class IntakeRepository:
             if work.work_state == "stopped_superseded":
                 return "accepted"
 
-            # A complete trusted roster takes precedence over unconfirmed webhook hints.
-            if match.last_eligible_verified_at_ms is None:
+            advanced = _advanced(event, prior)
+            # Complete trusted membership has durable precedence over webhook hints.
+            # Legacy work without provenance can still reject obsolete post-verification events.
+            if (match.last_eligible_verified_at_ms is None
+                    and work.candidate_membership_verified_at_ms is None
+                    and (work.last_outcome == "pending" or advanced)):
                 for player_id in event.participant_ids:
                     session.execute(insert(MatchCandidatePlayer).values(
                         faceit_match_id=event.match_id, faceit_player_id=player_id,
                     ).on_conflict_do_nothing())
 
-            if work.work_state == "exhausted" and _advanced(event, prior):
+            if work.work_state == "exhausted" and advanced:
                 work.work_state = "scheduled"
                 work.generation += 1
                 work.claimed_generation = None
@@ -135,6 +139,6 @@ class IntakeRepository:
                 work.consecutive_failures = 0
                 work.last_outcome = "pending"
             elif (work.work_state == "scheduled" and work.claimed_generation is None
-                  and work.consecutive_failures == 0 and _advanced(event, prior)):
+                  and work.consecutive_failures == 0 and advanced):
                 work.next_due_at_ms = min(work.next_due_at_ms, now_ms)
         return "accepted"

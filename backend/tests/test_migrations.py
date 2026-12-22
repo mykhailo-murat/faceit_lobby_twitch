@@ -49,7 +49,7 @@ def test_sqlite_migration_cycle(tmp_path: Path) -> None:
     app = create_app(database_url)
     with TestClient(app) as client, app.state.session_factory() as session:
         assert client.get("/health").status_code == 200
-        assert MigrationContext.configure(session.connection()).get_current_revision() == "0005"
+        assert MigrationContext.configure(session.connection()).get_current_revision() == "0006"
         assert session.execute(text("SELECT count(*) FROM channel_links")).scalar_one() == 0
 
 
@@ -84,5 +84,31 @@ def test_match_migrations_preserve_links_and_enforce_foreign_keys(tmp_path: Path
             assert connection.execute(text("SELECT * FROM channel_links")).one() == (
                 "a", "p", "Name", "url",
             )
+    finally:
+        engine.dispose()
+
+def test_membership_provenance_upgrade_downgrade_preserves_existing_work(tmp_path: Path) -> None:
+    url = URL.create("sqlite", database=str(tmp_path / "membership.sqlite3"))
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    config.attributes["database_url"] = url
+    command.upgrade(config, "0005")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO matches VALUES ('m','preparing',NULL,0,NULL,NULL,NULL,0)"))
+            connection.execute(text("INSERT INTO match_verification_work VALUES ('m','scheduled',1,NULL,100,5000,0,'preparing')"))
+            connection.execute(text("INSERT INTO match_candidate_players VALUES ('m','p')"))
+        command.upgrade(config, "0006")
+        with engine.begin() as connection:
+            assert connection.execute(text("SELECT candidate_membership_verified_at_ms FROM match_verification_work")).scalar_one() is None
+            connection.execute(text("UPDATE match_verification_work SET candidate_membership_verified_at_ms=101"))
+        command.downgrade(config, "0005")
+        assert "candidate_membership_verified_at_ms" not in {column["name"] for column in inspect(engine).get_columns("match_verification_work")}
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT generation,last_outcome FROM match_verification_work")).one() == (1, "preparing")
+            assert connection.execute(text("SELECT * FROM match_candidate_players")).one() == ("m", "p")
+        command.upgrade(config, "head")
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT candidate_membership_verified_at_ms FROM match_verification_work")).scalar_one() is None
     finally:
         engine.dispose()

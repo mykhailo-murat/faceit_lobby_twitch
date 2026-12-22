@@ -148,3 +148,33 @@ def test_incomplete_candidate_window_expiry_remains_unavailable(sessions):
     claim = work.claim_due(900100)
     assert repo.expire_if_window_elapsed(claim, 900100)
     assert roster_service(sessions).read("a", 900100)["state"] == "temporarily_unavailable"
+
+
+def test_late_webhook_cannot_restore_disproven_candidate_membership(sessions):
+    link(sessions, "actual", "p1-0")
+    link(sessions, "unrelated", "p")
+    repo = repository(sessions)
+    repo.accept(notification(event_id="first", timestamp="2026-12-20T00:00:01Z"), 100)
+    claim = work_repository(sessions).claim_due(100)
+    verified = parse_match_details(details(match_id="m", status="READY"), "m")
+    assert completion(sessions).complete(claim, verified, 101)
+    assert roster_service(sessions).read("unrelated", 101)["state"] == "no_match"
+    assert roster_service(sessions).read("actual", 101)["state"] == "preparing"
+
+    # Reconstruct the repository using the same durable database as on restart.
+    repo = repository(sessions)
+    late = notification(event_id="old", timestamp="2026-12-20T00:00:00Z")
+    assert repo.accept(late, 102) == "accepted"
+    assert roster_service(sessions).read("unrelated", 102)["state"] == "no_match"
+    later = notification("match_status_ready", event_id="later", timestamp="2026-12-20T00:00:02Z")
+    repo.accept(later, 103)
+    assert roster_service(sessions).read("unrelated", 103)["state"] == "no_match"
+    assert roster_service(sessions).read("actual", 103)["state"] == "preparing"
+
+    # A genuinely new complete provider response can establish changed membership.
+    data = details(match_id="m", status="READY")
+    data["teams"]["faction1"]["roster"][0]["player_id"] = "p"
+    claim = work_repository(sessions).claim_due(103)
+    assert completion(sessions).complete(claim, parse_match_details(data, "m"), 104)
+    assert roster_service(sessions).read("unrelated", 104)["state"] == "preparing"
+    assert roster_service(sessions).read("actual", 104)["state"] == "no_match"
