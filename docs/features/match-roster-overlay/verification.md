@@ -71,3 +71,9 @@ No hosted or live credentials were used for implementation verification. The fol
 | Security and capacity | Independent security review of webhook authentication, request limits, token scopes, logging, quota and roster privacy; confirm upstream quota with approved enrollment and deployment. | Security Lead / Tech Lead |
 
 Historical team statistics are planned under roadmap step 5. This implementation follows the approved roster-only scope of step 4. Review the committed implementation through the independent review skill before further release work.
+
+## Review follow-up T29 — concurrent configuration latency
+
+The unchanged ten-channel latency test reproduced the review failure against the current implementation and passed against the pre-feature baseline `0724f3a` in an isolated checkout. Baseline read/save/replace/unlink p95 was 37.5/205.0/195.0/210.4 ms; current before the correction was 29.3/42.0/50.6/1,544.7 ms. Disabling the scheduler in a diagnostic-only process measured 30.3/42.7/41.1/40.8 ms; removing only the repository lock still failed (save p95 794.5 ms). The scheduler acquired `BEGIN IMMEDIATE` even when there was no due verification work. A deterministic regression test pins the idle poll's read-only behavior; the correction probes due work before acquiring the writer lock and reselects inside the existing guarded claim transaction. WAL and durable commit semantics are preserved.
+
+After correction the focused channel test measured read/save/replace/unlink p95 of 31.7/47.2/42.8/49.5 ms. One subsequent full suite still observed a save p95 of 1,134.4 ms. A diagnostic full-suite rerun recorded independent SQLite DDL stalls of approximately 895–1,133 ms and a 232.8 ms commit; the channel timing passed with 30.0/43.4/52.4/42.9 ms and 175 backend tests passed. These intermittent host I/O stalls remain a measurement limitation; the existing 500 ms threshold and workload are retained.

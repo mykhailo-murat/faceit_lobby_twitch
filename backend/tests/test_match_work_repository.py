@@ -1,6 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
 from importlib.util import find_spec
 
+from sqlalchemy import event
 from test_match_intake_repository import notification, repository
 from test_match_intake_repository import sessions as intake_sessions
 
@@ -74,3 +75,23 @@ def test_overdue_unclaimed_active_is_hidden_but_fresh_active_is_not(sessions):
     work.recover_startup(100)
     with sessions() as session:
         assert session.get(Match, "m").requires_recheck == 1
+
+
+def test_idle_claim_does_not_acquire_sqlite_writer_lock(sessions):
+    repository(sessions).accept(notification(), 100)
+    work = work_repository(sessions)
+    with sessions() as session:
+        engine = session.get_bind()
+    statements = []
+
+    def record(_connection, _cursor, statement, *_args):
+        statements.append(statement)
+
+    event.listen(engine, "before_cursor_execute", record)
+    try:
+        assert work.claim_due(99) is None
+        assert "BEGIN IMMEDIATE" not in statements
+        assert work.claim_due(100) is not None
+        assert "BEGIN IMMEDIATE" in statements
+    finally:
+        event.remove(engine, "before_cursor_execute", record)

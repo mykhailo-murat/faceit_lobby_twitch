@@ -3,9 +3,14 @@
 from dataclasses import dataclass
 
 from sqlalchemy import or_, select, update
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.matches.intake_repository import TERMINAL_STATES, durable_write
+from app.matches.intake_repository import (
+    TERMINAL_STATES,
+    MatchWriteFailed,
+    durable_write,
+)
 from app.matches.models import Match, MatchVerificationWork
 
 
@@ -21,17 +26,27 @@ class WorkRepository:
         self._sessions = sessions
 
     def claim_due(self, now_ms: int) -> WorkClaim | None:
+        query = select(
+            MatchVerificationWork.faceit_match_id, MatchVerificationWork.generation,
+            MatchVerificationWork.next_due_at_ms,
+        ).where(
+            MatchVerificationWork.work_state == "scheduled",
+            MatchVerificationWork.claimed_generation.is_(None),
+            MatchVerificationWork.next_due_at_ms <= now_ms,
+        ).order_by(
+            MatchVerificationWork.next_due_at_ms, MatchVerificationWork.faceit_match_id,
+        ).limit(1)
+        # Idle polling must not contend with channel or webhook writer transactions.
+        try:
+            with self._sessions() as session:
+                if session.execute(query).first() is None:
+                    return None
+        except SQLAlchemyError:
+            raise MatchWriteFailed() from None
+
+        # Re-select under the write transaction to preserve deterministic claim ordering.
         with durable_write(self._sessions) as session:
-            due = session.execute(select(
-                MatchVerificationWork.faceit_match_id, MatchVerificationWork.generation,
-                MatchVerificationWork.next_due_at_ms,
-            ).where(
-                MatchVerificationWork.work_state == "scheduled",
-                MatchVerificationWork.claimed_generation.is_(None),
-                MatchVerificationWork.next_due_at_ms <= now_ms,
-            ).order_by(
-                MatchVerificationWork.next_due_at_ms, MatchVerificationWork.faceit_match_id,
-            ).limit(1)).one_or_none()
+            due = session.execute(query).one_or_none()
             if due is None:
                 return None
             match_id, generation, due_at_ms = due

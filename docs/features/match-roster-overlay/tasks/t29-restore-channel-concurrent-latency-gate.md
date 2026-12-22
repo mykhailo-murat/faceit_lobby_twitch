@@ -5,12 +5,12 @@ layer: "infra"
 deps: ["T20"]
 blocks: ["T21", "T22", "T23", "T24", "T25", "T27"]
 acs: ["AC-08"]
-files_hint: ["backend/app/channels/repository.py", "backend/app/db.py", "backend/tests/test_channel_performance.py", "docs/features/match-roster-overlay/verification.md"]
+files_hint: ["backend/app/channels/repository.py", "backend/app/db.py", "backend/tests/test_channel_performance.py", "docs/features/match-roster-overlay/verification.md", "backend/app/matches/work_repository.py", "backend/tests/test_match_work_repository.py"]
 owner: "Backend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T29 — Diagnose and restore concurrent channel configuration latency gate

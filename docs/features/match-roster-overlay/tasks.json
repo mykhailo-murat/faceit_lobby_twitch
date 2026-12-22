@@ -714,10 +714,12 @@
         "backend/app/channels/repository.py",
         "backend/app/db.py",
         "backend/tests/test_channel_performance.py",
-        "docs/features/match-roster-overlay/verification.md"
+        "docs/features/match-roster-overlay/verification.md",
+        "backend/app/matches/work_repository.py",
+        "backend/tests/test_match_work_repository.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t29-restore-channel-concurrent-latency-gate.md",
-      "status": "todo"
+      "status": "done"
     }
   ]
 }
