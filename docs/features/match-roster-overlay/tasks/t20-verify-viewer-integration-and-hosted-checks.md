@@ -3,7 +3,7 @@ id: "T20"
 title: "Verify end-to-end desktop/mobile journeys and document hosted evidence"
 layer: "tests"
 deps: ["T17", "T18", "T19"]
-blocks: []
+blocks: ["T29"]
 acs: ["AC-01", "AC-04", "AC-05", "AC-05b", "AC-06", "AC-08", "AC-12b", "AC-13"]
 files_hint: ["backend/tests/match_viewer_fixture.py", "extension/src/viewer/Viewer.acceptance.test.tsx", "docs/features/match-roster-overlay/verification.md", "CLAUDE.md"]
 owner: "Tech Lead"
@@ -18,7 +18,7 @@ step: "COMMIT"
 ## Place in the sequence
 
 - **Blocked by:** T17 — Render desktop edge icons, five-player panels and requested status, T18 — Render mobile selectors and one expanded five-player list, T19 — Verify integrated backend match lifecycle and local load targets.
-- **Blocks:** —.
+- **Blocks:** T29 — Diagnose and restore concurrent channel configuration latency gate.
 - **Wave:** 9 (dependency depth, shared-file lanes serialize overlapping changes).
 - **Lane:** Own lane. No shared planned files with other tasks..
 

@@ -26,5 +26,14 @@
 | T18 | [Render mobile selectors and one expanded five-player list](t18-render-mobile-roster-view.md) | ui | Frontend Lead | 6h | T16, T17 | done | COMMIT |
 | T19 | [Verify integrated backend match lifecycle and local load targets](t19-verify-backend-match-acceptance.md) | tests | Backend Lead | 8h | T12, T13 | done | COMMIT |
 | T20 | [Verify end-to-end desktop/mobile journeys and document hosted evidence](t20-verify-viewer-integration-and-hosted-checks.md) | tests | Tech Lead | 8h | T17, T18, T19 | done | COMMIT |
+| T21 | [Report temporary unavailability for exhausted incomplete candidates](t21-initial-incomplete-candidate-exhaustion.md) | app | Backend Lead | 4h | T29 | todo | — |
+| T22 | [Record sanitized webhook rejection reasons and admission counts](t22-record-webhook-dispositions.md) | ports | Backend Lead | 3h | T29 | todo | — |
+| T23 | [Honor upstream Retry-After on failed match verification](t23-honor-provider-retry-after.md) | domain | Backend Lead | 3h | T29 | todo | — |
+| T24 | [Fence disproven candidate hints against late notifications](t24-fence-disproven-candidate-hints.md) | infra | Backend Lead | 5h | T29 | todo | — |
+| T25 | [Limit desktop roster hit regions to actual controls](t25-correct-desktop-hover-hit-regions.md) | ui | Frontend Lead | 4h | T29 | todo | — |
+| T26 | [Preserve roster panel width on constrained desktop video](t26-preserve-desktop-panel-width.md) | ui | Frontend Lead | 2h | T25 | todo | — |
+| T27 | [Reconcile distinct provider grace interruptions across viewer closure](t27-reconcile-distinct-grace-interruptions.md) | ui | Frontend Lead | 5h | T29 | todo | — |
+| T28 | [Complete planned local viewer integration and timing evidence](t28-complete-local-viewer-acceptance.md) | tests | Tech Lead | 8h | T21, T22, T23, T24, T26, T27 | todo | — |
+| T29 | [Diagnose and restore concurrent channel configuration latency gate](t29-restore-channel-concurrent-latency-gate.md) | infra | Backend Lead | 5h | T20 | todo | — |
 
-**Total:** 20 tasks, 131 person-hours (~16.4 person-days).
+**Total:** 29 tasks, 170 person-hours (~21.3 person-days), including 39 hours of review follow-up estimates.

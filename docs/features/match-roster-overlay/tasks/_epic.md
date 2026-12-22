@@ -69,6 +69,29 @@ flowchart LR
     T17 --> T20
     T18 --> T20
     T19 --> T20
+    T21["T21 Report temporary unavailability for exhausted incomplete candidates"]
+    T22["T22 Record sanitized webhook rejection reasons and admission counts"]
+    T23["T23 Honor upstream Retry-After on failed match verification"]
+    T24["T24 Fence disproven candidate hints against late notifications"]
+    T25["T25 Limit desktop roster hit regions to actual controls"]
+    T26["T26 Preserve roster panel width on constrained desktop video"]
+    T27["T27 Reconcile distinct provider grace interruptions across viewer closure"]
+    T28["T28 Complete planned local viewer integration and timing evidence"]
+    T29["T29 Diagnose and restore concurrent channel configuration latency gate"]
+    T29 --> T21
+    T29 --> T22
+    T29 --> T23
+    T29 --> T24
+    T29 --> T25
+    T25 --> T26
+    T29 --> T27
+    T21 --> T28
+    T22 --> T28
+    T23 --> T28
+    T24 --> T28
+    T26 --> T28
+    T27 --> T28
+    T20 --> T29
 ```
 
 ## Tasks
@@ -97,8 +120,17 @@ See [tracker.md](tracker.md) for status. Machine contract: [tasks.json](../tasks
 | T18 | [Render mobile selectors and one expanded five-player list](t18-render-mobile-roster-view.md) | ui | T16, T17 | Mobile Vitest tests cover SCR-04/05/06/08, touch selection and collapse/reset, independent views, current eligibility and shared component regression. |
 | T19 | [Verify integrated backend match lifecycle and local load targets](t19-verify-backend-match-acceptance.md) | tests | T12, T13 | Backend integration and paced load tests prove lifecycle, isolation, expiry, concurrency and p95 read target on migrated disposable SQLite with injected verification. |
 | T20 | [Verify end-to-end desktop/mobile journeys and document hosted evidence](t20-verify-viewer-integration-and-hosted-checks.md) | tests | T17, T18, T19 | Integrated local EBS/viewer acceptance tests and repository gates pass, actual local latency results and real-player/hosted evidence or precise pending external verification are recorded. |
+| T21 | [Report temporary unavailability for exhausted incomplete candidates](t21-initial-incomplete-candidate-exhaustion.md) | app | T29 | A real candidate with incomplete roster exhausts its bounded retries, persists temporary unavailability, shows the proper hidden/no-roster status on desktop highlight and mobile, and recovers after genuinely later evidence. Previously active contradictory details still invalidate immediately. |
+| T22 | [Record sanitized webhook rejection reasons and admission counts](t22-record-webhook-dispositions.md) | ports | T29 | Forged, malformed, oversized and throttled webhook requests produce sanitized operational reason records; accepted/duplicate dispositions are recorded, overload counts are available, and no rejected request mutates verified state or leaks secrets. |
+| T23 | [Honor upstream Retry-After on failed match verification](t23-honor-provider-retry-after.md) | domain | T29 | A 503 verification response with a valid Retry-After suppresses all new known-match provider starts until the minimum cooldown while retaining durable due work; malformed and absent values follow the bounded fallback policy. |
+| T24 | [Fence disproven candidate hints against late notifications](t24-fence-disproven-candidate-hints.md) | infra | T29 | Once complete trusted details disprove a participant hint, a late receipt cannot cause unrelated channel candidate status. Genuine later trusted evidence can update membership and normal discovery still works. |
+| T25 | [Limit desktop roster hit regions to actual controls](t25-correct-desktop-hover-hit-regions.md) | ui | T29 | Actual desktop browser pointer hit testing demonstrates uninterrupted icon-to-panel movement, closure from either element into transparent video, and no interception outside the visible controls. Existing keyboard/independence tests remain green. |
+| T26 | [Preserve roster panel width on constrained desktop video](t26-preserve-desktop-panel-width.md) | ui | T25 | Browser geometry checks establish approximately one-fifth video width including panel padding at representative narrow and wide overlay dimensions, with names wrapped/scrollable and the opposite trigger visible. |
+| T27 | [Reconcile distinct provider grace interruptions across viewer closure](t27-reconcile-distinct-grace-interruptions.md) | ui | T29 | A viewer reopening during a distinct second outage receives the new valid grace roster with selections closed. A continuous outage never extends its original deadline, including local failures and late responses. |
+| T28 | [Complete planned local viewer integration and timing evidence](t28-complete-local-viewer-acceptance.md) | tests | T21, T22, T23, T24, T26, T27 | Both actual viewer surfaces exercise each enumerated local integration transition with correct identities, complete roster, closed stale lists, and authorization status. Run and record the remaining planned local NF workloads and gates, with precise hosted-only blockers retained. |
+| T29 | [Diagnose and restore concurrent channel configuration latency gate](t29-restore-channel-concurrent-latency-gate.md) | infra | T20 | Diagnose and document baseline/current performance, preserve correct channel mutation semantics, and demonstrate the existing 500 ms p95 test passing for read, save, replace and unlink under the intended workload; full backend suite, including the previously red gate, is green. |
 
-20 tasks (1 migration, 4 infra, 3 domain, 2 app, 1 wiring, 2 ports, 5 ui, 2 tests), approximately 131 person-hours / 16.4 person-days. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
+29 tasks (1 migration, 6 infra, 4 domain, 3 app, 1 wiring, 3 ports, 8 ui, 3 tests), approximately 170 person-hours / 21.3 person-days, including review follow-ups R1–R9. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
 
 ## Risks / Hard rules
 
