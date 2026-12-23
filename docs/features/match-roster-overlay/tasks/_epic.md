@@ -92,6 +92,10 @@ flowchart LR
     T26 --> T28
     T27 --> T28
     T20 --> T29
+    T30["T30 Prevent partially superseded matches from reclaiming players"]
+    T28 --> T30
+    T31["T31 Enforce roster freshness when verification completion writes fail"]
+    T28 --> T31
 ```
 
 ## Tasks
@@ -129,8 +133,10 @@ See [tracker.md](tracker.md) for status. Machine contract: [tasks.json](../tasks
 | T27 | [Reconcile distinct provider grace interruptions across viewer closure](t27-reconcile-distinct-grace-interruptions.md) | ui | T29 | A viewer reopening during a distinct second outage receives the new valid grace roster with selections closed. A continuous outage never extends its original deadline, including local failures and late responses. |
 | T28 | [Complete planned local viewer integration and timing evidence](t28-complete-local-viewer-acceptance.md) | tests | T21, T22, T23, T24, T26, T27 | Both actual viewer surfaces exercise each enumerated local integration transition with correct identities, complete roster, closed stale lists, and authorization status. Run and record the remaining planned local NF workloads and gates, with precise hosted-only blockers retained. |
 | T29 | [Diagnose and restore concurrent channel configuration latency gate](t29-restore-channel-concurrent-latency-gate.md) | infra | T20 | Diagnose and document baseline/current performance, preserve correct channel mutation semantics, and demonstrate the existing 500 ms p95 test passing for read, save, replace and unlink under the intended workload; full backend suite, including the previously red gate, is green. |
+| T30 | [Prevent partially superseded matches from reclaiming players](t30-fence-partially-superseded-match.md) | infra | T28 | A recheck of a known older match cannot reclaim any already-superseded player even if its start timestamp is revised upward. Unaffected participants retain the old match, same-latest recovery works, and the fence survives restart. |
+| T31 | [Enforce roster freshness when verification completion writes fail](t31-fence-unpublished-verification-results.md) | app | T28 | Readable storage with temporarily failing verification completion writes never exposes a roster beyond the first observed 60-second grace or after authoritative invalidation. Retrying completion preserves original time, unrelated channels remain correct, and recovery/restart behavior is safe. |
 
-29 tasks (1 migration, 6 infra, 4 domain, 3 app, 1 wiring, 3 ports, 8 ui, 3 tests), approximately 170 person-hours / 21.3 person-days, including review follow-ups R1–R9. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
+31 tasks (1 migration, 7 infra, 4 domain, 4 app, 1 wiring, 3 ports, 8 ui, 3 tests), approximately 183 person-hours / 22.9 person-days, including review follow-ups R1–R11. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
 
 ## Risks / Hard rules
 

@@ -35,5 +35,7 @@
 | T27 | [Reconcile distinct provider grace interruptions across viewer closure](t27-reconcile-distinct-grace-interruptions.md) | ui | Frontend Lead | 5h | T29 | done | COMMIT |
 | T28 | [Complete planned local viewer integration and timing evidence](t28-complete-local-viewer-acceptance.md) | tests | Tech Lead | 8h | T21, T22, T23, T24, T26, T27 | done | COMMIT |
 | T29 | [Diagnose and restore concurrent channel configuration latency gate](t29-restore-channel-concurrent-latency-gate.md) | infra | Backend Lead | 5h | T20 | done | COMMIT |
+| T30 | [Prevent partially superseded matches from reclaiming players](t30-fence-partially-superseded-match.md) | infra | Backend Lead | 6h | T28 | todo | — |
+| T31 | [Enforce roster freshness when verification completion writes fail](t31-fence-unpublished-verification-results.md) | app | Backend Lead | 7h | T28 | todo | — |
 
-**Total:** 29 tasks, 170 person-hours (~21.3 person-days), including 39 hours of review follow-up estimates.
+**Total:** 31 tasks, 183 person-hours (~22.9 person-days), including 52 hours of review follow-up estimates.

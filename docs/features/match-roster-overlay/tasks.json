@@ -740,6 +740,58 @@
       ],
       "file": "docs/features/match-roster-overlay/tasks/t29-restore-channel-concurrent-latency-gate.md",
       "status": "done"
+    },
+    {
+      "id": "T30",
+      "title": "Prevent partially superseded matches from reclaiming players",
+      "layer": "infra",
+      "deps": [
+        "T28"
+      ],
+      "acs": [
+        "AC-07",
+        "AC-07b"
+      ],
+      "dod": "A recheck of a known older match cannot reclaim any already-superseded player even if its start timestamp is revised upward. Unaffected participants retain the old match, same-latest recovery works, and the fence survives restart.",
+      "files_hint": [
+        "backend/app/matches/verification_repository.py",
+        "backend/app/matches/models.py",
+        "backend/app/matches/read_repository.py",
+        "backend/tests/test_match_verification_repository.py",
+        "backend/tests/test_match_acceptance.py",
+        "backend/tests/test_match_roster_read.py",
+        "backend/tests/test_migrations.py",
+        "docs/features/match-roster-overlay/data-model.md"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t30-fence-partially-superseded-match.md",
+      "status": "todo"
+    },
+    {
+      "id": "T31",
+      "title": "Enforce roster freshness when verification completion writes fail",
+      "layer": "app",
+      "deps": [
+        "T28"
+      ],
+      "acs": [
+        "AC-06",
+        "AC-11",
+        "AC-12b"
+      ],
+      "dod": "Readable storage with temporarily failing verification completion writes never exposes a roster beyond the first observed 60-second grace or after authoritative invalidation. Retrying completion preserves original time, unrelated channels remain correct, and recovery/restart behavior is safe.",
+      "files_hint": [
+        "backend/app/matches/scheduler.py",
+        "backend/app/matches/read_repository.py",
+        "backend/app/matches/roster_service.py",
+        "backend/app/matches/routes.py",
+        "backend/app/matches/verification_repository.py",
+        "backend/tests/test_match_scheduler.py",
+        "backend/tests/test_match_roster_api.py",
+        "backend/tests/test_match_acceptance.py",
+        "extension/src/viewer/Viewer.acceptance.test.tsx"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t31-fence-unpublished-verification-results.md",
+      "status": "todo"
     }
   ]
 }
