@@ -3,7 +3,7 @@ id: "T37"
 title: "Keep equal-start full-overlap candidates eligible for later verification"
 layer: "infra"
 deps: ["T32", "T36"]
-blocks: []
+blocks: ["T38"]
 acs: ["AC-01b", "AC-07b"]
 files_hint: ["backend/app/matches/verification_repository.py", "backend/app/matches/intake_repository.py", "backend/app/matches/work_repository.py", "backend/app/matches/verification_policy.py", "backend/app/matches/read_repository.py", "backend/tests/test_match_acceptance.py", "backend/tests/test_match_verification_repository.py", "backend/tests/test_match_intake_repository.py", "backend/tests/test_match_work_repository.py", "docs/features/match-roster-overlay/data-model.md", "docs/features/match-roster-overlay/sad.md", "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md", "docs/features/match-roster-overlay/verification.md", "backend/app/matches/precedence.py", "docs/features/match-roster-overlay/adr/0004-store-canonical-match-and-player-selection-state.md"]
 owner: "Backend Lead"

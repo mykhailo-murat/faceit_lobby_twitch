@@ -110,6 +110,8 @@ flowchart LR
     T37["T37 Keep equal-start full-overlap candidates eligible for later verification"]
     T32 --> T37
     T36 --> T37
+    T38["T38 Preserve observed precedence when journal persistence fails before terminal intake"]
+    T37 --> T38
 ```
 
 ## Tasks
@@ -155,8 +157,9 @@ See [tracker.md](tracker.md) for status. Machine contract: [tasks.json](../tasks
 | T35 | [Bound abandoned observation recovery without blocking unrelated channels](t35-bound-isolated-abandoned-recovery.md) | infra | T34 | SQLite/EBS tests prove that an exhausted abandoned claim cannot indefinitely hide independent freshly confirmed channels, while uncertain displaced selections remain safe, provider budgets remain bounded, and recovery survives repeat restart without requiring another webhook to restore unrelated channels. |
 | T36 | [Resolve recovery uncertainty only with sufficient authoritative evidence](t36-guard-recovery-evidence.md) | infra | T35 | Regression tests demonstrate that incomplete recovery responses cannot re-expose displaced rosters, enough authoritative evidence restores only appropriate eligible selections, and unrelated channels, restart safety and original grace remain correct. |
 | T37 | [Keep equal-start full-overlap candidates eligible for later verification](t37-recheck-indeterminate-equal-start.md) | infra | T32, T36 | A full-overlap equal-start candidate remains unselected without permanent supersession and can be reverified on a later relevant event; strictly newer trusted evidence can advance it, while duplicate, terminal and genuinely older identities remain fenced across restart. |
+| T38 | [Preserve observed precedence when journal persistence fails before terminal intake](t38-preserve-prejournal-terminal-precedence.md) | infra | T37 | Signed EBS API regression proves an authoritative newer observation survives terminal intake after a failed journal write, preserving displaced-player high-water, unrelated channels and terminal fencing across duplicate callbacks and restart. |
 
-37 tasks (1 migration, 13 infra, 4 domain, 4 app, 1 wiring, 3 ports, 8 ui, 3 tests), approximately 219 person-hours / 27.4 person-days, including review follow-ups R1–R17. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
+38 tasks (1 migration, 14 infra, 4 domain, 4 app, 1 wiring, 3 ports, 8 ui, 3 tests), approximately 225 person-hours / 28.1 person-days, including review follow-ups R1–R18. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
 
 ## Risks / Hard rules
 
