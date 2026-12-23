@@ -5,12 +5,12 @@ layer: "infra"
 deps: ["T35"]
 blocks: ["T37"]
 acs: ["AC-07b", "AC-11", "AC-12b"]
-files_hint: ["backend/app/integrations/faceit/match_details.py", "backend/app/matches/verification_repository.py", "backend/app/matches/read_repository.py", "backend/app/matches/work_repository.py", "backend/app/matches/scheduler.py", "backend/tests/test_match_details.py", "backend/tests/test_match_acceptance.py", "backend/tests/test_match_verification_repository.py", "backend/tests/test_match_roster_read.py", "docs/features/match-roster-overlay/data-model.md", "docs/features/match-roster-overlay/sad.md", "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md", "docs/features/match-roster-overlay/verification.md"]
+files_hint: ["backend/app/integrations/faceit/match_details.py", "backend/app/matches/verification_repository.py", "backend/app/matches/read_repository.py", "backend/app/matches/work_repository.py", "backend/app/matches/scheduler.py", "backend/tests/test_match_details.py", "backend/tests/test_match_acceptance.py", "backend/tests/test_match_verification_repository.py", "backend/tests/test_match_roster_read.py", "docs/features/match-roster-overlay/data-model.md", "docs/features/match-roster-overlay/sad.md", "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md", "docs/features/match-roster-overlay/verification.md", "backend/app/matches/intake_repository.py", "backend/app/matches/precedence.py", "docs/features/match-roster-overlay/adr/0004-store-canonical-match-and-player-selection-state.md"]
 owner: "Backend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T36 — Resolve recovery uncertainty only with sufficient authoritative evidence
@@ -104,9 +104,9 @@ Retain the recovery state introduced or reconciled in T35. Apply the existing au
 
 ## Checklist
 
-- [ ] Pin a lost confirmed newer result followed on restart by contradictory details with no participants and then partial details; assert the displaced older roster does not reappear.
-- [ ] Make the verification completion/recovery decision depend on sufficient evidence for affected membership and precedence, while preserving immediate invalidation of an actively contradicted roster and T35 isolation guarantees.
-- [ ] Exercise incomplete preparation, contradictory full/partial membership, unsuccessful responses, terminal dispositions and later eligible recovery, including restarts and unaffected channels.
+- [x] Pin a lost confirmed newer result followed on restart by contradictory details with no participants and then partial details; assert the displaced older roster does not reappear.
+- [x] Make the verification completion/recovery decision depend on sufficient evidence for affected membership and precedence, while preserving immediate invalidation of an actively contradicted roster and T35 isolation guarantees.
+- [x] Exercise incomplete preparation, contradictory full/partial membership, unsuccessful responses, terminal dispositions and later eligible recovery, including restarts and unaffected channels.
 
 ## Edge cases
 
@@ -118,6 +118,12 @@ Retain the recovery state introduced or reconciled in T35. Apply the existing au
 
 ## Definition of Done
 
-- [ ] Regression tests demonstrate that incomplete recovery responses cannot re-expose displaced rosters, enough authoritative evidence restores only appropriate eligible selections, and unrelated channels, restart safety and original grace remain correct.
-- [ ] Pin RED regression, GREEN, full relevant backend suite, Ruff and diff check.
-- [ ] Preserve prior ACs and record evidence before commit.
+- [x] Regression tests demonstrate that incomplete recovery responses cannot re-expose displaced rosters, enough authoritative evidence restores only appropriate eligible selections, and unrelated channels, restart safety and original grace remain correct.
+- [x] Pin RED regression, GREEN, full relevant backend suite, Ruff and diff check.
+- [x] Preserve prior ACs and record evidence before commit.
+
+## Evidence
+
+- RED: partial contradictory response and bare terminal notification both restored the displaced old roster.
+- GREEN: 51 focused tests passed. Added recovery-only terminal checks, complete participant/start evidence, persistent unknown disposition across restart, and no terminal roster publication; terminal details retain their terminal classification.
+- GATE: backend pytest 212 passed, 7 opt-in skipped (51.30 s); Ruff and diff check passed. Docker unavailable; real SQLite/EBS integration passed.

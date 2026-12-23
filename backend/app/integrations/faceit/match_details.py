@@ -60,7 +60,14 @@ def parse_match_details(data: object, expected: str) -> MatchDetails:
         return MatchDetails("unsuccessful", reason="match_id_mismatch")
     status = data.get("status")
     if status in ("FINISHED", "CANCELLED", "ABORTED"):
-        return MatchDetails("terminal", reason=status.lower())
+        if data.get("game") != "cs2" or data.get("competition_type") != "matchmaking":
+            return MatchDetails("terminal", reason=status.lower())
+        hints, complete = _membership_hints(data.get("teams"))
+        started_at = data.get("started_at")
+        reliable_start = type(started_at) is int and 0 < started_at <= 9223372036854775807
+        return MatchDetails("terminal", reason=status.lower(),
+                            started_at=started_at if reliable_start else None,
+                            participant_ids=hints, membership_complete=complete)
     if data.get("game") != "cs2" or data.get("competition_type") != "matchmaking":
         return MatchDetails("unsuccessful", reason="unsupported_scope")
     hints, complete = _membership_hints(data.get("teams"))

@@ -58,9 +58,9 @@ def _candidate_state(session: Session, player_id: str, selection: PlayerMatchSel
     ).join(Match, Match.faceit_match_id == MatchVerificationWork.faceit_match_id).where(
         MatchCandidatePlayer.faceit_player_id == player_id,
         Match.lifecycle_state.not_in(TERMINAL_STATES),
-        MatchVerificationWork.work_state.in_(("scheduled", "exhausted")),
+        MatchVerificationWork.work_state.in_(("scheduled", "exhausted", "recovering")),
         or_(MatchVerificationWork.last_outcome.in_(("invalid", "unavailable")),
-            MatchVerificationWork.work_state == "scheduled"),
+            MatchVerificationWork.work_state.in_(("scheduled", "recovering"))),
     )
     if selection is not None:
         query = query.where(

@@ -8,6 +8,7 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.integrations.faceit.match_details import MatchDetails
 from app.integrations.faceit.notifications import DISCOVERY_EVENTS, Notification
 from app.matches.models import (
     Match,
@@ -17,6 +18,7 @@ from app.matches.models import (
 )
 from app.matches.observation import decode_observation
 from app.matches.precedence import apply_precedence, stop_if_superseded
+from app.matches.verification_policy import BACKOFF_MS
 
 TERMINAL_STATES = ("finished", "cancelled", "aborted")
 
@@ -49,31 +51,38 @@ def durable_write(sessions: sessionmaker[Session]) -> Iterator[Session]:
 
 
 def stop_terminal(session: Session, match: Match, work: MatchVerificationWork,
-                  state: str, now_ms: int) -> None:
-    if match.lifecycle_state in TERMINAL_STATES:
+                  state: str, now_ms: int, terminal_outcome: MatchDetails | None = None) -> None:
+    already_terminal = match.lifecycle_state in TERMINAL_STATES
+    if already_terminal and not work.recovery_pending:
         return
-    if (work.work_state == "scheduled" and work.claimed_generation == work.generation
+    if (not already_terminal and work.work_state in ("scheduled", "recovering")
+            and work.claimed_generation == work.generation
             and work.pending_observation is not None):
         try:
             outcome, _ = decode_observation(work.pending_observation)
         except (ValueError, TypeError, KeyError):
             raise MatchWriteFailed() from None
-        if outcome.kind == "eligible":
-            displaced = apply_precedence(session, match.faceit_match_id, outcome)
-            match.gameplay_started_at = max(match.gameplay_started_at or 0, outcome.started_at)
-            for match_id in displaced:
-                stop_if_superseded(session, match_id)
-    match.lifecycle_state = state
-    match.roster_valid = 0
-    match.terminal_observed_at_ms = now_ms
-    match.requires_recheck = 0
+        if outcome.kind in ("eligible", "terminal"):
+            terminal_outcome = outcome
+    if terminal_outcome is not None and (terminal_outcome.kind == "eligible" or (
+            work.recovery_pending and terminal_outcome.kind == "terminal"
+            and terminal_outcome.membership_complete and terminal_outcome.started_at is not None)):
+        displaced = apply_precedence(session, match.faceit_match_id, terminal_outcome)
+        match.gameplay_started_at = max(match.gameplay_started_at or 0, terminal_outcome.started_at)
+        for match_id in displaced:
+            stop_if_superseded(session, match_id)
+        work.recovery_pending = 0
+    if not already_terminal:
+        match.lifecycle_state = state
+        match.roster_valid = 0
+        match.terminal_observed_at_ms = now_ms
+        match.requires_recheck = 0
     work.generation += 1
     work.claimed_generation = None
-    work.next_due_at_ms = None
-    work.work_state = "stopped_terminal"
+    work.next_due_at_ms = now_ms + BACKOFF_MS[-1] if work.recovery_pending else None
+    work.work_state = "recovering" if work.recovery_pending else "stopped_terminal"
     work.last_outcome = "terminal"
     work.pending_observation = None
-    work.recovery_pending = 0
     session.execute(delete(MatchCandidatePlayer).where(
         MatchCandidatePlayer.faceit_match_id == match.faceit_match_id,
     ))

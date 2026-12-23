@@ -71,6 +71,15 @@ def test_match_outcomes(changes, kind):
     assert not result.teams
 
 
+def test_terminal_details_keep_authoritative_membership_without_a_live_roster():
+    result = verify(lambda _: httpx.Response(200, json=details(status="FINISHED")))
+    assert result.kind == "terminal" and not result.teams
+    assert result.membership_complete and result.started_at == 123
+    assert len(result.participant_ids) == 10
+    insufficient = verify(lambda _: httpx.Response(200, json=details(status="FINISHED", teams=None)))
+    assert insufficient.kind == "terminal" and not insufficient.membership_complete
+
+
 @pytest.mark.parametrize("mutation", ["duplicate", "blank", "missing", "size"])
 def test_invalid_roster_is_authoritative_contradiction(mutation):
     data = details()

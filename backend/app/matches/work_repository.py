@@ -30,7 +30,7 @@ class WorkRepository:
             MatchVerificationWork.faceit_match_id, MatchVerificationWork.generation,
             MatchVerificationWork.next_due_at_ms,
         ).where(
-            MatchVerificationWork.work_state == "scheduled",
+            MatchVerificationWork.work_state.in_(("scheduled", "recovering")),
             MatchVerificationWork.claimed_generation.is_(None),
             MatchVerificationWork.next_due_at_ms <= now_ms,
         ).order_by(
@@ -54,7 +54,7 @@ class WorkRepository:
                 MatchVerificationWork.faceit_match_id == match_id,
                 MatchVerificationWork.generation == generation,
                 MatchVerificationWork.claimed_generation.is_(None),
-                MatchVerificationWork.work_state == "scheduled",
+                MatchVerificationWork.work_state.in_(("scheduled", "recovering")),
                 MatchVerificationWork.next_due_at_ms <= now_ms,
             ).values(generation=generation + 1, claimed_generation=generation + 1))
             if changed.rowcount != 1:
@@ -67,8 +67,12 @@ class WorkRepository:
             MatchVerificationWork.faceit_match_id == claim.match_id,
             MatchVerificationWork.generation == claim.generation,
             MatchVerificationWork.claimed_generation == claim.generation,
-            MatchVerificationWork.work_state == "scheduled",
-            Match.lifecycle_state.not_in(TERMINAL_STATES),
+            or_(
+                and_(MatchVerificationWork.work_state == "scheduled",
+                     Match.lifecycle_state.not_in(TERMINAL_STATES)),
+                and_(MatchVerificationWork.work_state == "recovering",
+                     MatchVerificationWork.recovery_pending == 1),
+            ),
         ))
 
     def release_claim(self, claim: WorkClaim, now_ms: int) -> bool:
@@ -86,7 +90,7 @@ class WorkRepository:
         with durable_write(self._sessions) as session:
             overdue = session.scalars(select(MatchVerificationWork).where(
                 or_(
-                    and_(MatchVerificationWork.work_state == "scheduled",
+                    and_(MatchVerificationWork.work_state.in_(("scheduled", "recovering")),
                          or_(MatchVerificationWork.claimed_generation.is_not(None),
                              MatchVerificationWork.next_due_at_ms <= now_ms)),
                     and_(MatchVerificationWork.work_state == "exhausted",
@@ -97,7 +101,7 @@ class WorkRepository:
                 match = session.get(Match, work.faceit_match_id)
                 # Older versions could leave an unknown observation exhausted forever.
                 if work.work_state == "exhausted":
-                    work.work_state = "scheduled"
+                    work.work_state = "recovering"
                     work.next_due_at_ms = now_ms
                 if match.lifecycle_state == "ongoing" and match.roster_valid:
                     match.requires_recheck = 1

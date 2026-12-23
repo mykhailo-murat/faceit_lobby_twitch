@@ -85,7 +85,7 @@ class VerificationRepository:
         try:
             with self._sessions() as session:
                 rows = session.scalars(select(MatchVerificationWork).where(
-                    MatchVerificationWork.work_state == "scheduled",
+                    MatchVerificationWork.work_state.in_(("scheduled", "recovering")),
                     MatchVerificationWork.claimed_generation == MatchVerificationWork.generation,
                     MatchVerificationWork.pending_observation.is_not(None),
                 ))
@@ -124,11 +124,17 @@ class VerificationRepository:
                 return False
             match = session.get(Match, claim.match_id)
             previously_active = match.last_eligible_verified_at_ms is not None
+            emergency = work.work_state == "recovering"
+
+            if match.lifecycle_state in TERMINAL_STATES:
+                stop_terminal(session, match, work, match.lifecycle_state, now_ms,
+                              outcome if outcome.kind == "terminal" else None)
+                return True
 
             if outcome.kind == "terminal":
                 if outcome.reason not in TERMINAL_STATES:
                     raise ValueError("Unsupported terminal result")
-                stop_terminal(session, match, work, outcome.reason, now_ms)
+                stop_terminal(session, match, work, outcome.reason, now_ms, outcome)
                 return True
 
             displaced = set()
@@ -164,12 +170,12 @@ class VerificationRepository:
             work.last_outcome = decision.last_outcome
             work.claimed_generation = None
             work.pending_observation = None
-            if outcome.kind != "unsuccessful":
+            if outcome.kind == "eligible":
                 work.recovery_pending = 0
-            elif work.recovery_pending and decision.work_state == "exhausted":
+            elif work.recovery_pending and (emergency or decision.work_state == "exhausted"):
                 # Normal candidate retries are exhausted. Unresolved recovery is
                 # separate, rate-limited work even without another notification.
-                work.work_state = "scheduled"
+                work.work_state = "recovering"
                 work.next_due_at_ms = now_ms + BACKOFF_MS[-1]
 
             if outcome.kind == "eligible":

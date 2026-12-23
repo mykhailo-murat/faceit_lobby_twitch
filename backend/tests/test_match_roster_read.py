@@ -8,6 +8,7 @@ from test_match_work_repository import work_repository
 
 from app.channels.models import ChannelLink
 from app.integrations.faceit.match_details import MatchDetails, parse_match_details
+from app.integrations.faceit.notifications import normalize_notification
 from app.matches.models import Match, MatchRosterPlayer
 
 sessions = intake_sessions
@@ -82,6 +83,68 @@ def test_abandoned_recovery_does_not_hide_player_with_permanent_candidate_fence(
     work.recover_startup(15103)
     assert roster.read("a", 15103)["roster"] is None
     assert roster.read("b", 15103)["roster"]["faceit_match_id"] == "m"
+
+
+def test_incomplete_recovery_response_cannot_restore_old_selection(sessions):
+    link(sessions, "a", "p1-0")
+    repo = completion(sessions)
+    work = work_repository(sessions)
+    roster = roster_service(sessions)
+    repo.complete(candidate(sessions, "m", 100), eligible("m", 42), 100)
+    candidate(sessions, "lost", 101)
+    work.recover_startup(102)
+
+    incomplete = parse_match_details(details(match_id="lost", teams=None), "lost")
+    assert incomplete.kind == "contradictory" and not incomplete.membership_complete
+    assert repo.complete(work.claim_due(102), incomplete, 102)
+    assert roster.read("a", 102)["roster"] is None
+
+    work.recover_startup(103)
+    preparing = parse_match_details(details(match_id="lost", status="READY", teams=None), "lost")
+    assert repo.complete(work.claim_due(5102), preparing, 5102)
+    assert roster.read("a", 5102)["roster"] is None
+    assert repo.complete(work.claim_due(10102), eligible("lost", 43), 10102)
+    assert roster.read("a", 10102)["roster"]["faceit_match_id"] == "lost"
+
+
+def test_terminal_without_membership_keeps_unknown_precedence_until_evidence(sessions):
+    link(sessions, "a", "p1-0")
+    link(sessions, "b", "p2-0")
+    repo = completion(sessions)
+    work = work_repository(sessions)
+    roster = roster_service(sessions)
+    repo.complete(candidate(sessions, "m", 100), eligible("m", 42), 100)
+    candidate(sessions, "lost", 101)
+    work.recover_startup(102)
+    terminal = normalize_notification({"event": "match_status_finished", "payload": {"id": "lost"}})
+    repository(sessions).accept(terminal, 103)
+    assert roster.read("a", 103)["roster"] is None
+    assert roster.read("b", 103)["roster"] is None
+
+    # Recovery remains read-only for the terminal match; current old match is refreshed normally.
+    assert repo.complete(work.claim_due(15100), eligible("m", 42), 15100)
+    assert repo.complete(work.claim_due(30100), eligible("m", 42), 30100)
+    work.recover_startup(30101)
+    claim = work.claim_due(30103)
+    assert claim.match_id == "lost"
+    insufficient = parse_match_details(details(match_id="lost", status="FINISHED", teams=None), "lost")
+    assert repo.complete(claim, insufficient, 30103)
+    assert roster.read("a", 30103)["roster"] is None
+
+    assert repo.complete(work.claim_due(45100), eligible("m", 42), 45100)
+    assert repo.complete(work.claim_due(60100), eligible("m", 42), 60100)
+    claim = work.claim_due(60103)
+    assert claim.match_id == "lost"
+    terminal_details = details(match_id="lost", status="FINISHED", started_at=43)
+    terminal_details["teams"]["faction2"]["roster"] = [
+        {"player_id": f"other-{i}", "nickname": f"Other {i}"} for i in range(5)
+    ]
+    assert repo.complete(claim, parse_match_details(terminal_details, "lost"), 60103)
+    assert roster.read("a", 60103)["roster"] is None
+    assert roster.read("b", 60103)["roster"]["faceit_match_id"] == "m"
+    with sessions() as session:
+        match = session.get(Match, "lost")
+        assert match.lifecycle_state == "finished" and not match.roster_valid
 
 
 def test_shared_canonical_roster_is_scoped_to_current_link(sessions):
