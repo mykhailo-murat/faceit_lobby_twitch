@@ -18,6 +18,8 @@ from app.matches.models import (
 from app.matches.verification_policy import OBSERVATION_MS, next_verification
 from app.matches.work_repository import WorkClaim, WorkRepository
 
+PendingVerification = tuple[WorkClaim, MatchDetails, int]
+
 
 def _stop_if_superseded(session: Session, match_id: str) -> bool:
     if session.scalar(select(PlayerMatchSelection.faceit_player_id).where(

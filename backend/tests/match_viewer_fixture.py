@@ -18,6 +18,7 @@ from test_match_details import details
 
 from app.channels.settings import ChannelSettings
 from app.main import create_app
+from app.matches.intake_repository import MatchWriteFailed
 from app.matches.settings import MatchSettings
 
 WEBHOOK_TOKEN = "fixture-roster-webhook-secret-not-real"
@@ -34,6 +35,9 @@ def main():
     responses = {}
     calls = 0
     last_provider_wall_ms = 0
+    completion_blocked = False
+    completion_failures = 0
+    original_complete = None
 
     def clock():
         return now if realtime_started is None else now + int((time.monotonic() - realtime_started) * 1000)
@@ -54,9 +58,21 @@ def main():
         provider_transport=httpx.MockTransport(match_provider), match_clock=clock,
     )
 
+    def complete(claim, outcome, observed_at):
+        nonlocal completion_failures
+        if completion_blocked:
+            completion_failures += 1
+            raise MatchWriteFailed()
+        return original_complete(claim, outcome, observed_at)
+
     @app.post("/fixture/control")
     async def control(data: dict):
-        nonlocal now, realtime_started
+        nonlocal now, realtime_started, completion_blocked, original_complete
+        if "block_completion" in data:
+            if original_complete is None:
+                original_complete = app.state.match_scheduler.verification.complete
+                app.state.match_scheduler.verification.complete = complete
+            completion_blocked = data["block_completion"]
         now = data["now"]
         realtime_started = time.monotonic() if data.get("realtime") else None
         match_id = data["match_id"]
@@ -80,6 +96,7 @@ def main():
     @app.get("/fixture/metrics")
     async def metrics():
         return {"calls": calls, "completed": app.state.match_scheduler.completed,
+                "completion_failures": completion_failures,
                 "now": clock(), "wall_ms": time.time_ns() // 1_000_000,
                 "last_provider_wall_ms": last_provider_wall_ms}
 

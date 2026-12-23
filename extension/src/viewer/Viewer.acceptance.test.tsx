@@ -240,7 +240,7 @@ test('real EBS and ten independent desktop/mobile controllers follow roster life
   })
 }, 90_000)
 
-type ViewControl = { prefix?: string; label?: string; invalid?: 'nickname' | 'membership'; realtime?: boolean }
+type ViewControl = { prefix?: string; label?: string; invalid?: 'nickname' | 'membership'; realtime?: boolean; block_completion?: boolean }
 function fixtureDriver(fixture: Fixture) {
   const api = createRosterApi(fixture.origin)
   const channels = createChannelApi(fixture.origin)
@@ -266,7 +266,7 @@ function fixtureDriver(fixture: Fixture) {
   }
   async function metrics() {
     return await fetch(fixture.origin + '/fixture/metrics').then(response => response.json()) as {
-      calls: number; completed: number; now: number; wall_ms: number; last_provider_wall_ms: number
+      calls: number; completed: number; completion_failures: number; now: number; wall_ms: number; last_provider_wall_ms: number
     }
   }
   async function verified(action: () => Promise<unknown>) {
@@ -468,6 +468,45 @@ test('real EBS through both surfaces covers incomplete exhaustion, active invali
     await visibleChoices(afterTerminal, false)
   })
 }, 150_000)
+test('both viewer surfaces expire unpublished grace and hide authoritative invalidation', async () => {
+  await withFixture(async fixture => {
+    const d = fixtureDriver(fixture)
+    await d.link(fixture.owner, 'p1-0')
+    const viewers = bothSurfaces.map(surface => mountViewer(d.api, fixture.viewer, surface))
+    await d.verified(async () => {
+      await d.control('m', 'ONGOING', 1000)
+      await d.notify('m', 'match_object_created')
+    })
+    await visibleChoices(viewers, true)
+    viewers.forEach(session => openTeam(session))
+    await d.control('m', 'UNAVAILABLE', 16000, 42, { block_completion: true })
+    await waitFor(async () => expect((await d.metrics()).completion_failures).toBeGreaterThan(1), { timeout: 10000 })
+    await Promise.all(viewers.map(session => waitFor(() => {
+      expect(within(session.view.container).getByText(/Last confirmed roster is still available/)).toBeTruthy()
+      expect(within(session.view.container).getByRole('list')).toBeTruthy()
+    }, { timeout: 10000 })))
+    await d.control('m', 'UNAVAILABLE', 76000, 42, { block_completion: true })
+    await visibleChoices(viewers, false)
+    const joining = bothSurfaces.map(surface => mountViewer(d.api, fixture.viewer, surface))
+    await Promise.all(joining.map(session => waitFor(() =>
+      expect(within(session.view.container).getByText('FACEIT roster is temporarily unavailable.')).toBeTruthy(),
+      { timeout: 10000 })))
+    await visibleChoices(joining, false)
+
+    await d.verified(() => d.control('m', 'ONGOING', 76001, 42, { block_completion: false }))
+    await visibleChoices([...viewers, ...joining], true)
+    collapsed([...viewers, ...joining])
+    viewers.forEach(session => openTeam(session))
+    const failures = (await d.metrics()).completion_failures
+    await d.control('m', 'ONGOING', 91001, 42, { invalid: 'nickname', block_completion: true })
+    await waitFor(async () => expect((await d.metrics()).completion_failures).toBeGreaterThan(failures), { timeout: 10000 })
+    await visibleChoices([...viewers, ...joining], false)
+    await d.notify('m', 'match_status_finished')
+    await d.control('m', 'FINISHED', 91002, 42, { block_completion: false })
+    await visibleChoices([...viewers, ...joining], false)
+  })
+}, 60_000)
+
 const fullTiming = process.env.MATCH_FULL_UI_TIMING === '1'
 const sleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, Math.max(0, ms)))
 type Timing = { surface: ViewerSurface; ms: number }[]

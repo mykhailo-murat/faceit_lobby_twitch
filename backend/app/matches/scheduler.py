@@ -11,8 +11,11 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.integrations.faceit.match_details import MatchDetails
 from app.matches.intake_repository import MatchCommitUnknown, MatchWriteFailed
 from app.matches.verification_policy import ProviderAdmission
-from app.matches.verification_repository import VerificationRepository
-from app.matches.work_repository import WorkClaim, WorkRepository
+from app.matches.verification_repository import (
+    PendingVerification,
+    VerificationRepository,
+)
+from app.matches.work_repository import WorkRepository
 
 logger = logging.getLogger(__name__)
 
@@ -54,12 +57,17 @@ class MatchScheduler:
         self.monotonic_ms = monotonic_ms
         self.admission = admission if admission is not None else ProviderAdmission()
         self._wake = asyncio.Event()
-        self._pending: tuple[WorkClaim, MatchDetails, int] | None = None
+        self._pending: PendingVerification | None = None
         self._recover_needed = False
         self.provider_starts = 0
         self.completed = 0
         self.storage_failures = 0
         self.last_due_lag_ms = 0
+
+    @property
+    def pending_result(self) -> PendingVerification | None:
+        """Observed result awaiting durable completion, including during retries."""
+        return self._pending
 
     def wake(self) -> None:
         self._wake.set()

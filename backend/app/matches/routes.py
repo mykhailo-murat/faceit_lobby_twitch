@@ -109,6 +109,7 @@ async def get_channel_roster(request: Request, channel_id: str) -> Response:
     def read_snapshot() -> dict:
         return RosterService(state.session_factory).read(
             verified_channel, state.match_clock(), state.match_provider is not None,
+            state.match_scheduler.pending_result if state.match_scheduler is not None else None,
         )
 
     try:

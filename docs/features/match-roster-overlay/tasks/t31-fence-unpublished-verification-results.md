@@ -9,8 +9,8 @@ files_hint: ["backend/app/matches/scheduler.py", "backend/app/matches/read_repos
 owner: "Backend Lead"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T31 — Enforce roster freshness when verification completion writes fail
@@ -72,9 +72,9 @@ Preserve the accepted OpenAPI and events contracts. Update relevant artifacts if
 
 ## Checklist
 
-- [ ] Reproduce the finding through the normal repository or API entry point with a failing regression test.
-- [ ] Implement the correction and make the focused regression tests pass.
-- [ ] Run applicable full backend and frontend regression gates and record evidence.
+- [x] Reproduce the finding through the normal repository or API entry point with a failing regression test.
+- [x] Implement the correction and make the focused regression tests pass.
+- [x] Run applicable full backend and frontend regression gates and record evidence.
 
 ## Edge cases
 
@@ -84,5 +84,11 @@ Preserve the accepted OpenAPI and events contracts. Update relevant artifacts if
 
 ## Definition of Done
 
-- [ ] Readable storage with temporarily failing verification completion writes never exposes a roster beyond the first observed 60-second grace or after authoritative invalidation. Retrying completion preserves original time, unrelated channels remain correct, and recovery/restart behavior is safe.
-- [ ] Focused and applicable full regression gates are green.
+- [x] Readable storage with temporarily failing verification completion writes never exposes a roster beyond the first observed 60-second grace or after authoritative invalidation. Retrying completion preserves original time, unrelated channels remain correct, and recovery/restart behavior is safe.
+- [x] Focused and applicable full regression gates are green.
+
+## Evidence
+
+- RED: five authorized API cases exposed an available or stale roster after completion writes failed (unsuccessful, terminal, preparation, contradiction and membership removal).
+- GREEN: the focused API/repository tests and both-surface loopback EBS acceptance passed. Generation fencing, original grace time, deferred supersession, restart with an abandoned claim, repeated failure and recovery are covered.
+- GATE: 196 backend tests passed, 7 opt-in skipped; 73 frontend tests passed, 3 opt-in skipped. Ruff, ESLint, backend wheel and frontend TypeScript/Vite build passed. Docker daemon unavailable (integration tier NON-red); direct SQLite/EBS integration passed.

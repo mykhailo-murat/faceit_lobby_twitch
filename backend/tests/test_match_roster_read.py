@@ -180,3 +180,47 @@ def test_late_webhook_cannot_restore_disproven_candidate_membership(sessions):
     assert completion(sessions).complete(claim, parse_match_details(data, "m"), 104)
     assert roster_service(sessions).read("unrelated", 104)["state"] == "preparing"
     assert roster_service(sessions).read("actual", 104)["state"] == "no_match"
+
+
+def test_pending_observation_uses_first_failure_and_ignores_obsolete_generation(sessions):
+    link(sessions, "a", "p1-0")
+    repo = completion(sessions)
+    work = work_repository(sessions)
+    roster = roster_service(sessions)
+    initial = candidate(sessions, "m", 100)
+    repo.complete(initial, eligible("m", 42), 101)
+    first = work.claim_due(15101)
+    repo.complete(first, MatchDetails("unsuccessful"), 15102)
+    second = work.claim_due(20102)
+    pending = (second, MatchDetails("unsuccessful"), 20103)
+    grace = roster.read("a", 20104, pending=pending)
+    assert grace["grace_started_at_ms"] == 15102
+    assert grace["grace_remaining_ms"] == 54998
+    assert roster.read("a", 75102, pending=pending)["roster"] is None
+    repo.complete(second, MatchDetails("unsuccessful"), 20103)
+    recovery = work.claim_due(30103)
+    repo.complete(recovery, eligible("m", 42), 30104)
+    assert roster.read("a", 30105, pending=pending)["state"] == "available"
+
+
+def test_pending_eligible_supersession_hides_old_roster_until_commit(sessions):
+    link(sessions, "a", "p1-0")
+    link(sessions, "b", "p2-0")
+    repo = completion(sessions)
+    first = candidate(sessions, "m", 100)
+    repo.complete(first, eligible("m", 42), 101)
+    newer = candidate(sessions, "new", 102)
+    data = details(match_id="new", started_at=43)
+    data["teams"]["faction2"]["roster"] = [
+        {"player_id": f"new-{i}", "nickname": f"New {i}"} for i in range(5)
+    ]
+    result = parse_match_details(data, "new")
+    pending = (newer, result, 103)
+    roster = roster_service(sessions)
+    assert roster.read("a", 103, pending=pending)["roster"] is None
+    assert roster.read("b", 103, pending=pending)["state"] == "available"
+    repo.complete(newer, result, 103)
+    assert roster.read("a", 104, pending=pending)["roster"]["faceit_match_id"] == "new"
+    old = work_repository(sessions).claim_due(15101)
+    old_pending = (old, eligible("m", 44), 15102)
+    assert roster.read("a", 15102, pending=old_pending)["roster"]["faceit_match_id"] == "new"

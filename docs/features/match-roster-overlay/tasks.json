@@ -792,7 +792,8 @@
         "extension/src/viewer/Viewer.acceptance.test.tsx"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t31-fence-unpublished-verification-results.md",
-      "status": "todo"
+      "status": "done",
+      "step": "COMMIT"
     }
   ]
 }

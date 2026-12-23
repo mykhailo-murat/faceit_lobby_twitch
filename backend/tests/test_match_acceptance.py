@@ -5,6 +5,7 @@ import time
 from threading import Event
 
 import httpx
+import pytest
 from fastapi.testclient import TestClient
 from test_channel_acceptance import (
     SETTINGS,
@@ -186,3 +187,124 @@ def test_partially_superseded_match_cannot_reclaim_players_after_restart(tmp_pat
         fixture.now += 15000
         fixture.wait_roster(client, lambda state: state["state"] == "available", "b")
         assert fixture.roster(client)["roster"] is None
+
+
+@pytest.mark.parametrize("status", ["UNAVAILABLE", "FINISHED", "READY", "INVALID", "MEMBERSHIP"])
+def test_unpublished_verification_result_fences_authorized_roster(tmp_path, status, monkeypatch):
+    from app.matches.intake_repository import MatchWriteFailed
+    from app.matches.models import Match
+
+    fixture = MatchFixture(tmp_path)
+    fixture.responses["m"] = details(match_id="m", started_at=42)
+    other = details(match_id="other", started_at=43)
+    for team in other["teams"].values():
+        for player in team["roster"]:
+            player["player_id"] = "other-" + player["player_id"]
+    fixture.responses["other"] = other
+    app = fixture.app()
+    with TestClient(app) as client:
+        fixture.link(client, "a", "p1-0")
+        fixture.link(client, "b", "p2-0")
+        fixture.link(client, "other", "other-p1-0")
+        fixture.notify(client)
+        fixture.notify(client, match_id="other")
+        fixture.wait_roster(client, lambda state: state["state"] == "available")
+        fixture.wait_roster(client, lambda state: state["state"] == "available", "other")
+        scheduler = app.state.match_scheduler
+        original_complete = scheduler.verification.complete
+        blocked = Event()
+        release = Event()
+
+        def fail_completion(claim, outcome, observed_at):
+            if claim.match_id == "m" and not release.is_set():
+                blocked.set()
+                raise MatchWriteFailed()
+            return original_complete(claim, outcome, observed_at)
+
+        monkeypatch.setattr(scheduler.verification, "complete", fail_completion)
+        if status == "UNAVAILABLE":
+            fixture.responses["m"] = 503
+        elif status == "INVALID":
+            fixture.responses["m"] = details(match_id="m", teams={})
+        elif status == "MEMBERSHIP":
+            data = details(match_id="m")
+            data["teams"]["faction1"]["roster"][0]["player_id"] = "replacement"
+            fixture.responses["m"] = data
+        else:
+            fixture.responses["m"] = details(match_id="m", status=status)
+        fixture.now += 15000
+        assert blocked.wait(4)
+        observed_at = fixture.now
+        first = fixture.roster(client)
+        if status == "UNAVAILABLE":
+            assert first["state"] == "temporarily_unavailable"
+            assert first["grace_remaining_ms"] == 60000
+            assert first["grace_started_at_ms"] == observed_at
+            fixture.now = observed_at + 59999
+            assert fixture.roster(client)["grace_remaining_ms"] == 1
+            fixture.now += 1
+            assert fixture.roster(client)["roster"] is None
+            assert fixture.roster(client, "b")["roster"] is None
+            assert fixture.roster(client, "other")["state"] == "available"
+            release.set()
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline:
+                with app.state.session_factory() as session:
+                    if session.get(Match, "m").first_failure_at_ms is not None:
+                        assert session.get(Match, "m").first_failure_at_ms == observed_at
+                        break
+                time.sleep(0.025)
+            else:
+                raise AssertionError("Original failure time was not persisted")
+            assert fixture.roster(client)["roster"] is None
+            fixture.responses["m"] = details(match_id="m")
+            fixture.now += 30000
+            fixture.wait_roster(client, lambda state: state["state"] == "available")
+        else:
+            assert first["roster"] is None
+            assert first["state"] == ("no_match" if status == "FINISHED" else "invalid_roster")
+            if status == "MEMBERSHIP":
+                assert fixture.roster(client, "b")["state"] == "available"
+            else:
+                assert fixture.roster(client, "b")["roster"] is None
+            assert fixture.roster(client, "other")["state"] == "available"
+            if status == "FINISHED":
+                fixture.notify(client, "match_status_finished")
+            release.set()
+            fixture.now += 1
+            assert fixture.roster(client)["roster"] is None
+    if status == "FINISHED":
+        with TestClient(fixture.app()) as client:
+            assert fixture.roster(client)["roster"] is None
+
+
+def test_abandoned_unpublished_terminal_is_hidden_on_restart_until_rechecked(tmp_path, monkeypatch):
+    from app.matches.intake_repository import MatchCommitUnknown
+
+    fixture = MatchFixture(tmp_path)
+    fixture.responses["m"] = details(match_id="m")
+    app = fixture.app()
+    with TestClient(app) as client:
+        fixture.link(client, "a", "p1-0")
+        fixture.notify(client)
+        fixture.wait_roster(client, lambda state: state["state"] == "available")
+        blocked = Event()
+
+        def fail_completion(*_):
+            blocked.set()
+            raise MatchCommitUnknown()
+
+        monkeypatch.setattr(app.state.match_scheduler.verification, "complete", fail_completion)
+        fixture.responses["m"] = details(match_id="m", status="FINISHED")
+        fixture.now += 15000
+        assert blocked.wait(4)
+        assert fixture.roster(client)["state"] == "no_match"
+
+    fixture.delayed = "m"
+    with TestClient(fixture.app()) as client:
+        assert fixture.entered.wait(4)
+        try:
+            assert fixture.roster(client)["roster"] is None
+        finally:
+            fixture.release.set()
+        fixture.wait_roster(client, lambda state: state["state"] == "no_match")

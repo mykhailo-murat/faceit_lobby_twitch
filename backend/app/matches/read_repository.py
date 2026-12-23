@@ -16,6 +16,8 @@ from app.matches.models import (
     SupersededPlayerMatch,
 )
 from app.matches.verification_policy import GRACE_MS
+from app.matches.verification_repository import PendingVerification
+from app.matches.work_repository import WorkRepository
 
 
 def hidden(state: str) -> dict:
@@ -90,7 +92,8 @@ class RosterReadRepository:
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self._sessions = sessions
 
-    def snapshot(self, channel_id: str, now_ms: int, provider_available: bool) -> dict:
+    def snapshot(self, channel_id: str, now_ms: int, provider_available: bool,
+                 pending: PendingVerification | None = None) -> dict:
         with self._sessions() as session:
             session.execute(text("BEGIN"))
             link = session.get(ChannelLink, channel_id)
@@ -101,6 +104,30 @@ class RosterReadRepository:
             if selection is not None:
                 match = session.get(Match, selection.latest_faceit_match_id)
                 if match is not None and match.lifecycle_state not in TERMINAL_STATES:
+                    first_failure = match.first_failure_at_ms
+                    if pending is not None:
+                        claim, result, observed_at = pending
+                        member = any(player.player_id == player_id
+                                     for team in result.teams for player in team.players)
+                        # Reconcile against the same snapshot as the channel link and roster.
+                        # A completed, terminal or abandoned generation cannot affect reads.
+                        if (claim.match_id == match.faceit_match_id
+                                and WorkRepository.current_claim(session, claim) is not None):
+                            if result.kind == "terminal":
+                                return hidden(_candidate_state(session, player_id, selection))
+                            if result.kind in ("contradictory", "preparing"):
+                                return hidden("invalid_roster")
+                            if result.kind == "eligible" and not member:
+                                return hidden("invalid_roster")
+                            if result.kind == "unsuccessful" and first_failure is None:
+                                first_failure = observed_at
+                        elif (claim.match_id != match.faceit_match_id
+                              and result.kind == "eligible" and member
+                              and result.started_at is not None
+                              and result.started_at > selection.latest_started_at
+                              and session.get(SupersededPlayerMatch, (claim.match_id, player_id)) is None
+                              and WorkRepository.current_claim(session, claim) is not None):
+                            return hidden("temporarily_unavailable")
                     if match.requires_recheck:
                         return hidden("temporarily_unavailable")
                     if not match.roster_valid or match.lifecycle_state != "ongoing":
@@ -111,8 +138,8 @@ class RosterReadRepository:
                         return hidden("invalid_roster")
 
                     remaining = None
-                    if match.first_failure_at_ms is not None:
-                        remaining = min(GRACE_MS, match.first_failure_at_ms + GRACE_MS - now_ms)
+                    if first_failure is not None:
+                        remaining = min(GRACE_MS, first_failure + GRACE_MS - now_ms)
                         if remaining <= 0:
                             return hidden("temporarily_unavailable")
                     elif not provider_available:
@@ -125,7 +152,7 @@ class RosterReadRepository:
                     return {
                         "state": "temporarily_unavailable", "roster": roster,
                         "grace_remaining_ms": remaining,
-                        "grace_started_at_ms": match.first_failure_at_ms,
+                        "grace_started_at_ms": first_failure,
                     }
 
             state = _candidate_state(session, player_id, selection)
