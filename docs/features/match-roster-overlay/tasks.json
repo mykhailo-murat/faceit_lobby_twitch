@@ -709,10 +709,15 @@
         "backend/tests/match_viewer_fixture.py",
         "extension/src/viewer/Viewer.acceptance.test.tsx",
         "backend/tests/test_match_performance.py",
-        "docs/features/match-roster-overlay/verification.md"
+        "docs/features/match-roster-overlay/verification.md",
+        "backend/tests/channel_ui_fixture.py",
+        "extension/src/viewer/useRosterController.ts",
+        "extension/src/viewer/useRosterController.test.tsx",
+        "docs/features/match-roster-overlay/adr/0002-poll-channel-roster-state-every-three-seconds.md",
+        "docs/features/match-roster-overlay/screens.md"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t28-complete-local-viewer-acceptance.md",
-      "status": "todo"
+      "status": "done"
     },
     {
       "id": "T29",

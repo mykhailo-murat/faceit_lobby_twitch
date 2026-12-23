@@ -5,12 +5,12 @@ layer: "tests"
 deps: ["T21", "T22", "T23", "T24", "T26", "T27"]
 blocks: []
 acs: ["AC-02", "AC-04", "AC-06", "AC-07", "AC-07b", "AC-08", "AC-09", "AC-11", "AC-12b", "AC-13"]
-files_hint: ["backend/tests/match_viewer_fixture.py", "extension/src/viewer/Viewer.acceptance.test.tsx", "backend/tests/test_match_performance.py", "docs/features/match-roster-overlay/verification.md"]
+files_hint: ["backend/tests/match_viewer_fixture.py", "extension/src/viewer/Viewer.acceptance.test.tsx", "backend/tests/test_match_performance.py", "docs/features/match-roster-overlay/verification.md", "backend/tests/channel_ui_fixture.py", "extension/src/viewer/useRosterController.ts", "extension/src/viewer/useRosterController.test.tsx", "docs/features/match-roster-overlay/adr/0002-poll-channel-roster-state-every-three-seconds.md", "docs/features/match-roster-overlay/screens.md"]
 owner: "Tech Lead"
 estimate: "8h"
 context_budget: "L"   # justified: integrated acceptance spans both viewer modes and multiple lifecycle branches
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T28 — Complete planned local viewer integration and timing evidence

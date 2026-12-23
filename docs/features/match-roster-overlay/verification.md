@@ -40,7 +40,7 @@ During integrated verification, additional regression tests first failed for a t
 | NF-06 freshness | Exact injected-clock first failure +60,000 ms and browser deadline tests, integrated provider interruption and recovery | No extension beyond original deadline | Positive grace at 60,000 and 1 ms, hidden at zero; repeated failure does not extend grace. Browser's unresolved EBS read clears at three seconds; local deadline hides without waiting for another read. |
 | NF-08 roster accuracy | Deterministic acceptance and boundary coverage exercised across the backend/frontend integration suites | All executed assertions pass | Passed for executed assertions, including scoped identity, team sizes/order, high-water, terminal and link changes. |
 
-The integrated UI timing samples measure DOM state through actual local HTTP and poll intervals. Host rendering and touch behavior still require a real Twitch client. The larger repeated NF-01/NF-03/NF-08 transition cohorts, the paced interaction repetitions from NF-02, the full real-time NF-06 outage cohort and the combined three-minute interactive NF-07 UI run remain scheduled acceptance evidence. The current measurements establish the local scenarios above and do not yet establish the complete extended workload.
+The integrated UI timing samples measure DOM state through actual local HTTP and poll intervals. Host rendering and touch behavior still require a real Twitch client. The initial implementation measurements above established representative local scenarios. The review follow-up T28 below records the extended paced viewer workloads separately.
 
 ### Reproduce local timing evidence
 
@@ -67,7 +67,7 @@ No hosted or live credentials were used for implementation verification. The fol
 | Live lifecycle | Two pre-enrolled linked real profiles play supported CS2 matchmaking. Capture authenticated lifecycle deliveries and actual preparation/ongoing/terminal detail states without exposing credentials. Confirm correct ordered complete player rosters and terminal clearing. | Backend Lead |
 | Desktop host | Actual video overlay transparency, edge hit zones, contiguous hover, width relative to the video, independent viewers, native highlight and hide/reopen callbacks. | Frontend Lead |
 | Mobile host | Hosted Twitch mobile chat/extension area, both selectors, touch targets, one expanded list, dismiss/switch, independent contexts, host close/reopen and accessibility. | Frontend Lead |
-| Gameplay-start latency and extended workloads | Measure real gameplay-start-to-visibility and eligible-evidence-to-display timestamps; agree the first bound with the owner; execute remaining extended local timing cohorts and capture hosted evidence. | Tech Lead / Product Owner |
+| Gameplay-start latency | Measure real gameplay-start-to-visibility and eligible-evidence-to-display timestamps. Agree the first bound with the owner and capture hosted evidence. | Tech Lead / Product Owner |
 | Security and capacity | Independent security review of webhook authentication, request limits, token scopes, logging, quota and roster privacy; confirm upstream quota with approved enrollment and deployment. | Security Lead / Tech Lead |
 
 Historical team statistics are planned under roadmap step 5. This implementation follows the approved roster-only scope of step 4. Review the committed implementation through the independent review skill before further release work.
@@ -83,3 +83,33 @@ After correction the focused channel test measured read/save/replace/unlink p95 
 Run `node extension/tests/desktop-geometry.mjs` using the installed Chrome/Edge or a Chromium path via the CHROME_PATH environment variable. The test launches an isolated headless profile and loopback Vite server with synthetic host/roster data, then drives the actual viewer entry with mouse movement and browser hit testing. The original code failed when the transparent strip above the icon received pointer input. After moving hit regions onto the visible trigger and panel, both source teams passed contiguous hover, transparent video pass-through and exit closure checks at an 800 × 600 viewport.
 
 T26 extended the same Chromium test to four viewport widths. At 320, 480, 800 and 1,280 CSS px, measured outer panel widths were respectively 64, 96, 160 and 256 CSS px (20% each); the opposite trigger remained visible. Before removing the minimum, the narrowest case failed at 160 CSS px.
+
+## Review follow-up T28 — expanded local acceptance
+
+The expanded deterministic real-EBS journey passed in 44.6 seconds. Both mounted surfaces exercised ordinary preparation, four unsuccessful incomplete-candidate verifications and temporary status, relevant-notification recovery, fresh mid-match entry, mounted cross-channel denial and fresh authorization recovery, viewer mutation denial, active-to-preparation and active-to-contradictory invalidation, bounded grace, actual stalled HTTP response and later authorized recovery, active-to-active supersession, late and terminal old-match events, canceled preview and ambiguous committed configuration reconciliation, same-player channels, nonparticipant isolation, and fresh terminal entry. Existing focused tests pin deterministic boundaries, including durable candidate membership across migration 0006 and interruption identity across viewer closure.
+
+The timed loads use independent disposable EBS processes and databases, synthetic credentials with a fixture-only extended expiry, real three-second browser controller polling and actual monotonic elapsed time. Reproduce the extended loads individually from the repository root:
+
+```powershell
+$env:MATCH_FULL_UI_TIMING = "1"
+npm --prefix extension run test -- src/viewer/Viewer.acceptance.test.tsx -t "paced lifecycle" --disableConsoleIntercept
+npm --prefix extension run test -- src/viewer/Viewer.acceptance.test.tsx -t "paced interactive" --disableConsoleIntercept
+npm --prefix extension run test -- src/viewer/Viewer.acceptance.test.tsx -t "paced freshness" --disableConsoleIntercept
+Remove-Item Env:MATCH_FULL_UI_TIMING
+```
+
+The three-minute ten-viewer interactive cohort passed: 613 decoded reads, zero errors, p95 read 35.6 ms (max 104.0 ms), and zero viewer-induced provider calls. Thirty paced cycles per surface measured desktop hover p95/max 20.2/26.0 ms, desktop exit 4.6/5.9 ms, mobile tap 15.9/16.1 ms and dismissal 5.9/8.0 ms.
+
+The first two real-time NF-06 expiry trials exposed DOM removal after 60,144 ms and 60,128 ms, even with correct server interruption timing. The controller now reserves the existing 500 ms UI response budget before its conservative local deadline; the server still enforces the original fixed 60 seconds. Deterministic controller tests pin the tighter cutoff and keep new-interval recovery and same-interval deadline fencing intact. The corrected controller passed all four real 90-second NF-06 outage cohorts in 377.9 seconds. With one real stalled read in the first cohort, the other views removed their rosters at 59,487–59,604 ms and the stalled viewer cleared at 8,743 ms. Recovery before expiry maintained eligible presentation. In the recovery-after-expiry cohort, all ten viewers cleared at 59,497–59,664 ms and restored collapsed choices after fresh confirmation. Terminal invalidation at approximately 20 seconds cleared every view by 21,284 ms from the original failure. No measured expiry exceeded 60,000 ms after the render-budget correction.
+
+The ten-minute lifecycle cohort completed 20 candidate-to-eligible, 20 accepted terminal and 20 measured link changes across ten visible desktop/mobile sessions. It exercised known eligible replacement, unlink, unrelated replacement, shared-player and nonparticipant observation, source-order/linked-player assertions, and obsolete receipts. All assertions passed, with 2,000 reads over 600.0 seconds and zero read errors. The injected provider-response delay for 20 eligible confirmations had p95 11.0 ms.
+
+| Measurement | n per surface | Desktop p50 / p95 / max | Mobile p50 / p95 / max | Target |
+|---|---:|---|---|---|
+| NF-01 eligible choices | 50 | 751.7 / 2,965.8 / 3,011.0 ms | 745.9 / 1,251.2 / 2,960.3 ms | p95 ≤ 10 s |
+| NF-03 terminal clear | 50 | 2,935.9 / 2,965.3 / 2,966.4 ms | 2,942.8 / 2,977.1 / 2,981.1 ms | p95 ≤ 10 s |
+| NF-03 effective link change | 50 | 2,880.0 / 3,028.2 / 3,038.8 ms | 2,881.8 / 3,030.9 / 3,053.1 ms | p95 ≤ 10 s |
+
+The timed transition measurements begin immediately before the controlled provider/owner/terminal request, providing conservative end-to-end elapsed times including local HTTP acceptance. NF-08 correctness assertions passed at every lifecycle transition. NF-06 and the extended local cohorts have passed. Actual hosted Twitch acceptance and real-player FACEIT evidence remain open as listed above. The routine backend regression gate passed with 186 passed and 7 opt-in skipped. For the final backend gate, temporary SQLite files used a disposable directory on the repository drive because the Windows system temp volume had previously shown intermittent >1 s I/O stalls. The test workload and 500 ms threshold were unchanged.
+
+Final routine regression gate after T28: 186 backend tests passed (7 opt-in skips), 72 frontend tests passed (3 opt-in timing cohorts excluded from the routine tier and run explicitly above), Ruff and ESLint passed, TypeScript/Vite emitted all three production HTML entries, and headless Chromium confirmed both hover regions and 20% panel width at all four viewport sizes. Docker daemon unavailable under the auto integration policy. Real loopback EBS/SQLite integration ran directly.

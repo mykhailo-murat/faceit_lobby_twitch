@@ -79,7 +79,7 @@ test('host visibility and changed token fence generations and reset selection', 
   controller.dispose()
 })
 
-test('grace deadline is measured from request start, cannot extend, and clears on timer', async () => {
+test('grace deadline reserves render time, cannot extend, and clears on the earlier timer', async () => {
   vi.useFakeTimers()
   const read = vi.fn<Api.RosterApi['read']>().mockResolvedValueOnce(grace(5000))
     .mockResolvedValue(grace(60000))
@@ -89,7 +89,7 @@ test('grace deadline is measured from request start, cannot extend, and clears o
   const revision = state().revision
   await vi.advanceTimersByTimeAsync(3000)
   expect(state().revision).toBe(revision)
-  await vi.advanceTimersByTimeAsync(1999)
+  await vi.advanceTimersByTimeAsync(1499)
   expect(state().snapshot?.roster).not.toBeNull()
   await vi.advanceTimersByTimeAsync(1)
   expect(state().snapshot).toEqual({ state: 'temporarily_unavailable', roster: null, grace_remaining_ms: null })
@@ -193,5 +193,17 @@ test('a failed read cannot extend the same interruption but a new interruption r
   expect(state().snapshot?.roster).toBeNull()
   await vi.advanceTimersByTimeAsync(3000)
   expect(state().snapshot?.roster?.faceit_match_id).toBe('m')
+  controller.dispose()
+})
+
+
+test('grace shorter than the render budget hides without scheduling a late roster', async () => {
+  vi.useFakeTimers()
+  const read = vi.fn<Api.RosterApi['read']>().mockResolvedValue(grace(500))
+  const { controller, state } = setup({ read })
+  controller.updateHost(host)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(state().snapshot?.roster).toBeNull()
+  expect(state().snapshot?.state).toBe('temporarily_unavailable')
   controller.dispose()
 })

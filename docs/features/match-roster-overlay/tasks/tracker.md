@@ -33,7 +33,7 @@
 | T25 | [Limit desktop roster hit regions to actual controls](t25-correct-desktop-hover-hit-regions.md) | ui | Frontend Lead | 4h | T29 | done | COMMIT |
 | T26 | [Preserve roster panel width on constrained desktop video](t26-preserve-desktop-panel-width.md) | ui | Frontend Lead | 2h | T25 | done | COMMIT |
 | T27 | [Reconcile distinct provider grace interruptions across viewer closure](t27-reconcile-distinct-grace-interruptions.md) | ui | Frontend Lead | 5h | T29 | done | COMMIT |
-| T28 | [Complete planned local viewer integration and timing evidence](t28-complete-local-viewer-acceptance.md) | tests | Tech Lead | 8h | T21, T22, T23, T24, T26, T27 | todo | — |
+| T28 | [Complete planned local viewer integration and timing evidence](t28-complete-local-viewer-acceptance.md) | tests | Tech Lead | 8h | T21, T22, T23, T24, T26, T27 | done | COMMIT |
 | T29 | [Diagnose and restore concurrent channel configuration latency gate](t29-restore-channel-concurrent-latency-gate.md) | infra | Backend Lead | 5h | T20 | done | COMMIT |
 
 **Total:** 29 tasks, 170 person-hours (~21.3 person-days), including 39 hours of review follow-up estimates.

@@ -5,6 +5,8 @@ import type { AuthorizationContext } from '../shared/twitchAuthorization'
 
 const POLL_MS = 3000
 const DEADLINE_MS = 3000
+// Allow the specified 500 ms UI response budget before the hard provider grace deadline.
+const GRACE_RENDER_BUDGET_MS = 500
 type Timer = ReturnType<typeof setTimeout>
 type Status = 'pending' | 'ready' | 'hidden' | 'invalid_authorization' | 'denied' | 'read_error' | 'rate_limited'
 
@@ -155,7 +157,7 @@ export class RosterController {
       this.grace = undefined
     } else if (snapshot.roster && snapshot.grace_remaining_ms !== null) {
       const key = JSON.stringify([this.channel, identity(snapshot), snapshot.grace_started_at_ms])
-      const inferred = flight.startedAt + snapshot.grace_remaining_ms
+      const inferred = flight.startedAt + snapshot.grace_remaining_ms - GRACE_RENDER_BUDGET_MS
       const deadline = this.grace?.key === key ? Math.min(this.grace.deadline, inferred) : inferred
       this.grace = { key, deadline }
       if (deadline <= this.now()) {
