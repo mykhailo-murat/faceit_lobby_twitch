@@ -15,6 +15,8 @@ from app.matches.models import (
     MatchEventReceipt,
     MatchVerificationWork,
 )
+from app.matches.observation import decode_observation
+from app.matches.precedence import apply_precedence, stop_if_superseded
 
 TERMINAL_STATES = ("finished", "cancelled", "aborted")
 
@@ -50,6 +52,17 @@ def stop_terminal(session: Session, match: Match, work: MatchVerificationWork,
                   state: str, now_ms: int) -> None:
     if match.lifecycle_state in TERMINAL_STATES:
         return
+    if (work.work_state == "scheduled" and work.claimed_generation == work.generation
+            and work.pending_observation is not None):
+        try:
+            outcome, _ = decode_observation(work.pending_observation)
+        except (ValueError, TypeError, KeyError):
+            raise MatchWriteFailed() from None
+        if outcome.kind == "eligible":
+            displaced = apply_precedence(session, match.faceit_match_id, outcome)
+            match.gameplay_started_at = max(match.gameplay_started_at or 0, outcome.started_at)
+            for match_id in displaced:
+                stop_if_superseded(session, match_id)
     match.lifecycle_state = state
     match.roster_valid = 0
     match.terminal_observed_at_ms = now_ms

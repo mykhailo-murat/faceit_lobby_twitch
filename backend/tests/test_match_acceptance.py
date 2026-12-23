@@ -425,3 +425,49 @@ def test_unpublished_newer_match_cannot_restore_old_on_restart(
             fixture.notify(client, "match_status_finished", "new")
         assert fixture.roster(client)["roster"] is None
         assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
+
+
+def test_terminal_callback_preserves_journaled_newer_match_precedence(tmp_path, monkeypatch):
+    from app.matches.intake_repository import MatchWriteFailed
+
+    fixture = MatchFixture(tmp_path)
+    fixture.responses["m"] = details(match_id="m", started_at=42)
+    newer = details(match_id="new", started_at=43)
+    newer["teams"]["faction2"]["roster"] = [
+        {"player_id": f"new-{i}", "nickname": f"New {i}"} for i in range(5)
+    ]
+    fixture.responses["new"] = newer
+    app = fixture.app()
+    blocked = Event()
+    with TestClient(app) as client:
+        fixture.link(client, "a", "p1-0")
+        fixture.link(client, "b", "p2-0")
+        fixture.notify(client)
+        fixture.wait_roster(client, lambda state: state["state"] == "available")
+        scheduler = app.state.match_scheduler
+        original_complete = scheduler.verification.complete
+
+        def fail_completion(claim, outcome, observed_at, *args):
+            if claim.match_id == "new":
+                blocked.set()
+                raise MatchWriteFailed()
+            return original_complete(claim, outcome, observed_at, *args)
+
+        monkeypatch.setattr(scheduler.verification, "complete", fail_completion)
+        fixture.notify(client, match_id="new")
+        assert blocked.wait(4)
+        assert fixture.roster(client)["roster"] is None
+        assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
+
+        fixture.notify(client, "match_status_finished", "new")
+        fixture.notify(client, "match_status_finished", "new")
+        assert fixture.roster(client)["roster"] is None
+        assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
+
+    fixture.responses["m"] = details(match_id="m", started_at=44)
+    fixture.now += 15000
+    with TestClient(fixture.app()) as client:
+        assert fixture.roster(client)["roster"] is None
+        fixture.wait_roster(client, lambda state: state["state"] == "available", "b")
+        assert fixture.roster(client)["roster"] is None
+        assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"

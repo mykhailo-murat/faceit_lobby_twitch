@@ -878,10 +878,13 @@
         "docs/features/match-roster-overlay/data-model.md",
         "docs/features/match-roster-overlay/sad.md",
         "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md",
-        "docs/features/match-roster-overlay/verification.md"
+        "docs/features/match-roster-overlay/verification.md",
+        "backend/app/matches/precedence.py",
+        "backend/app/matches/observation.py"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t34-preserve-precedence-terminal-journal.md",
-      "status": "todo"
+      "status": "done",
+      "step": "COMMIT"
     },
     {
       "id": "T35",

@@ -5,12 +5,12 @@ layer: "infra"
 deps: ["T33"]
 blocks: ["T35"]
 acs: ["AC-07", "AC-07b", "AC-12b"]
-files_hint: ["backend/app/matches/intake_repository.py", "backend/app/matches/verification_repository.py", "backend/app/matches/read_repository.py", "backend/app/matches/scheduler.py", "backend/tests/test_match_acceptance.py", "backend/tests/test_match_intake_repository.py", "backend/tests/test_match_verification_repository.py", "docs/features/match-roster-overlay/data-model.md", "docs/features/match-roster-overlay/sad.md", "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md", "docs/features/match-roster-overlay/verification.md"]
+files_hint: ["backend/app/matches/intake_repository.py", "backend/app/matches/verification_repository.py", "backend/app/matches/read_repository.py", "backend/app/matches/scheduler.py", "backend/tests/test_match_acceptance.py", "backend/tests/test_match_intake_repository.py", "backend/tests/test_match_verification_repository.py", "docs/features/match-roster-overlay/data-model.md", "docs/features/match-roster-overlay/sad.md", "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md", "docs/features/match-roster-overlay/verification.md", "backend/app/matches/precedence.py", "backend/app/matches/observation.py"]
 owner: "Backend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T34 — Preserve confirmed player precedence during terminal journal races
@@ -104,9 +104,9 @@ Use existing `player_match_selections`, `superseded_player_matches`, and the cur
 
 ## Checklist
 
-- [ ] Add a failing API acceptance regression with m=start42, new=start43 sharing player A only; pause/fail publication after journal commit, accept a terminal callback for new, and read both channels before and after restart.
-- [ ] Update intake/verification repositories so an already-authoritative, current-generation observation contributes to high-water exactly once before terminal disposition; prevent stale, duplicate, untrusted or rejected claims from altering selection.
-- [ ] Exercise durable acknowledged terminal behavior, commit failure/retry, duplicate terminal callback, stale generation, and teardown/restart; update data-model/SAD/ADR and evidence where relevant.
+- [x] Add a failing API acceptance regression with m=start42, new=start43 sharing player A only; pause/fail publication after journal commit, accept a terminal callback for new, and read both channels before and after restart.
+- [x] Update intake/verification repositories so an already-authoritative, current-generation observation contributes to high-water exactly once before terminal disposition; prevent stale, duplicate, untrusted or rejected claims from altering selection.
+- [x] Exercise durable acknowledged terminal behavior, commit failure/retry, duplicate terminal callback, stale generation, and teardown/restart; update data-model/SAD/ADR and evidence where relevant.
 
 ## Edge cases
 
@@ -118,6 +118,12 @@ Use existing `player_match_selections`, `superseded_player_matches`, and the cur
 
 ## Definition of Done
 
-- [ ] A real EBS regression proves that terminal intake during failed publication preserves all confirmed supersession, never publishes the terminal match, preserves unrelated channels and remains correct across duplicate delivery and restart.
-- [ ] Pin RED regression, GREEN, full relevant backend suite, Ruff and diff check.
-- [ ] Preserve prior ACs and record evidence before commit.
+- [x] A real EBS regression proves that terminal intake during failed publication preserves all confirmed supersession, never publishes the terminal match, preserves unrelated channels and remains correct across duplicate delivery and restart.
+- [x] Pin RED regression, GREEN, full relevant backend suite, Ruff and diff check.
+- [x] Preserve prior ACs and record evidence before commit.
+
+## Evidence
+
+- RED: the authorized read returned match m after the newer match terminal callback instead of no roster.
+- GREEN: 29 focused tests passed; the API regression covers journal publication failure, duplicate terminal callback, unrelated player and restart with a revised old start.
+- GATE: backend pytest 205 passed, 7 opt-in skipped (54.16 s); Ruff and diff check passed. Docker unavailable; real SQLite/EBS integration passed.
