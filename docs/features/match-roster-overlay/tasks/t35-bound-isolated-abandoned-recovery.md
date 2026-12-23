@@ -9,8 +9,8 @@ files_hint: ["backend/app/matches/models.py", "backend/app/matches/scheduler.py"
 owner: "Backend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T35 — Bound abandoned observation recovery without blocking unrelated channels
@@ -56,6 +56,10 @@ Approved finding [R15](../_review/review-2026-12-23-r3.md). The current global r
 > — `data-model.md §Entities, Match verification work, verbatim` · [source](../data-model.md)
 
 The approved review finding governs the correction; reconcile existing recovery documentation with the ACs. Read the [full SAD](../sad.md), [data model](../data-model.md), [ADR 0005](../adr/0005-schedule-bounded-match-verification-in-ebs.md) and [test plan](../test-plan.md) if a slice is insufficient.
+
+## Owner decision
+
+If an observation is entirely lost and the provider remains unavailable forever, restore rosters only where durable evidence proves independence. Keep otherwise uncertain rosters hidden and recheck the known match at a bounded emergency cadence. Ordinary verification exhaustion does not terminate emergency reconciliation.
 
 ## Data delta
 
@@ -104,9 +108,9 @@ Reconcile the semantics and lifecycle of `recovery_pending` and any per-match or
 
 ## Checklist
 
-- [ ] Reproduce a lost candidate journal, four unsuccessful tries/exhaustion, no further webhook, and a fresh eligible verification for an unrelated active match; assert that unrelated roster is recoverable and a potentially displaced roster cannot reappear without sufficient evidence.
-- [ ] Implement and document a recoverable, bounded or safely scoped uncertainty policy in the scheduler, work/verification/read repositories, retaining provider admission, no viewer-triggered calls, candidate retry limits and original grace.
-- [ ] Add deterministic fake-clock and real SQLite/EBS coverage of exhausted recovery, repeated restarts, provider failure/recovery, independent channels, later legitimate notifications, and any persisted migration behavior.
+- [x] Reproduce a lost candidate journal, four unsuccessful tries/exhaustion, no further webhook, and a fresh eligible verification for an unrelated active match; assert that unrelated roster is recoverable and a potentially displaced roster cannot reappear without sufficient evidence.
+- [x] Implement and document a recoverable, bounded or safely scoped uncertainty policy in the scheduler, work/verification/read repositories, retaining provider admission, no viewer-triggered calls, candidate retry limits and original grace.
+- [x] Add deterministic fake-clock and real SQLite/EBS coverage of exhausted recovery, repeated restarts, provider failure/recovery, independent channels, later legitimate notifications, and any persisted migration behavior.
 
 ## Edge cases
 
@@ -118,6 +122,12 @@ Reconcile the semantics and lifecycle of `recovery_pending` and any per-match or
 
 ## Definition of Done
 
-- [ ] SQLite/EBS tests prove that an exhausted abandoned claim cannot indefinitely hide independent freshly confirmed channels, while uncertain displaced selections remain safe, provider budgets remain bounded, and recovery survives repeat restart without requiring another webhook to restore unrelated channels.
-- [ ] Pin RED regression, GREEN, full relevant backend suite, Ruff and diff check.
-- [ ] Preserve prior ACs and record evidence before commit.
+- [x] SQLite/EBS tests prove that an exhausted abandoned claim cannot indefinitely hide independent freshly confirmed channels, while uncertain displaced selections remain safe, provider budgets remain bounded, and recovery survives repeat restart without requiring another webhook to restore unrelated channels.
+- [x] Pin RED regression, GREEN, full relevant backend suite, Ruff and diff check.
+- [x] Preserve prior ACs and record evidence before commit.
+
+## Evidence
+
+- RED: exhausted recovery returned no due claim; an independently fenced player's read returned no roster.
+- GREEN: 45 focused repository/scheduler/API tests passed; the additional real EBS regression verified four failed attempts then recovery without a new notification. Legacy exhausted work resumes on startup.
+- GATE: backend pytest 209 passed, 7 opt-in skipped (46.93 s); Ruff and diff check passed. Docker unavailable; real SQLite/EBS integration passed.

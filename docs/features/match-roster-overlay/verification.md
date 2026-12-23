@@ -133,3 +133,7 @@ Final routine gates after T33: backend pytest 204 passed, 7 opt-in skipped (39.1
 ## Review follow-up T34 — terminal journal race
 
 The signed API regression first returned the old match after a terminal callback discarded a journaled newer eligible result. Terminal intake now applies the durable observation's player precedence within the terminal receipt and fencing transaction; no roster is published for the terminal match. The regression covers duplicate callback, unaffected channel, restart and a revised old start. Focused tests: 29 passed. Backend gate: 205 passed, 7 opt-in skipped (54.16 s); Ruff and diff check passed. Docker unavailable; local SQLite/EBS integration passed.
+
+## Review follow-up T35 — isolated emergency recovery
+
+The owner selected fail-closed recovery when an observation is entirely lost and membership cannot be proven. A permanent per-player candidate fence now establishes independence, so an otherwise eligible unrelated channel remains available. Unresolved emergency work continues at the thirty-second recovery cadence after ordinary candidate exhaustion, respects provider admission, and resumes previously exhausted recovery on startup. Repository and signed API regressions cover four failures, no new webhook, later eligible recovery, independent players and repeated restart. Backend gate: 209 passed, 7 opt-in skipped (46.93 s); Ruff and diff check passed. Docker unavailable; real SQLite/EBS integration passed.

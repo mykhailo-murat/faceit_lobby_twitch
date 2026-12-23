@@ -25,6 +25,65 @@ def link(sessions, channel, player):
                                   faceit_nickname="Fixture", faceit_profile_url="https://faceit.com/players/Fixture"))
 
 
+def test_exhausted_abandoned_candidate_keeps_bounded_emergency_recovery(sessions):
+    link(sessions, "a", "p1-0")
+    repo = completion(sessions)
+    work = work_repository(sessions)
+    roster = roster_service(sessions)
+    repo.complete(candidate(sessions, "m", 100), eligible("m", 42), 100)
+    abandoned = candidate(sessions, "lost", 101)
+    work.recover_startup(102)
+    assert not repo.complete(abandoned, eligible("lost", 43), 102)
+
+    # Run four ordinary unsuccessful attempts; keep unrelated active work fresh.
+    now = 102
+    for delay in (5000, 10000, 20000, 30000):
+        while (claim := work.claim_due(now)) is not None:
+            result = MatchDetails("unsuccessful") if claim.match_id == "lost" else eligible("m", 42)
+            assert repo.complete(claim, result, now)
+        assert roster.read("a", now)["roster"] is None
+        now += delay
+
+    # No new webhook is delivered. Retry is available at the recovery cadence.
+    work.recover_startup(now - 1)
+    while (claim := work.claim_due(now - 1)) is not None:
+        assert claim.match_id == "m"
+        assert repo.complete(claim, eligible("m", 42), now - 1)
+    claim = work.claim_due(now)
+    assert claim is not None and claim.match_id == "lost"
+    assert repo.complete(claim, eligible("lost", 43), now)
+    assert roster.read("a", now)["roster"]["faceit_match_id"] == "lost"
+
+
+def test_abandoned_recovery_does_not_hide_player_with_permanent_candidate_fence(sessions):
+    link(sessions, "a", "p1-0")
+    link(sessions, "b", "p2-0")
+    repo = completion(sessions)
+    work = work_repository(sessions)
+    roster = roster_service(sessions)
+    repo.complete(candidate(sessions, "m", 100), eligible("m", 43), 100)
+    older = details(match_id="uncertain", started_at=42)
+    older["teams"]["faction1"]["roster"] = [
+        {"player_id": f"unique-{i}", "nickname": f"Unique {i}"} for i in range(5)
+    ]
+    repo.complete(candidate(sessions, "uncertain", 101), parse_match_details(older, "uncertain"), 101)
+
+    # Candidate cannot reclaim player B because its identity is permanently fenced.
+    # Nothing establishes whether a lost later observation includes player A.
+    assert repo.complete(work.claim_due(15100), eligible("m", 43), 15100)
+    abandoned = work.claim_due(15101)
+    assert abandoned.match_id == "uncertain"
+    work.recover_startup(15102)
+    assert roster.read("a", 15102)["roster"] is None
+    assert roster.read("b", 15102)["state"] == "available"
+    assert roster.read("b", 15102)["roster"]["faceit_match_id"] == "m"
+
+    # A second restart does not erase the proof that B is unaffected.
+    work.recover_startup(15103)
+    assert roster.read("a", 15103)["roster"] is None
+    assert roster.read("b", 15103)["roster"]["faceit_match_id"] == "m"
+
+
 def test_shared_canonical_roster_is_scoped_to_current_link(sessions):
     roster = roster_service(sessions)
     assert roster.read("a", 99)["state"] == "unconfigured"

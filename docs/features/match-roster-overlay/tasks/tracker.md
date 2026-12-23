@@ -40,7 +40,7 @@
 | T32 | [Fence reliably older matches discovered after the latest selection](t32-fence-late-discovered-older-match.md) | infra | Backend Lead | 6h | T30 | done | COMMIT |
 | T33 | [Recover unpublished match supersession after restart](t33-recover-unpublished-supersession.md) | infra | Backend Lead | 6h | T31, T32 | done | COMMIT |
 | T34 | [Preserve confirmed player precedence during terminal journal races](t34-preserve-precedence-terminal-journal.md) | infra | Backend Lead | 6h | T33 | done | COMMIT |
-| T35 | [Bound abandoned observation recovery without blocking unrelated channels](t35-bound-isolated-abandoned-recovery.md) | infra | Backend Lead | 8h | T34 | todo | — |
+| T35 | [Bound abandoned observation recovery without blocking unrelated channels](t35-bound-isolated-abandoned-recovery.md) | infra | Backend Lead | 8h | T34 | done | COMMIT |
 | T36 | [Resolve recovery uncertainty only with sufficient authoritative evidence](t36-guard-recovery-evidence.md) | infra | Backend Lead | 5h | T35 | todo | — |
 | T37 | [Keep equal-start full-overlap candidates eligible for later verification](t37-recheck-indeterminate-equal-start.md) | infra | Backend Lead | 5h | T32, T36 | todo | — |
 

@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-from sqlalchemy import or_, select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -85,12 +85,20 @@ class WorkRepository:
     def recover_startup(self, now_ms: int) -> None:
         with durable_write(self._sessions) as session:
             overdue = session.scalars(select(MatchVerificationWork).where(
-                MatchVerificationWork.work_state == "scheduled",
-                or_(MatchVerificationWork.claimed_generation.is_not(None),
-                    MatchVerificationWork.next_due_at_ms <= now_ms),
+                or_(
+                    and_(MatchVerificationWork.work_state == "scheduled",
+                         or_(MatchVerificationWork.claimed_generation.is_not(None),
+                             MatchVerificationWork.next_due_at_ms <= now_ms)),
+                    and_(MatchVerificationWork.work_state == "exhausted",
+                         MatchVerificationWork.recovery_pending == 1),
+                ),
             ))
             for work in overdue:
                 match = session.get(Match, work.faceit_match_id)
+                # Older versions could leave an unknown observation exhausted forever.
+                if work.work_state == "exhausted":
+                    work.work_state = "scheduled"
+                    work.next_due_at_ms = now_ms
                 if match.lifecycle_state == "ongoing" and match.roster_valid:
                     match.requires_recheck = 1
                 if work.claimed_generation is not None and work.pending_observation is None:

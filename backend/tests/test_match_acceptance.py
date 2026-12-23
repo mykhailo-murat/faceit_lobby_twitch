@@ -471,3 +471,37 @@ def test_terminal_callback_preserves_journaled_newer_match_precedence(tmp_path, 
         fixture.wait_roster(client, lambda state: state["state"] == "available", "b")
         assert fixture.roster(client)["roster"] is None
         assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
+
+
+def test_abandoned_candidate_recovers_through_api_without_new_notification(tmp_path):
+    from app.matches.models import MatchVerificationWork
+
+    fixture = MatchFixture(tmp_path)
+    fixture.responses["m"] = details(match_id="m", started_at=42)
+    fixture.delayed = "new"
+    with TestClient(fixture.app()) as client:
+        fixture.link(client, "a", "p1-0")
+        fixture.notify(client)
+        fixture.wait_roster(client, lambda state: state["state"] == "available")
+        fixture.notify(client, match_id="new")
+        assert fixture.entered.wait(4)
+
+    fixture.delayed = None
+    restarted = fixture.app()
+    with TestClient(restarted) as client:
+        for failure_count, interval in enumerate((5000, 10000, 20000, 30000), 1):
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline:
+                with restarted.state.session_factory() as session:
+                    work = session.get(MatchVerificationWork, "new")
+                    if work.consecutive_failures == failure_count:
+                        assert work.next_due_at_ms == fixture.now + interval
+                        break
+                time.sleep(0.025)
+            else:
+                raise AssertionError("Missing expected recovery attempt")
+            assert fixture.roster(client)["roster"] is None
+            if failure_count == 4:
+                fixture.responses["new"] = details(match_id="new", started_at=43)
+            fixture.now += interval
+        assert fixture.wait_roster(client, lambda state: state["roster"] is not None)["roster"]["faceit_match_id"] == "new"

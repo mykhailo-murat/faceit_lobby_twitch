@@ -77,6 +77,21 @@ def test_overdue_unclaimed_active_is_hidden_but_fresh_active_is_not(sessions):
         assert session.get(Match, "m").requires_recheck == 1
 
 
+def test_startup_resumes_legacy_exhausted_unknown_observation(sessions):
+    repository(sessions).accept(notification(), 100)
+    work = work_repository(sessions)
+    with sessions.begin() as session:
+        row = session.get(MatchVerificationWork, "m")
+        row.work_state = "exhausted"
+        row.next_due_at_ms = None
+        row.last_outcome = "unavailable"
+        row.consecutive_failures = 4
+        row.recovery_pending = 1
+    work.recover_startup(200)
+    claim = work.claim_due(200)
+    assert claim is not None and claim.match_id == "m"
+
+
 def test_idle_claim_does_not_acquire_sqlite_writer_lock(sessions):
     repository(sessions).accept(notification(), 100)
     work = work_repository(sessions)

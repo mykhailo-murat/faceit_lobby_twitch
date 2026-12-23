@@ -24,7 +24,11 @@ from app.matches.models import (
 )
 from app.matches.observation import decode_observation
 from app.matches.precedence import apply_precedence, stop_if_superseded
-from app.matches.verification_policy import OBSERVATION_MS, next_verification
+from app.matches.verification_policy import (
+    BACKOFF_MS,
+    OBSERVATION_MS,
+    next_verification,
+)
 from app.matches.work_repository import WorkClaim, WorkRepository
 
 PendingVerification = tuple[WorkClaim, MatchDetails, int]
@@ -162,6 +166,11 @@ class VerificationRepository:
             work.pending_observation = None
             if outcome.kind != "unsuccessful":
                 work.recovery_pending = 0
+            elif work.recovery_pending and decision.work_state == "exhausted":
+                # Normal candidate retries are exhausted. Unresolved recovery is
+                # separate, rate-limited work even without another notification.
+                work.work_state = "scheduled"
+                work.next_due_at_ms = now_ms + BACKOFF_MS[-1]
 
             if outcome.kind == "eligible":
                 for match_id in displaced | {claim.match_id}:
