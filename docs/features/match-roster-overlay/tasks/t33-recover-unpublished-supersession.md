@@ -3,6 +3,7 @@ id: "T33"
 title: "Recover unpublished match supersession after restart"
 layer: "infra"
 deps: ["T31", "T32"]
+blocks: ["T34"]
 acs: ["AC-07b", "AC-12b"]
 files_hint: ["backend/app/matches/models.py", "backend/app/matches/scheduler.py", "backend/app/matches/work_repository.py", "backend/app/matches/verification_repository.py", "backend/app/matches/read_repository.py", "backend/app/matches/intake_repository.py", "backend/tests/test_match_acceptance.py", "backend/tests/test_migrations.py", "docs/features/match-roster-overlay/data-model.md", "backend/migrations/versions/0009_record_pending_match_observation.py", "docs/features/match-roster-overlay/migrations/07_record_pending_match_observation.up.sql", "docs/features/match-roster-overlay/migrations/07_record_pending_match_observation.down.sql", "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md", "docs/features/match-roster-overlay/sad.md", "docs/features/match-roster-overlay/verification.md"]
 owner: "Backend Lead"

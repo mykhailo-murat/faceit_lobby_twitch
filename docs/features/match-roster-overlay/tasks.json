@@ -853,6 +853,133 @@
       "file": "docs/features/match-roster-overlay/tasks/t33-recover-unpublished-supersession.md",
       "status": "done",
       "step": "COMMIT"
+    },
+    {
+      "id": "T34",
+      "title": "Preserve confirmed player precedence during terminal journal races",
+      "layer": "infra",
+      "deps": [
+        "T33"
+      ],
+      "acs": [
+        "AC-07",
+        "AC-07b",
+        "AC-12b"
+      ],
+      "dod": "A real EBS regression proves that terminal intake during failed publication preserves all confirmed supersession, never publishes the terminal match, preserves unrelated channels and remains correct across duplicate delivery and restart.",
+      "files_hint": [
+        "backend/app/matches/intake_repository.py",
+        "backend/app/matches/verification_repository.py",
+        "backend/app/matches/read_repository.py",
+        "backend/app/matches/scheduler.py",
+        "backend/tests/test_match_acceptance.py",
+        "backend/tests/test_match_intake_repository.py",
+        "backend/tests/test_match_verification_repository.py",
+        "docs/features/match-roster-overlay/data-model.md",
+        "docs/features/match-roster-overlay/sad.md",
+        "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md",
+        "docs/features/match-roster-overlay/verification.md"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t34-preserve-precedence-terminal-journal.md",
+      "status": "todo"
+    },
+    {
+      "id": "T35",
+      "title": "Bound abandoned observation recovery without blocking unrelated channels",
+      "layer": "infra",
+      "deps": [
+        "T34"
+      ],
+      "acs": [
+        "AC-01b",
+        "AC-12b",
+        "AC-13"
+      ],
+      "dod": "SQLite/EBS tests prove that an exhausted abandoned claim cannot indefinitely hide independent freshly confirmed channels, while uncertain displaced selections remain safe, provider budgets remain bounded, and recovery survives repeat restart without requiring another webhook to restore unrelated channels.",
+      "files_hint": [
+        "backend/app/matches/models.py",
+        "backend/app/matches/scheduler.py",
+        "backend/app/matches/work_repository.py",
+        "backend/app/matches/verification_repository.py",
+        "backend/app/matches/verification_policy.py",
+        "backend/app/matches/read_repository.py",
+        "backend/app/matches/intake_repository.py",
+        "backend/tests/test_match_acceptance.py",
+        "backend/tests/test_match_work_repository.py",
+        "backend/tests/test_match_verification_policy.py",
+        "backend/tests/test_match_roster_read.py",
+        "backend/tests/test_migrations.py",
+        "docs/features/match-roster-overlay/data-model.md",
+        "docs/features/match-roster-overlay/sad.md",
+        "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md",
+        "docs/features/match-roster-overlay/verification.md",
+        "docs/features/match-roster-overlay/migrations/",
+        "backend/migrations/versions/"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t35-bound-isolated-abandoned-recovery.md",
+      "status": "todo"
+    },
+    {
+      "id": "T36",
+      "title": "Resolve recovery uncertainty only with sufficient authoritative evidence",
+      "layer": "infra",
+      "deps": [
+        "T35"
+      ],
+      "acs": [
+        "AC-07b",
+        "AC-11",
+        "AC-12b"
+      ],
+      "dod": "Regression tests demonstrate that incomplete recovery responses cannot re-expose displaced rosters, enough authoritative evidence restores only appropriate eligible selections, and unrelated channels, restart safety and original grace remain correct.",
+      "files_hint": [
+        "backend/app/integrations/faceit/match_details.py",
+        "backend/app/matches/verification_repository.py",
+        "backend/app/matches/read_repository.py",
+        "backend/app/matches/work_repository.py",
+        "backend/app/matches/scheduler.py",
+        "backend/tests/test_match_details.py",
+        "backend/tests/test_match_acceptance.py",
+        "backend/tests/test_match_verification_repository.py",
+        "backend/tests/test_match_roster_read.py",
+        "docs/features/match-roster-overlay/data-model.md",
+        "docs/features/match-roster-overlay/sad.md",
+        "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md",
+        "docs/features/match-roster-overlay/verification.md"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t36-guard-recovery-evidence.md",
+      "status": "todo"
+    },
+    {
+      "id": "T37",
+      "title": "Keep equal-start full-overlap candidates eligible for later verification",
+      "layer": "infra",
+      "deps": [
+        "T32",
+        "T36"
+      ],
+      "acs": [
+        "AC-01b",
+        "AC-07b"
+      ],
+      "dod": "A full-overlap equal-start candidate remains unselected without permanent supersession and can be reverified on a later relevant event; strictly newer trusted evidence can advance it, while duplicate, terminal and genuinely older identities remain fenced across restart.",
+      "files_hint": [
+        "backend/app/matches/verification_repository.py",
+        "backend/app/matches/intake_repository.py",
+        "backend/app/matches/work_repository.py",
+        "backend/app/matches/verification_policy.py",
+        "backend/app/matches/read_repository.py",
+        "backend/tests/test_match_acceptance.py",
+        "backend/tests/test_match_verification_repository.py",
+        "backend/tests/test_match_intake_repository.py",
+        "backend/tests/test_match_work_repository.py",
+        "docs/features/match-roster-overlay/data-model.md",
+        "docs/features/match-roster-overlay/sad.md",
+        "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md",
+        "docs/features/match-roster-overlay/verification.md"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t37-recheck-indeterminate-equal-start.md",
+      "status": "todo"
     }
   ]
 }

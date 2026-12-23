@@ -96,6 +96,20 @@ flowchart LR
     T28 --> T30
     T31["T31 Enforce roster freshness when verification completion writes fail"]
     T28 --> T31
+    T32["T32 Fence reliably older matches discovered after the latest selection"]
+    T30 --> T32
+    T33["T33 Recover unpublished match supersession after restart"]
+    T31 --> T33
+    T32 --> T33
+    T34["T34 Preserve confirmed player precedence during terminal journal races"]
+    T33 --> T34
+    T35["T35 Bound abandoned observation recovery without blocking unrelated channels"]
+    T34 --> T35
+    T36["T36 Resolve recovery uncertainty only with sufficient authoritative evidence"]
+    T35 --> T36
+    T37["T37 Keep equal-start full-overlap candidates eligible for later verification"]
+    T32 --> T37
+    T36 --> T37
 ```
 
 ## Tasks
@@ -137,8 +151,12 @@ See [tracker.md](tracker.md) for status. Machine contract: [tasks.json](../tasks
 | T31 | [Enforce roster freshness when verification completion writes fail](t31-fence-unpublished-verification-results.md) | app | T28 | Readable storage with temporarily failing verification completion writes never exposes a roster beyond the first observed 60-second grace or after authoritative invalidation. Retrying completion preserves original time, unrelated channels remain correct, and recovery/restart behavior is safe. |
 | T32 | [Fence reliably older matches discovered after the latest selection](t32-fence-late-discovered-older-match.md) | infra | T30 | Late discovery of a strictly older eligible match permanently fences its identity for affected players; equal-start candidates remain indeterminate, unaffected participants keep their roster, and legacy rows are reconciled. |
 | T33 | [Recover unpublished match supersession after restart](t33-recover-unpublished-supersession.md) | infra | T31, T32 | A confirmed superseding outcome survives publication failure and restart, never re-exposes the displaced roster, preserves unrelated channels and original observation time, and obtains fresh eligibility on recovery. |
+| T34 | [Preserve confirmed player precedence during terminal journal races](t34-preserve-precedence-terminal-journal.md) | infra | T33 | A real EBS regression proves that terminal intake during failed publication preserves all confirmed supersession, never publishes the terminal match, preserves unrelated channels and remains correct across duplicate delivery and restart. |
+| T35 | [Bound abandoned observation recovery without blocking unrelated channels](t35-bound-isolated-abandoned-recovery.md) | infra | T34 | SQLite/EBS tests prove that an exhausted abandoned claim cannot indefinitely hide independent freshly confirmed channels, while uncertain displaced selections remain safe, provider budgets remain bounded, and recovery survives repeat restart without requiring another webhook to restore unrelated channels. |
+| T36 | [Resolve recovery uncertainty only with sufficient authoritative evidence](t36-guard-recovery-evidence.md) | infra | T35 | Regression tests demonstrate that incomplete recovery responses cannot re-expose displaced rosters, enough authoritative evidence restores only appropriate eligible selections, and unrelated channels, restart safety and original grace remain correct. |
+| T37 | [Keep equal-start full-overlap candidates eligible for later verification](t37-recheck-indeterminate-equal-start.md) | infra | T32, T36 | A full-overlap equal-start candidate remains unselected without permanent supersession and can be reverified on a later relevant event; strictly newer trusted evidence can advance it, while duplicate, terminal and genuinely older identities remain fenced across restart. |
 
-33 tasks (1 migration, 9 infra, 4 domain, 4 app, 1 wiring, 3 ports, 8 ui, 3 tests), approximately 195 person-hours / 24.4 person-days, including review follow-ups R1–R13. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
+37 tasks (1 migration, 13 infra, 4 domain, 4 app, 1 wiring, 3 ports, 8 ui, 3 tests), approximately 219 person-hours / 27.4 person-days, including review follow-ups R1–R17. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
 
 ## Risks / Hard rules
 

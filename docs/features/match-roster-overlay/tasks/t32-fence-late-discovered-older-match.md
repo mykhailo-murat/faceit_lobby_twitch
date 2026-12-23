@@ -3,6 +3,7 @@ id: "T32"
 title: "Fence reliably older matches discovered after the latest selection"
 layer: "infra"
 deps: ["T30"]
+blocks: ["T33", "T37"]
 acs: ["AC-07", "AC-07b"]
 files_hint: ["backend/app/matches/verification_repository.py", "backend/tests/test_match_acceptance.py", "backend/tests/test_migrations.py", "docs/features/match-roster-overlay/data-model.md", "backend/migrations/versions/0008_backfill_late_older_match_fences.py", "docs/features/match-roster-overlay/migrations/06_backfill_late_older_match_fences.up.sql", "docs/features/match-roster-overlay/migrations/06_backfill_late_older_match_fences.down.sql"]
 owner: "Backend Lead"
