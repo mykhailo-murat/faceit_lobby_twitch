@@ -794,6 +794,56 @@
       "file": "docs/features/match-roster-overlay/tasks/t31-fence-unpublished-verification-results.md",
       "status": "done",
       "step": "COMMIT"
+    },
+    {
+      "id": "T32",
+      "title": "Fence reliably older matches discovered after the latest selection",
+      "layer": "infra",
+      "deps": [
+        "T30"
+      ],
+      "acs": [
+        "AC-07",
+        "AC-07b"
+      ],
+      "dod": "Late discovery of a strictly older eligible match permanently fences its identity for affected players; equal-start candidates remain indeterminate, unaffected participants keep their roster, and legacy rows are reconciled.",
+      "files_hint": [
+        "backend/app/matches/verification_repository.py",
+        "backend/tests/test_match_acceptance.py",
+        "backend/tests/test_migrations.py",
+        "docs/features/match-roster-overlay/data-model.md"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t32-fence-late-discovered-older-match.md",
+      "status": "todo",
+      "step": "—"
+    },
+    {
+      "id": "T33",
+      "title": "Recover unpublished match supersession after restart",
+      "layer": "infra",
+      "deps": [
+        "T31",
+        "T32"
+      ],
+      "acs": [
+        "AC-07b",
+        "AC-12b"
+      ],
+      "dod": "A confirmed superseding outcome survives publication failure and restart, never re-exposes the displaced roster, preserves unrelated channels and original observation time, and obtains fresh eligibility on recovery.",
+      "files_hint": [
+        "backend/app/matches/models.py",
+        "backend/app/matches/scheduler.py",
+        "backend/app/matches/work_repository.py",
+        "backend/app/matches/verification_repository.py",
+        "backend/app/matches/read_repository.py",
+        "backend/app/matches/intake_repository.py",
+        "backend/tests/test_match_acceptance.py",
+        "backend/tests/test_migrations.py",
+        "docs/features/match-roster-overlay/data-model.md"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t33-recover-unpublished-supersession.md",
+      "status": "todo",
+      "step": "—"
     }
   ]
 }

@@ -37,5 +37,7 @@
 | T29 | [Diagnose and restore concurrent channel configuration latency gate](t29-restore-channel-concurrent-latency-gate.md) | infra | Backend Lead | 5h | T20 | done | COMMIT |
 | T30 | [Prevent partially superseded matches from reclaiming players](t30-fence-partially-superseded-match.md) | infra | Backend Lead | 6h | T28 | done | COMMIT |
 | T31 | [Enforce roster freshness when verification completion writes fail](t31-fence-unpublished-verification-results.md) | app | Backend Lead | 7h | T28 | done | COMMIT |
+| T32 | [Fence reliably older matches discovered after the latest selection](t32-fence-late-discovered-older-match.md) | infra | Backend Lead | 6h | T30 | todo | — |
+| T33 | [Recover unpublished match supersession after restart](t33-recover-unpublished-supersession.md) | infra | Backend Lead | 6h | T31, T32 | todo | — |
 
-**Total:** 31 tasks, 183 person-hours (~22.9 person-days), including 52 hours of review follow-up estimates.
+**Total:** 33 tasks, 195 person-hours (~24.4 person-days), including 64 hours of review follow-up estimates.
