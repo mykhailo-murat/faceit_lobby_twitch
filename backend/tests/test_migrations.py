@@ -49,7 +49,7 @@ def test_sqlite_migration_cycle(tmp_path: Path) -> None:
     app = create_app(database_url)
     with TestClient(app) as client, app.state.session_factory() as session:
         assert client.get("/health").status_code == 200
-        assert MigrationContext.configure(session.connection()).get_current_revision() == "0007"
+        assert MigrationContext.configure(session.connection()).get_current_revision() == "0008"
         assert session.execute(text("SELECT count(*) FROM channel_links")).scalar_one() == 0
 
 
@@ -151,5 +151,40 @@ def test_superseded_player_fences_backfill_and_downgrade(tmp_path: Path) -> None
             assert connection.execute(text("SELECT * FROM superseded_player_matches")).all() == [
                 ("old", "shared")
             ]
+    finally:
+        engine.dispose()
+
+
+def test_late_discovered_older_memberships_are_backfilled(tmp_path: Path) -> None:
+    url = URL.create("sqlite", database=str(tmp_path / "late-fences.sqlite3"))
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    config.attributes["database_url"] = url
+    command.upgrade(config, "0007")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("""
+                INSERT INTO matches VALUES
+                ('old','ongoing',42,1,100,NULL,NULL,0),
+                ('equal','ongoing',43,1,100,NULL,NULL,0),
+                ('new','ongoing',43,1,101,NULL,NULL,0)
+            """))
+            connection.execute(text("INSERT INTO match_teams VALUES ('old',1,NULL),('equal',1,NULL),('new',1,NULL)"))
+            connection.execute(text("""
+                INSERT INTO match_roster_players VALUES
+                ('old','shared',1,1,'Shared'),('old','remaining',1,2,'Remaining'),
+                ('equal','shared',1,1,'Shared'),('new','shared',1,1,'Shared')
+            """))
+            connection.execute(text("""
+                INSERT INTO player_match_selections VALUES
+                ('shared','new',43),('remaining','old',42)
+            """))
+        command.upgrade(config, "head")
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT * FROM superseded_player_matches")).all() == [("old", "shared")]
+        command.downgrade(config, "0007")
+        command.upgrade(config, "head")
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT * FROM superseded_player_matches")).all() == [("old", "shared")]
     finally:
         engine.dispose()

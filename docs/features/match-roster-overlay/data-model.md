@@ -160,7 +160,7 @@ The existing schema has no generic audit columns, DB defaults, CHECK constraints
 | `faceit_match_id` | TEXT | PK (composite), NOT NULL, FK → `matches(faceit_match_id)` | Previously confirmed match identity. |
 | `faceit_player_id` | TEXT | PK (composite), NOT NULL | Player whose latest selection advanced past this match. |
 
-When selection advances, record the displaced match and player in the same transaction. This pair permanently excludes that match from future selection and candidate attribution for that player, even if a later response revises its source start. Verification continues normally for other participants. Upgrade backfills distinct non-latest memberships present in persisted canonical rosters. Membership history already removed before upgrade cannot be reconstructed.
+When selection advances, record the displaced match and player in the same transaction. This pair permanently excludes that match from future selection and candidate attribution for that player, even if a later response revises its source start. Verification continues normally for other participants. Even when a strictly older eligible match is discovered after the latest selection, record its obsolete identity per player. An equal start is indeterminate and does not create a new fence. Migration 0007 backfills distinct non-latest memberships present in persisted canonical rosters; migration 0008 reconciles strictly older persisted memberships created subsequently and retains existing fences. Membership history already removed before upgrade cannot be reconstructed.
 
 ### `match_event_receipts`
 

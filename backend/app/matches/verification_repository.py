@@ -73,6 +73,11 @@ def _replace_roster(session: Session, match: Match, outcome: MatchDetails, now_m
                 ))
                 selection.latest_faceit_match_id = match_id
                 selection.latest_started_at = started_at
+            elif started_at < selection.latest_started_at:
+                # A reliably older identity stays obsolete even when discovered late.
+                session.execute(insert(SupersededPlayerMatch).values(
+                    faceit_match_id=match_id, faceit_player_id=player.player_id,
+                ).on_conflict_do_nothing())
 
     match.lifecycle_state = "ongoing"
     match.gameplay_started_at = max(match.gameplay_started_at or 0, started_at)

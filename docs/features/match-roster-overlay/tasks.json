@@ -811,11 +811,14 @@
         "backend/app/matches/verification_repository.py",
         "backend/tests/test_match_acceptance.py",
         "backend/tests/test_migrations.py",
-        "docs/features/match-roster-overlay/data-model.md"
+        "docs/features/match-roster-overlay/data-model.md",
+        "backend/migrations/versions/0008_backfill_late_older_match_fences.py",
+        "docs/features/match-roster-overlay/migrations/06_backfill_late_older_match_fences.up.sql",
+        "docs/features/match-roster-overlay/migrations/06_backfill_late_older_match_fences.down.sql"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t32-fence-late-discovered-older-match.md",
-      "status": "todo",
-      "step": "—"
+      "status": "done",
+      "step": "COMMIT"
     },
     {
       "id": "T33",
@@ -843,7 +846,7 @@
       ],
       "file": "docs/features/match-roster-overlay/tasks/t33-recover-unpublished-supersession.md",
       "status": "todo",
-      "step": "—"
+      "step": "Р Р†Р вЂљРІР‚Сњ"
     }
   ]
 }

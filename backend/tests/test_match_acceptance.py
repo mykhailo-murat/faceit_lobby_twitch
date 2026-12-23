@@ -308,3 +308,35 @@ def test_abandoned_unpublished_terminal_is_hidden_on_restart_until_rechecked(tmp
         finally:
             fixture.release.set()
         fixture.wait_roster(client, lambda state: state["state"] == "no_match")
+
+
+@pytest.mark.parametrize("old_start,expected", [(42, "new"), (43, "old")])
+def test_late_discovered_match_keeps_reliable_precedence(tmp_path, old_start, expected):
+    fixture = MatchFixture(tmp_path)
+    newer = details(match_id="new", started_at=43)
+    newer["teams"]["faction2"]["roster"] = [
+        {"player_id": f"new-{i}", "nickname": f"New {i}"} for i in range(5)
+    ]
+    fixture.responses["new"] = newer
+    fixture.responses["old"] = details(match_id="old", started_at=old_start)
+    with TestClient(fixture.app()) as client:
+        fixture.link(client, "a", "p1-0")
+        fixture.link(client, "b", "p2-0")
+        fixture.notify(client, match_id="new")
+        fixture.wait_roster(client, lambda state: state["roster"] is not None)
+        fixture.notify(client, match_id="old")
+        fixture.wait_roster(client, lambda state: state["roster"] is not None, "b")
+        assert fixture.roster(client)["roster"]["faceit_match_id"] == "new"
+        assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "old"
+
+    fixture.responses["old"] = details(match_id="old", started_at=44)
+    fixture.now += 15000
+    with TestClient(fixture.app()) as client:
+        fixture.wait_roster(client, lambda state: state["roster"] is not None, "b")
+        fixture.wait_roster(client, lambda state: state["roster"] is not None)
+        assert fixture.roster(client)["roster"]["faceit_match_id"] == expected
+        assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "old"
+        if old_start < 43:
+            fixture.notify(client, "match_status_finished", "new")
+            assert fixture.roster(client)["roster"] is None
+            assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "old"

@@ -8,8 +8,8 @@ files_hint: ["backend/app/matches/verification_repository.py", "backend/tests/te
 owner: "Backend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T32 — Fence reliably older matches discovered after the latest selection
@@ -28,5 +28,11 @@ AC-07, AC-07b — [spec.md §5](../spec.md).
 
 ## Definition of Done
 
-- [ ] Late discovery of a strictly older eligible match permanently fences its identity for affected players; equal-start candidates remain indeterminate, unaffected participants keep their roster, and legacy rows are reconciled.
-- [ ] RED, GREEN, GATE збережено та перевірено.
+- [x] Late discovery of a strictly older eligible match permanently fences its identity for affected players; equal-start candidates remain indeterminate, unaffected participants keep their roster, and legacy rows are reconciled.
+- [x] RED, GREEN, GATE збережено та перевірено.
+
+## Evidence
+
+- RED: API returned `old` instead of `new` for the strictly older match; migration returned no fence.
+- GREEN: 24 acceptance, repository and migration tests passed, including an equal-start control.
+- GATE: 199 backend tests passed, 7 opt-in skipped; Ruff and diff check passed. Docker unavailable under auto integration policy; real SQLite/EBS tests passed.
