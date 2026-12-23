@@ -5,12 +5,12 @@ layer: "infra"
 deps: ["T32", "T36"]
 blocks: []
 acs: ["AC-01b", "AC-07b"]
-files_hint: ["backend/app/matches/verification_repository.py", "backend/app/matches/intake_repository.py", "backend/app/matches/work_repository.py", "backend/app/matches/verification_policy.py", "backend/app/matches/read_repository.py", "backend/tests/test_match_acceptance.py", "backend/tests/test_match_verification_repository.py", "backend/tests/test_match_intake_repository.py", "backend/tests/test_match_work_repository.py", "docs/features/match-roster-overlay/data-model.md", "docs/features/match-roster-overlay/sad.md", "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md", "docs/features/match-roster-overlay/verification.md"]
+files_hint: ["backend/app/matches/verification_repository.py", "backend/app/matches/intake_repository.py", "backend/app/matches/work_repository.py", "backend/app/matches/verification_policy.py", "backend/app/matches/read_repository.py", "backend/tests/test_match_acceptance.py", "backend/tests/test_match_verification_repository.py", "backend/tests/test_match_intake_repository.py", "backend/tests/test_match_work_repository.py", "docs/features/match-roster-overlay/data-model.md", "docs/features/match-roster-overlay/sad.md", "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md", "docs/features/match-roster-overlay/verification.md", "backend/app/matches/precedence.py", "docs/features/match-roster-overlay/adr/0004-store-canonical-match-and-player-selection-state.md"]
 owner: "Backend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T37 — Keep equal-start full-overlap candidates eligible for later verification
@@ -94,9 +94,9 @@ Preserve existing high-water and per-player fence records. Distinguish indetermi
 
 ## Checklist
 
-- [ ] Add real SQLite/EBS regression with ten shared members, equal confirmed start, later relevant event and strictly newer revised start. Assert the incumbent remains selected until the trustworthy newer result arrives.
-- [ ] Update completion and intake work disposition to distinguish equal-start candidates from genuinely superseded identities, including bounded re-opening and duplicate handling.
-- [ ] Test full and partial overlap, still-equal or strictly older correction, terminal candidate, duplicate event, restart and genuine later evidence. Update the data-model and verification evidence.
+- [x] Add real SQLite/EBS regression with ten shared members, equal confirmed start, later relevant event and strictly newer revised start. Assert the incumbent remains selected until the trustworthy newer result arrives.
+- [x] Update completion and intake work disposition to distinguish equal-start candidates from genuinely superseded identities, including bounded re-opening and duplicate handling.
+- [x] Test full and partial overlap, still-equal or strictly older correction, terminal candidate, duplicate event, restart and genuine later evidence. Update the data-model and verification evidence.
 
 ## Edge cases
 
@@ -108,6 +108,12 @@ Preserve existing high-water and per-player fence records. Distinguish indetermi
 
 ## Definition of Done
 
-- [ ] A full-overlap equal-start candidate remains unselected without permanent supersession and can be reverified on a later relevant event; strictly newer trusted evidence can advance it, while duplicate, terminal and genuinely older identities remain fenced across restart.
-- [ ] Pin RED regression, GREEN, full relevant backend suite, Ruff and diff check.
-- [ ] Preserve prior ACs and record evidence before commit.
+- [x] A full-overlap equal-start candidate remains unselected without permanent supersession and can be reverified on a later relevant event; strictly newer trusted evidence can advance it, while duplicate, terminal and genuinely older identities remain fenced across restart.
+- [x] Pin RED regression, GREEN, full relevant backend suite, Ruff and diff check.
+- [x] Preserve prior ACs and record evidence before commit.
+
+## Evidence
+
+- RED: the fully overlapping equal-start candidate stopped permanently; later relevant event never reopened it and the API continued to return the incumbent.
+- GREEN: 53 focused repository and API tests passed. Additional controls in the final suite cover a strictly older fully fenced candidate and terminal candidate remaining stopped, ordinary retry exhaustion, legacy unfenced stopped rows, duplicates and restart.
+- GATE: backend pytest 216 passed, 7 opt-in skipped (57.42 s); frontend Vitest 73 passed, 3 opt-in skipped (90.41 s), Ruff, ESLint, TypeScript/Vite, offline backend wheel and diff check passed. Docker unavailable; real SQLite/EBS integration passed.

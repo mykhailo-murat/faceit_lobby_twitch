@@ -505,3 +505,40 @@ def test_abandoned_candidate_recovers_through_api_without_new_notification(tmp_p
                 fixture.responses["new"] = details(match_id="new", started_at=43)
             fixture.now += interval
         assert fixture.wait_roster(client, lambda state: state["roster"] is not None)["roster"]["faceit_match_id"] == "new"
+
+
+def test_full_overlap_equal_start_can_be_rechecked_after_later_event(tmp_path):
+    from app.matches.models import MatchVerificationWork
+
+    fixture = MatchFixture(tmp_path)
+    fixture.responses["m"] = details(match_id="m", started_at=42)
+    fixture.responses["equal"] = details(match_id="equal", started_at=42)
+    app = fixture.app()
+    with TestClient(app) as client:
+        fixture.link(client, "a", "p1-0")
+        fixture.link(client, "b", "p2-0")
+        fixture.notify(client)
+        fixture.wait_roster(client, lambda state: state["state"] == "available")
+        fixture.notify(client, match_id="equal")
+        deadline = time.monotonic() + 4
+        while time.monotonic() < deadline:
+            with app.state.session_factory() as session:
+                work = session.get(MatchVerificationWork, "equal")
+                if work.last_outcome == "eligible":
+                    break
+            time.sleep(0.025)
+        else:
+            raise AssertionError("Equal-start result was not completed")
+        assert fixture.roster(client)["roster"]["faceit_match_id"] == "m"
+        assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
+        fixture.notify(client, match_id="equal")
+        assert fixture.calls.count("equal") == 1
+
+    fixture.responses["equal"] = details(match_id="equal", started_at=43)
+    with TestClient(fixture.app()) as client:
+        assert fixture.roster(client)["roster"]["faceit_match_id"] == "m"
+        fixture.notify(client, "match_status_ready", "equal", event_id="later")
+        state = fixture.wait_roster(client, lambda value: value["roster"] is not None
+                                    and value["roster"]["faceit_match_id"] == "equal")
+        assert state["roster"]["faceit_match_id"] == "equal"
+        assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "equal"

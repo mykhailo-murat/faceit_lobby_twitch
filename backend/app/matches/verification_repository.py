@@ -23,7 +23,11 @@ from app.matches.models import (
     MatchVerificationWork,
 )
 from app.matches.observation import decode_observation
-from app.matches.precedence import apply_precedence, stop_if_superseded
+from app.matches.precedence import (
+    apply_precedence,
+    has_current_selection,
+    stop_if_superseded,
+)
 from app.matches.verification_policy import (
     BACKOFF_MS,
     OBSERVATION_MS,
@@ -104,9 +108,8 @@ class VerificationRepository:
             work = WorkRepository.current_claim(session, claim)
             if work is None:
                 return True
-            match = session.get(Match, claim.match_id)
             start = work.observation_started_at_ms
-            if (match.last_eligible_verified_at_ms is None and start is not None
+            if (not has_current_selection(session, claim.match_id) and start is not None
                     and not work.recovery_pending and now_ms >= start + OBSERVATION_MS):
                 work.work_state = "exhausted"
                 if work.last_outcome == "invalid":
@@ -123,7 +126,8 @@ class VerificationRepository:
             if work is None:
                 return False
             match = session.get(Match, claim.match_id)
-            previously_active = match.last_eligible_verified_at_ms is not None
+            previously_active = (match.last_eligible_verified_at_ms is not None
+                                 and has_current_selection(session, claim.match_id))
             emergency = work.work_state == "recovering"
 
             if match.lifecycle_state in TERMINAL_STATES:

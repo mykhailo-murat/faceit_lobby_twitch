@@ -984,10 +984,13 @@
         "docs/features/match-roster-overlay/data-model.md",
         "docs/features/match-roster-overlay/sad.md",
         "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md",
-        "docs/features/match-roster-overlay/verification.md"
+        "docs/features/match-roster-overlay/verification.md",
+        "backend/app/matches/precedence.py",
+        "docs/features/match-roster-overlay/adr/0004-store-canonical-match-and-player-selection-state.md"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t37-recheck-indeterminate-equal-start.md",
-      "status": "todo"
+      "status": "done",
+      "step": "COMMIT"
     }
   ]
 }

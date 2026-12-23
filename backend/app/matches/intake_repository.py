@@ -17,7 +17,11 @@ from app.matches.models import (
     MatchVerificationWork,
 )
 from app.matches.observation import decode_observation
-from app.matches.precedence import apply_precedence, stop_if_superseded
+from app.matches.precedence import (
+    apply_precedence,
+    has_unfenced_members,
+    stop_if_superseded,
+)
 from app.matches.verification_policy import BACKOFF_MS
 
 TERMINAL_STATES = ("finished", "cancelled", "aborted")
@@ -140,10 +144,12 @@ class IntakeRepository:
                 stop_terminal(session, match, work, event.terminal_state, now_ms)
                 return "accepted"
 
-            if work.work_state == "stopped_superseded":
-                return "accepted"
-
             advanced = _advanced(event, prior)
+            if work.work_state == "stopped_superseded":
+                if not advanced or not has_unfenced_members(session, event.match_id):
+                    return "accepted"
+                # Older versions prematurely stopped an indeterminate equal-start match.
+                work.work_state = "exhausted"
             # Complete trusted membership has durable precedence over webhook hints.
             # Legacy work without provenance can still reject obsolete post-verification events.
             if (match.last_eligible_verified_at_ms is None

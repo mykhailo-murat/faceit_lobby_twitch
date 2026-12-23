@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.integrations.faceit.match_details import MatchDetails
 from app.matches.models import (
+    MatchRosterPlayer,
     MatchVerificationWork,
     PlayerMatchSelection,
     SupersededPlayerMatch,
@@ -44,20 +45,35 @@ def apply_precedence(session: Session, match_id: str, outcome: MatchDetails) -> 
     return displaced
 
 
-def stop_if_superseded(session: Session, match_id: str) -> bool:
-    if session.scalar(select(PlayerMatchSelection.faceit_player_id).where(
+def has_current_selection(session: Session, match_id: str) -> bool:
+    return session.scalar(select(PlayerMatchSelection.faceit_player_id).where(
         PlayerMatchSelection.latest_faceit_match_id == match_id,
-    ).limit(1)) is not None:
+    ).limit(1)) is not None
+
+
+def has_unfenced_members(session: Session, match_id: str) -> bool:
+    return session.scalar(select(MatchRosterPlayer.faceit_player_id).where(
+        MatchRosterPlayer.faceit_match_id == match_id,
+        ~select(SupersededPlayerMatch.faceit_player_id).where(
+            SupersededPlayerMatch.faceit_match_id == match_id,
+            SupersededPlayerMatch.faceit_player_id == MatchRosterPlayer.faceit_player_id,
+        ).exists(),
+    ).limit(1)) is not None
+
+
+def stop_if_superseded(session: Session, match_id: str) -> bool:
+    if has_current_selection(session, match_id):
         return False
     work = session.get(MatchVerificationWork, match_id)
     if work is not None and work.recovery_pending:
         # Displacing known members does not establish who the lost observation contained.
         return False
     if work is not None and work.work_state not in ("stopped_terminal", "stopped_superseded"):
-        work.work_state = "stopped_superseded"
+        # Without a selection, equal-start members are indeterminate, not obsolete.
+        work.work_state = "exhausted" if has_unfenced_members(session, match_id) else "stopped_superseded"
         work.generation += 1
         work.claimed_generation = None
         work.next_due_at_ms = None
         work.pending_observation = None
         work.recovery_pending = 0
-    return True
+    return work is not None and work.work_state == "stopped_superseded"

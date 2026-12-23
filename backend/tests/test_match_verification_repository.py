@@ -71,12 +71,66 @@ def test_terminal_fences_and_equal_start_cannot_replace(sessions):
     repo.complete(equal, eligible("equal", 42), 202)
     with sessions() as session:
         assert session.get(PlayerMatchSelection, "p1-0").latest_faceit_match_id == "m"
-        assert session.get(MatchVerificationWork, "equal").work_state == "stopped_superseded"
+        assert session.get(MatchVerificationWork, "equal").work_state == "exhausted"
     newer = candidate(sessions, "newer", 203)
     assert repo.complete(newer, eligible("newer", 43), 204)
     with sessions() as session:
         assert session.get(PlayerMatchSelection, "p1-0").latest_faceit_match_id == "newer"
     assert not repo.complete(claim, eligible("m", 100), 205)
+
+
+@pytest.mark.parametrize("legacy_stop", [False, True])
+def test_equal_start_reopens_only_on_later_event_and_keeps_candidate_budget(sessions, legacy_stop):
+    repo = completion(sessions)
+    work = work_repository(sessions)
+    intake = repository(sessions)
+    repo.complete(candidate(sessions, "m", 100), eligible("m", 42), 100)
+    repo.complete(candidate(sessions, "equal", 101), eligible("equal", 42), 101)
+    if legacy_stop:
+        with sessions.begin() as session:
+            row = session.get(MatchVerificationWork, "equal")
+            row.work_state = "stopped_superseded"
+    assert work.claim_due(102) is None
+    later = normalize_notification({"event": "match_status_ready", "payload": {"id": "equal"}})
+    intake.accept(later, 102)
+
+    now = 102
+    for delay in (5000, 10000, 20000, 0):
+        claim = work.claim_due(now)
+        while claim is not None and claim.match_id == "m":
+            assert repo.complete(claim, eligible("m", 42), now)
+            claim = work.claim_due(now)
+        assert claim is not None and claim.match_id == "equal"
+        assert repo.complete(claim, MatchDetails("unsuccessful"), now)
+        now += delay
+    with sessions() as session:
+        row = session.get(MatchVerificationWork, "equal")
+        assert row.work_state == "exhausted" and row.next_due_at_ms is None
+        assert session.get(PlayerMatchSelection, "p1-0").latest_faceit_match_id == "m"
+    intake.accept(later, now + 1)
+    with sessions() as session:
+        assert session.get(MatchVerificationWork, "equal").work_state == "exhausted"
+
+
+def test_fully_fenced_older_and_terminal_candidates_do_not_reopen(sessions):
+    repo = completion(sessions)
+    intake = repository(sessions)
+    work = work_repository(sessions)
+    repo.complete(candidate(sessions, "m", 100), eligible("m", 43), 100)
+    repo.complete(candidate(sessions, "older", 101), eligible("older", 42), 101)
+    old_ready = normalize_notification({"event": "match_status_ready", "payload": {"id": "older"}})
+    intake.accept(old_ready, 102)
+    assert work.claim_due(102) is None
+    repo.complete(candidate(sessions, "equal", 103), eligible("equal", 43), 103)
+    terminal = normalize_notification({"event": "match_status_finished", "payload": {"id": "equal"}})
+    intake.accept(terminal, 104)
+    equal_ready = normalize_notification({"event": "match_status_ready", "payload": {"id": "equal"}})
+    intake.accept(equal_ready, 105)
+    assert work.claim_due(105) is None
+    with sessions() as session:
+        assert session.get(MatchVerificationWork, "older").work_state == "stopped_superseded"
+        assert session.get(MatchVerificationWork, "equal").work_state == "stopped_terminal"
+        assert session.get(PlayerMatchSelection, "p1-0").latest_faceit_match_id == "m"
 
 
 def test_complete_membership_removal_and_trustworthy_contradiction(sessions):
