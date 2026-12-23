@@ -60,6 +60,13 @@ class PlayerMatchSelection(Base):
     latest_started_at: Mapped[int] = mapped_column(Integer)
 
 
+class SupersededPlayerMatch(Base):
+    __tablename__ = "superseded_player_matches"
+
+    faceit_match_id: Mapped[str] = mapped_column(Text, ForeignKey("matches.faceit_match_id"), primary_key=True)
+    faceit_player_id: Mapped[str] = mapped_column(Text, primary_key=True)
+
+
 class MatchEventReceipt(Base):
     __tablename__ = "match_event_receipts"
     __table_args__ = (

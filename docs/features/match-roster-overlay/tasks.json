@@ -764,7 +764,8 @@
         "docs/features/match-roster-overlay/data-model.md"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t30-fence-partially-superseded-match.md",
-      "status": "todo"
+      "status": "done",
+      "step": "COMMIT"
     },
     {
       "id": "T31",

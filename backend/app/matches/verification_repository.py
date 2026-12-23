@@ -13,6 +13,7 @@ from app.matches.models import (
     MatchTeam,
     MatchVerificationWork,
     PlayerMatchSelection,
+    SupersededPlayerMatch,
 )
 from app.matches.verification_policy import OBSERVATION_MS, next_verification
 from app.matches.work_repository import WorkClaim, WorkRepository
@@ -61,8 +62,13 @@ def _replace_roster(session: Session, match: Match, outcome: MatchDetails, now_m
                 ))
             elif selection.latest_faceit_match_id == match_id:
                 selection.latest_started_at = max(selection.latest_started_at, started_at)
-            elif started_at > selection.latest_started_at:
+            elif (started_at > selection.latest_started_at
+                    and session.get(SupersededPlayerMatch, (match_id, player.player_id)) is None):
                 displaced.add(selection.latest_faceit_match_id)
+                session.add(SupersededPlayerMatch(
+                    faceit_match_id=selection.latest_faceit_match_id,
+                    faceit_player_id=player.player_id,
+                ))
                 selection.latest_faceit_match_id = match_id
                 selection.latest_started_at = started_at
 

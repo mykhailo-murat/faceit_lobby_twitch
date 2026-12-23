@@ -155,3 +155,34 @@ def test_terminal_races_inflight_details_and_newer_match_advances_high_water(tmp
         fixture.responses["new"] = details(match_id="new", started_at=43)
         fixture.now += 5000
         assert fixture.wait_roster(client, lambda state: state["state"] == "available")["roster"]["faceit_match_id"] == "new"
+
+
+def test_partially_superseded_match_cannot_reclaim_players_after_restart(tmp_path):
+    fixture = MatchFixture(tmp_path)
+    fixture.responses["m"] = details(match_id="m", started_at=42)
+    newer = details(match_id="new", started_at=43)
+    newer["teams"]["faction2"]["roster"] = [
+        {"player_id": f"new-{i}", "nickname": f"New {i}"} for i in range(5)
+    ]
+    fixture.responses["new"] = newer
+    with TestClient(fixture.app()) as client:
+        fixture.link(client, "a", "p1-0")
+        fixture.link(client, "b", "p2-0")
+        fixture.notify(client)
+        fixture.wait_roster(client, lambda state: state["state"] == "available")
+        fixture.notify(client, match_id="new")
+        fixture.wait_roster(client, lambda state: state["roster"]["faceit_match_id"] == "new")
+        assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
+    fixture.responses["m"] = details(match_id="m", started_at=44)
+    fixture.now += 15000
+    with TestClient(fixture.app()) as client:
+        fixture.wait_roster(client, lambda state: state["state"] == "available", "b")
+        fixture.wait_roster(client, lambda state: state["state"] == "available")
+        assert fixture.roster(client)["roster"]["faceit_match_id"] == "new"
+        assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
+        fixture.notify(client, "match_status_finished", "new")
+        assert fixture.roster(client)["roster"] is None
+        fixture.notify(client, "match_status_ready", "m")
+        fixture.now += 15000
+        fixture.wait_roster(client, lambda state: state["state"] == "available", "b")
+        assert fixture.roster(client)["roster"] is None

@@ -153,6 +153,15 @@ The existing schema has no generic audit columns, DB defaults, CHECK constraints
 
 **Aggregate root:** player selection. A current selection is derived from the stored high-water and its match's terminal/validity/freshness state plus membership. Do not clear the row on terminal, removal of a player, link change or structural invalidation. A distinct candidate can replace the latest match only on a strictly newer reliably confirmed start. Equal or older starts cannot supersede it even if the old roster is currently hidden. For the same latest match, a trusted eligible re-verification can restore visibility and retain or advance the high-water without lowering it. Updating one player's latest match does not automatically supersede the old match for other participants. The reverse index on latest match serves the scheduler's remaining-selection check.
 
+### `superseded_player_matches`
+
+| Column | Type | Constraints | Notes |
+|---|---|---|---|
+| `faceit_match_id` | TEXT | PK (composite), NOT NULL, FK → `matches(faceit_match_id)` | Previously confirmed match identity. |
+| `faceit_player_id` | TEXT | PK (composite), NOT NULL | Player whose latest selection advanced past this match. |
+
+When selection advances, record the displaced match and player in the same transaction. This pair permanently excludes that match from future selection and candidate attribution for that player, even if a later response revises its source start. Verification continues normally for other participants. Upgrade backfills distinct non-latest memberships present in persisted canonical rosters. Membership history already removed before upgrade cannot be reconstructed.
+
 ### `match_event_receipts`
 
 | Column | Type | Constraints | Notes |
@@ -240,7 +249,12 @@ ON CONFLICT(faceit_player_id) DO UPDATE SET
         excluded.latest_started_at
     )
 WHERE excluded.latest_faceit_match_id = player_match_selections.latest_faceit_match_id
-   OR excluded.latest_started_at > player_match_selections.latest_started_at;
+   OR (excluded.latest_started_at > player_match_selections.latest_started_at
+       AND NOT EXISTS (
+           SELECT 1 FROM superseded_player_matches AS f
+           WHERE f.faceit_match_id = excluded.latest_faceit_match_id
+             AND f.faceit_player_id = excluded.faceit_player_id
+       ));
 ```
 
 This statement is valid only within an eligible matched-generation completion. An obsolete, terminal or structurally invalid match cannot enter it. Same-match recovery does not lower high-water. A different match with an equal/older start leaves the player's previous selection unchanged. Other players can still select the eligible older match independently. On complete roster membership replacement, leave removed players' high-water rows in place so their reads fail membership and obsolete matches cannot restore them.
@@ -322,5 +336,7 @@ Exercise schema FK enforcement, non-null columns, unique players and ordered pos
 - [02_create_player_match_selections.up.sql](migrations/02_create_player_match_selections.up.sql) and [rollback](migrations/02_create_player_match_selections.down.sql)
 - [03_create_match_intake_work.up.sql](migrations/03_create_match_intake_work.up.sql) and [rollback](migrations/03_create_match_intake_work.down.sql)
 - [04_add_candidate_membership_provenance.up.sql](migrations/04_add_candidate_membership_provenance.up.sql) and [rollback](migrations/04_add_candidate_membership_provenance.down.sql) (T24 review follow-up).
+
+- [05_create_superseded_player_matches.up.sql](migrations/05_create_superseded_player_matches.up.sql) and [rollback](migrations/05_create_superseded_player_matches.down.sql) (T30 review follow-up).
 
 Promote these feature-local ordinal pairs in order into equivalent Alembic Python revisions under `backend/migrations/versions/`; assign actual revision IDs at implementation based on then-current head. Roll back in reverse order. The follow-up adds a nullable provenance column to the match verification work table; existing channel data and unknown earlier provenance are retained. Downgrade removes new match data including high-water and terminal tombstones while retaining existing channel links. Before applying the new revisions, arrange a shared SQLite connect hook enabling `PRAGMA foreign_keys=ON` for every application and online Alembic connection, and register the matches ORM mappings with the existing shared Base metadata. Verify the resulting FK pragma and schema/mapping parity in the migration cycle. This enforcement requirement is a consequence of the new declared relational FKs; it does not alter the channel-link schema.

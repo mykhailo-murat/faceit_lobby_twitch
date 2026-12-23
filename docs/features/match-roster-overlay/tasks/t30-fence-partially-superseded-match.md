@@ -9,8 +9,8 @@ files_hint: ["backend/app/matches/verification_repository.py", "backend/app/matc
 owner: "Backend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: "—"
+status: "done"
+step: "COMMIT"
 ---
 
 # T30 — Prevent partially superseded matches from reclaiming players
@@ -62,9 +62,9 @@ Preserve the accepted OpenAPI and events contracts. Update relevant artifacts if
 
 ## Checklist
 
-- [ ] Reproduce the finding through the normal repository or API entry point with a failing regression test.
-- [ ] Implement the correction and make the focused regression tests pass.
-- [ ] Run applicable full backend and frontend regression gates and record evidence.
+- [x] Reproduce the finding through the normal repository or API entry point with a failing regression test.
+- [x] Implement the correction and make the focused regression tests pass.
+- [x] Run applicable full backend and frontend regression gates and record evidence.
 
 ## Edge cases
 
@@ -73,5 +73,11 @@ Preserve the accepted OpenAPI and events contracts. Update relevant artifacts if
 
 ## Definition of Done
 
-- [ ] A recheck of a known older match cannot reclaim any already-superseded player even if its start timestamp is revised upward. Unaffected participants retain the old match, same-latest recovery works, and the fence survives restart.
-- [ ] Focused and applicable full regression gates are green.
+- [x] A recheck of a known older match cannot reclaim any already-superseded player even if its start timestamp is revised upward. Unaffected participants retain the old match, same-latest recovery works, and the fence survives restart.
+- [x] Focused and applicable full regression gates are green.
+
+## Evidence
+
+- RED: authorized API after restart returned old match `m` instead of `new`.
+- GREEN: 24 focused repository, API, migration and metadata tests passed.
+- GATE: 188 backend tests passed, 7 skipped; 72 frontend tests passed, 3 paced tests skipped. Ruff, ESLint, backend wheel and frontend production build passed. The backend gate passed on an isolated rerun after a concurrent-suite latency failure. Docker daemon unavailable (integration tier NON-red); local SQLite/EBS integration passed.

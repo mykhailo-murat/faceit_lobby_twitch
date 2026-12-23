@@ -13,6 +13,7 @@ from app.matches.models import (
     MatchTeam,
     MatchVerificationWork,
     PlayerMatchSelection,
+    SupersededPlayerMatch,
 )
 from app.matches.verification_policy import GRACE_MS
 
@@ -60,11 +61,17 @@ def _candidate_state(session: Session, player_id: str, selection: PlayerMatchSel
             MatchVerificationWork.work_state == "scheduled"),
     )
     if selection is not None:
-        query = query.where(or_(
-            Match.faceit_match_id == selection.latest_faceit_match_id,
-            Match.gameplay_started_at.is_(None),
-            Match.gameplay_started_at > selection.latest_started_at,
-        ))
+        query = query.where(
+            ~select(SupersededPlayerMatch.faceit_match_id).where(
+                SupersededPlayerMatch.faceit_match_id == Match.faceit_match_id,
+                SupersededPlayerMatch.faceit_player_id == player_id,
+            ).exists(),
+            or_(
+                Match.faceit_match_id == selection.latest_faceit_match_id,
+                Match.gameplay_started_at.is_(None),
+                Match.gameplay_started_at > selection.latest_started_at,
+            ),
+        )
     work = session.scalar(query.order_by(
         MatchVerificationWork.observation_started_at_ms.desc(),
         MatchVerificationWork.faceit_match_id,
