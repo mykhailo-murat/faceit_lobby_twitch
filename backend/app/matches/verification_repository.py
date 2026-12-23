@@ -1,11 +1,20 @@
 """Apply a verified result only to the durable, current claim's generation."""
 
+import json
+from dataclasses import asdict
+
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
-from app.integrations.faceit.match_details import MatchDetails
-from app.matches.intake_repository import TERMINAL_STATES, durable_write, stop_terminal
+from app.integrations.faceit.match_details import MatchDetails, RosterPlayer, RosterTeam
+from app.matches.intake_repository import (
+    TERMINAL_STATES,
+    MatchWriteFailed,
+    durable_write,
+    stop_terminal,
+)
 from app.matches.models import (
     Match,
     MatchCandidatePlayer,
@@ -32,6 +41,8 @@ def _stop_if_superseded(session: Session, match_id: str) -> bool:
         work.generation += 1
         work.claimed_generation = None
         work.next_due_at_ms = None
+        work.pending_observation = None
+        work.recovery_pending = 0
     return True
 
 
@@ -91,6 +102,41 @@ class VerificationRepository:
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self._sessions = sessions
 
+    def record_observation(self, claim: WorkClaim, outcome: MatchDetails, observed_at: int) -> bool:
+        """Make an immutable provider observation recoverable before publishing it."""
+        with durable_write(self._sessions) as session:
+            work = WorkRepository.current_claim(session, claim)
+            if work is None:
+                return False
+            if work.pending_observation is None:
+                work.pending_observation = json.dumps({
+                    "observed_at": observed_at, "outcome": asdict(outcome),
+                })
+            return True
+
+    def pending_observations(self) -> list[PendingVerification]:
+        """Read only still-current journal entries; stale generations cannot be replayed."""
+        try:
+            with self._sessions() as session:
+                rows = session.scalars(select(MatchVerificationWork).where(
+                    MatchVerificationWork.work_state == "scheduled",
+                    MatchVerificationWork.claimed_generation == MatchVerificationWork.generation,
+                    MatchVerificationWork.pending_observation.is_not(None),
+                ))
+                observations = []
+                for work in rows:
+                    saved = json.loads(work.pending_observation)
+                    outcome = saved["outcome"]
+                    outcome["teams"] = tuple(RosterTeam(
+                        team["name"], tuple(RosterPlayer(**player) for player in team["players"]),
+                    ) for team in outcome["teams"])
+                    outcome["participant_ids"] = tuple(outcome["participant_ids"])
+                    claim = WorkClaim(work.faceit_match_id, work.generation, work.next_due_at_ms)
+                    observations.append((claim, MatchDetails(**outcome), saved["observed_at"]))
+                return observations
+        except (SQLAlchemyError, ValueError, TypeError, KeyError):
+            raise MatchWriteFailed() from None
+
     def expire_if_window_elapsed(self, claim: WorkClaim, now_ms: int) -> bool:
         """Return true if the claim must not start a provider request."""
         with durable_write(self._sessions) as session:
@@ -100,7 +146,7 @@ class VerificationRepository:
             match = session.get(Match, claim.match_id)
             start = work.observation_started_at_ms
             if (match.last_eligible_verified_at_ms is None and start is not None
-                    and now_ms >= start + OBSERVATION_MS):
+                    and not work.recovery_pending and now_ms >= start + OBSERVATION_MS):
                 work.work_state = "exhausted"
                 if work.last_outcome == "invalid":
                     work.last_outcome = "unavailable"
@@ -109,7 +155,8 @@ class VerificationRepository:
                 return True
             return False
 
-    def complete(self, claim: WorkClaim, outcome: MatchDetails, now_ms: int) -> bool:
+    def complete(self, claim: WorkClaim, outcome: MatchDetails, now_ms: int,
+                 recovered_at_ms: int | None = None) -> bool:
         with durable_write(self._sessions) as session:
             work = WorkRepository.current_claim(session, claim)
             if work is None:
@@ -155,8 +202,16 @@ class VerificationRepository:
             work.consecutive_failures = decision.consecutive_failures
             work.last_outcome = decision.last_outcome
             work.claimed_generation = None
+            work.pending_observation = None
+            if outcome.kind != "unsuccessful":
+                work.recovery_pending = 0
 
             if outcome.kind == "eligible":
                 for match_id in displaced | {claim.match_id}:
                     _stop_if_superseded(session, match_id)
+            if recovered_at_ms is not None and work.work_state == "scheduled":
+                if match.lifecycle_state == "ongoing" and match.roster_valid:
+                    match.requires_recheck = 1
+                if outcome.kind == "eligible":
+                    work.next_due_at_ms = min(work.next_due_at_ms, recovered_at_ms)
             return True

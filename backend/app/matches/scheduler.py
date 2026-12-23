@@ -73,14 +73,22 @@ class MatchScheduler:
         self._wake.set()
 
     async def recover(self) -> None:
-        await database_call(self.work.recover_startup, self.utc_ms())
+        now = self.utc_ms()
+        observations = await database_call(self.verification.pending_observations)
+        for observation in observations:
+            await database_call(self.verification.complete, *observation, now)
+        await database_call(self.work.recover_startup, now)
         self._recover_needed = False
+
+    async def _publish_pending(self, pending: PendingVerification) -> None:
+        if await database_call(self.verification.record_observation, *pending):
+            await database_call(self.verification.complete, *pending)
+        self._pending = None
+        self.completed += 1
 
     async def run_once(self) -> bool:
         if self._pending is not None:
-            await database_call(self.verification.complete, *self._pending)
-            self._pending = None
-            self.completed += 1
+            await self._publish_pending(self._pending)
             return True
         if self._recover_needed:
             await self.recover()
@@ -114,9 +122,7 @@ class MatchScheduler:
             await database_call(self.work.release_claim, claim, self.utc_ms())
             return False
         self._pending = (claim, result, self.utc_ms())
-        await database_call(self.verification.complete, *self._pending)
-        self._pending = None
-        self.completed += 1
+        await self._publish_pending(self._pending)
         return True
 
     async def run(self) -> None:

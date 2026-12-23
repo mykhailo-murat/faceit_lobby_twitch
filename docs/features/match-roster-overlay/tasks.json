@@ -842,11 +842,17 @@
         "backend/app/matches/intake_repository.py",
         "backend/tests/test_match_acceptance.py",
         "backend/tests/test_migrations.py",
-        "docs/features/match-roster-overlay/data-model.md"
+        "docs/features/match-roster-overlay/data-model.md",
+        "backend/migrations/versions/0009_record_pending_match_observation.py",
+        "docs/features/match-roster-overlay/migrations/07_record_pending_match_observation.up.sql",
+        "docs/features/match-roster-overlay/migrations/07_record_pending_match_observation.down.sql",
+        "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md",
+        "docs/features/match-roster-overlay/sad.md",
+        "docs/features/match-roster-overlay/verification.md"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t33-recover-unpublished-supersession.md",
-      "status": "todo",
-      "step": "Р Р†Р вЂљРІР‚Сњ"
+      "status": "done",
+      "step": "COMMIT"
     }
   ]
 }

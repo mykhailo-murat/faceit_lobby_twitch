@@ -104,6 +104,12 @@ class RosterReadRepository:
             if selection is not None:
                 match = session.get(Match, selection.latest_faceit_match_id)
                 if match is not None and match.lifecycle_state not in TERMINAL_STATES:
+                    # If a crash lost the entire observation, its possible participants
+                    # are unknown. Fail closed until authoritative recovery resolves it.
+                    if session.scalar(select(MatchVerificationWork.faceit_match_id).where(
+                        MatchVerificationWork.recovery_pending == 1,
+                    ).limit(1)) is not None:
+                        return hidden("temporarily_unavailable")
                     first_failure = match.first_failure_at_ms
                     if pending is not None:
                         claim, result, observed_at = pending

@@ -1,0 +1,3 @@
+DROP INDEX ix_match_verification_work_recovery_pending;
+ALTER TABLE match_verification_work DROP COLUMN recovery_pending;
+ALTER TABLE match_verification_work DROP COLUMN pending_observation;

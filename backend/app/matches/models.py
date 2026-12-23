@@ -7,6 +7,7 @@ from sqlalchemy import (
     Integer,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -88,6 +89,7 @@ class MatchVerificationWork(Base):
             "ix_match_verification_work_due", "work_state", "claimed_generation",
             "next_due_at_ms", "faceit_match_id",
         ),
+        Index("ix_match_verification_work_recovery_pending", "recovery_pending"),
     )
 
     faceit_match_id: Mapped[str] = mapped_column(Text, ForeignKey("matches.faceit_match_id"), primary_key=True)
@@ -99,6 +101,8 @@ class MatchVerificationWork(Base):
     consecutive_failures: Mapped[int] = mapped_column(Integer)
     last_outcome: Mapped[str] = mapped_column(Text)
     candidate_membership_verified_at_ms: Mapped[int | None] = mapped_column(Integer)
+    pending_observation: Mapped[str | None] = mapped_column(Text)
+    recovery_pending: Mapped[int] = mapped_column(Integer, server_default=text("0"))
 
 
 class MatchCandidatePlayer(Base):

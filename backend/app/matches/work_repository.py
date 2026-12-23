@@ -78,6 +78,7 @@ class WorkRepository:
                 return False
             work.generation += 1
             work.claimed_generation = None
+            work.pending_observation = None
             work.next_due_at_ms = now_ms
             return True
 
@@ -92,7 +93,10 @@ class WorkRepository:
                 match = session.get(Match, work.faceit_match_id)
                 if match.lifecycle_state == "ongoing" and match.roster_valid:
                     match.requires_recheck = 1
-                if work.claimed_generation is not None:
+                if work.claimed_generation is not None and work.pending_observation is None:
+                    # Durable observations are replayed by the scheduler first.
+                    # An abandoned claim without one has unknown membership.
+                    work.recovery_pending = 1
                     work.generation += 1
                     work.claimed_generation = None
                     work.next_due_at_ms = min(work.next_due_at_ms, now_ms)

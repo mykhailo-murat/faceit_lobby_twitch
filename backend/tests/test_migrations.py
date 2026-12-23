@@ -49,7 +49,7 @@ def test_sqlite_migration_cycle(tmp_path: Path) -> None:
     app = create_app(database_url)
     with TestClient(app) as client, app.state.session_factory() as session:
         assert client.get("/health").status_code == 200
-        assert MigrationContext.configure(session.connection()).get_current_revision() == "0008"
+        assert MigrationContext.configure(session.connection()).get_current_revision() == "0009"
         assert session.execute(text("SELECT count(*) FROM channel_links")).scalar_one() == 0
 
 
@@ -186,5 +186,28 @@ def test_late_discovered_older_memberships_are_backfilled(tmp_path: Path) -> Non
         command.upgrade(config, "head")
         with engine.connect() as connection:
             assert connection.execute(text("SELECT * FROM superseded_player_matches")).all() == [("old", "shared")]
+    finally:
+        engine.dispose()
+
+
+def test_pending_observation_migration_preserves_existing_claims(tmp_path: Path) -> None:
+    url = URL.create("sqlite", database=str(tmp_path / "observations.sqlite3"))
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    config.attributes["database_url"] = url
+    command.upgrade(config, "0008")
+    engine = create_engine(url)
+    try:
+        with engine.begin() as connection:
+            connection.execute(text("INSERT INTO matches VALUES ('m','preparing',NULL,0,NULL,NULL,NULL,0)"))
+            connection.execute(text("INSERT INTO match_verification_work VALUES ('m','scheduled',1,1,100,100,0,'pending',NULL)"))
+        command.upgrade(config, "head")
+        with engine.begin() as connection:
+            assert connection.execute(text("SELECT generation,claimed_generation,pending_observation,recovery_pending FROM match_verification_work")).one() == (1, 1, None, 0)
+            connection.execute(text("UPDATE match_verification_work SET pending_observation='{}', recovery_pending=1"))
+        command.downgrade(config, "0008")
+        assert {"pending_observation", "recovery_pending"}.isdisjoint(column["name"] for column in inspect(engine).get_columns("match_verification_work"))
+        command.upgrade(config, "head")
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT generation,claimed_generation,pending_observation,recovery_pending FROM match_verification_work")).one() == (1, 1, None, 0)
     finally:
         engine.dispose()

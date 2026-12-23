@@ -59,6 +59,8 @@ def stop_terminal(session: Session, match: Match, work: MatchVerificationWork,
     work.next_due_at_ms = None
     work.work_state = "stopped_terminal"
     work.last_outcome = "terminal"
+    work.pending_observation = None
+    work.recovery_pending = 0
     session.execute(delete(MatchCandidatePlayer).where(
         MatchCandidatePlayer.faceit_match_id == match.faceit_match_id,
     ))

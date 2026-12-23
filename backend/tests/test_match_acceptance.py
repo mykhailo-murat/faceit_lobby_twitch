@@ -172,7 +172,8 @@ def test_partially_superseded_match_cannot_reclaim_players_after_restart(tmp_pat
         fixture.notify(client)
         fixture.wait_roster(client, lambda state: state["state"] == "available")
         fixture.notify(client, match_id="new")
-        fixture.wait_roster(client, lambda state: state["roster"]["faceit_match_id"] == "new")
+        fixture.wait_roster(client, lambda state: state["roster"] is not None
+                            and state["roster"]["faceit_match_id"] == "new")
         assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
     fixture.responses["m"] = details(match_id="m", started_at=44)
     fixture.now += 15000
@@ -278,7 +279,9 @@ def test_unpublished_verification_result_fences_authorized_roster(tmp_path, stat
             assert fixture.roster(client)["roster"] is None
 
 
-def test_abandoned_unpublished_terminal_is_hidden_on_restart_until_rechecked(tmp_path, monkeypatch):
+@pytest.mark.parametrize("observation_saved", [False, True])
+def test_abandoned_unpublished_terminal_is_hidden_on_restart_until_rechecked(
+        tmp_path, monkeypatch, observation_saved):
     from app.matches.intake_repository import MatchCommitUnknown
 
     fixture = MatchFixture(tmp_path)
@@ -294,7 +297,8 @@ def test_abandoned_unpublished_terminal_is_hidden_on_restart_until_rechecked(tmp
             blocked.set()
             raise MatchCommitUnknown()
 
-        monkeypatch.setattr(app.state.match_scheduler.verification, "complete", fail_completion)
+        method = "complete" if observation_saved else "record_observation"
+        monkeypatch.setattr(app.state.match_scheduler.verification, method, fail_completion)
         fixture.responses["m"] = details(match_id="m", status="FINISHED")
         fixture.now += 15000
         assert blocked.wait(4)
@@ -302,12 +306,18 @@ def test_abandoned_unpublished_terminal_is_hidden_on_restart_until_rechecked(tmp
 
     fixture.delayed = "m"
     with TestClient(fixture.app()) as client:
-        assert fixture.entered.wait(4)
-        try:
-            assert fixture.roster(client)["roster"] is None
-        finally:
-            fixture.release.set()
-        fixture.wait_roster(client, lambda state: state["state"] == "no_match")
+        if observation_saved:
+            # The journal can replay the already confirmed terminal fact.
+            assert fixture.roster(client)["state"] == "no_match"
+            assert not fixture.entered.is_set()
+            assert fixture.calls == ["m", "m"]
+        else:
+            assert fixture.entered.wait(4)
+            try:
+                assert fixture.roster(client)["roster"] is None
+            finally:
+                fixture.release.set()
+            fixture.wait_roster(client, lambda state: state["state"] == "no_match")
 
 
 @pytest.mark.parametrize("old_start,expected", [(42, "new"), (43, "old")])
@@ -340,3 +350,78 @@ def test_late_discovered_match_keeps_reliable_precedence(tmp_path, old_start, ex
             fixture.notify(client, "match_status_finished", "new")
             assert fixture.roster(client)["roster"] is None
             assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "old"
+
+
+@pytest.mark.parametrize("journal_unavailable,restart_terminal", [(False, False), (False, True), (True, False)])
+def test_unpublished_newer_match_cannot_restore_old_on_restart(
+        tmp_path, monkeypatch, journal_unavailable, restart_terminal):
+    from sqlalchemy import event as sql_event
+    from sqlalchemy.exc import SQLAlchemyError
+
+    from app.matches.intake_repository import MatchWriteFailed
+
+    fixture = MatchFixture(tmp_path)
+    fixture.responses["m"] = details(match_id="m", started_at=42)
+    newer = details(match_id="new", started_at=43)
+    newer["teams"]["faction2"]["roster"] = [
+        {"player_id": f"new-{i}", "nickname": f"New {i}"} for i in range(5)
+    ]
+    fixture.responses["new"] = newer
+    app = fixture.app()
+    with TestClient(app) as client:
+        fixture.link(client, "a", "p1-0")
+        fixture.link(client, "b", "p2-0")
+        fixture.notify(client)
+        fixture.wait_roster(client, lambda state: state["state"] == "available")
+        scheduler = app.state.match_scheduler
+        original_complete = scheduler.verification.complete
+
+        def fail_completion(claim, outcome, observed_at, *args):
+            if claim.match_id == "new":
+                raise MatchWriteFailed()
+            return original_complete(claim, outcome, observed_at, *args)
+
+        monkeypatch.setattr(scheduler.verification, "complete", fail_completion)
+        fixture.delayed = "new"
+        fixture.notify(client, match_id="new")
+        assert fixture.entered.wait(4)
+        if journal_unavailable:
+            with app.state.session_factory() as session:
+                engine = session.get_bind()
+
+            def fail_work_write(_connection, _cursor, statement, *_):
+                if statement.upper().startswith("UPDATE MATCH_VERIFICATION_WORK"):
+                    raise SQLAlchemyError("injected observation write failure")
+
+            sql_event.listen(engine, "before_cursor_execute", fail_work_write)
+        fixture.release.set()
+        deadline = time.monotonic() + 4
+        while scheduler.storage_failures == 0 and time.monotonic() < deadline:
+            time.sleep(0.025)
+        assert scheduler.storage_failures > 0
+        assert fixture.roster(client)["roster"] is None
+        assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
+
+    fixture.entered.clear()
+    fixture.release.clear()
+    if restart_terminal:
+        fixture.responses["new"] = details(match_id="new", status="FINISHED")
+    with TestClient(fixture.app()) as client:
+        assert fixture.entered.wait(4)
+        try:
+            assert fixture.roster(client)["roster"] is None
+            unaffected = fixture.roster(client, "b")
+            if journal_unavailable:
+                # Without a durable observation, membership is unknown until recheck.
+                assert unaffected["roster"] is None
+            else:
+                assert unaffected["roster"]["faceit_match_id"] == "m"
+        finally:
+            fixture.release.set()
+        if restart_terminal:
+            fixture.wait_roster(client, lambda state: state["state"] == "no_match")
+        else:
+            assert fixture.wait_roster(client, lambda state: state["roster"] is not None)["roster"]["faceit_match_id"] == "new"
+            fixture.notify(client, "match_status_finished", "new")
+        assert fixture.roster(client)["roster"] is None
+        assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
