@@ -4,7 +4,7 @@ title: "Render desktop edge icons, five-player panels and requested status"
 layer: "ui"
 deps: ["T16"]
 blocks: ["T18", "T20", "T40"]
-acs: ["AC-03", "AC-03b", "AC-05", "AC-06", "AC-11", "AC-12", "AC-12b"]
+acs: ["AC-01", "AC-01b", "AC-02", "AC-03", "AC-03b", "AC-05", "AC-06", "AC-07", "AC-11", "AC-12", "AC-12b"]
 files_hint: ["extension/src/viewer/DesktopRosterOverlay.tsx", "extension/src/viewer/DesktopRosterOverlay.module.css", "extension/src/viewer/TeamEdgeTrigger.tsx", "extension/src/viewer/TeamRosterList.tsx", "extension/src/viewer/TeamRosterList.module.css", "extension/src/viewer/RosterStatus.tsx", "extension/src/viewer/RosterStatus.module.css", "extension/src/shared/ui/StatusNotice.tsx", "extension/src/shared/ui/StatusNotice.module.css", "extension/src/config/StatusNotice.tsx", "extension/src/viewer/main.tsx", "extension/src/viewer/DesktopRosterOverlay.test.tsx", "extension/src/viewer/RosterStatus.test.tsx"]
 owner: "Frontend Lead"
 estimate: "8h"
@@ -91,12 +91,13 @@ Deliver SCR-01/02/03 with shared ordered list and status components, exposing on
 > | default | GET 200 available and authorized. Show source team 1 left and team 2 right, both panels closed (AC-01/03/04/13). | NEW: DesktopRosterOverlay, NEW: TeamEdgeTrigger | WF-01-A |
 > | default.grace | GET 200 temporarily_unavailable with eligible roster and positive grace. Retain both icons and still-valid selection. Offer status only through native highlight (AC-12b). | DesktopRosterOverlay, TeamEdgeTrigger, NEW: RosterStatus, StatusNotice | WF-01-A / WF-06-A |
 > | loading.authorization | Wait for current signed Twitch context on initial entry, auth change or restored visibility. No protected content (US-03/07). | DesktopRosterOverlay | WF-01-B |
+> | empty.no_match | GET 200 no_match. Clear all roster controls after terminal confirmation or ordinary observation exhaustion (AC-01b/06/07/12). | DesktopRosterOverlay | WF-01-B |
 > | empty.preparing | GET 200 preparing. No icons, no temporary status even if a pregame roster is known (AC-01b/02). | DesktopRosterOverlay | WF-01-B |
 > | empty.invalid_roster | GET 200 invalid_roster or trustworthy contradiction. Hide exact affected roster and any open list. No partial data (AC-11). | DesktopRosterOverlay | WF-01-B |
 > | error.read | 500 storage_read_failed, 503 authorization_unavailable, transport/parse/invalid snapshot or three-second deadline expiry. Hide prior roster, apply safe retry and status (ADR 0002, US-07). | DesktopRosterOverlay, RosterStatus, StatusNotice | WF-01-B / WF-06-C |
 > | hidden | Twitch hides overlay or viewer leaves. Stop polling, clear selection/status and release hit regions (AC-05, ADR 0002). | DesktopRosterOverlay | WF-01-B |
 > | success.replaced | Authorized response confirms newer match or different linked player with eligible roster. Replace choices and start both lists closed (AC-07b/08). | DesktopRosterOverlay, TeamEdgeTrigger | WF-01-A |
-— `screens.md §Screens, SCR-01 states: default, default.grace, loading.authorization, empty.preparing, empty.invalid_roster, error.read, hidden, success.replaced, abridged` · full text: [screens.md](../screens.md)
+— `screens.md §Screens, SCR-01 states: empty.no_match, default, default.grace, loading.authorization, empty.preparing, empty.invalid_roster, error.read, hidden, success.replaced, abridged` · full text: [screens.md](../screens.md)
 
 > | default | Eligible roster and fresh hover on left icon (or deliberate keyboard activation). Reveal first team from left with about one-fifth video width (AC-03b/05). | DesktopRosterOverlay, TeamEdgeTrigger, NEW: TeamRosterList | WF-02-A |
 > | default.hover_panel | Pointer moves from left icon into its contiguous panel. Keep it open and interactive (AC-05). | DesktopRosterOverlay, TeamEdgeTrigger, TeamRosterList | WF-02-A |
@@ -142,6 +143,35 @@ No DB changes.
 
 ## Acceptance criteria
 
+[Viewer.acceptance.test.tsx](../../../../extension/src/viewer/Viewer.acceptance.test.tsx) covers automatic discovery on both surfaces, quiet preparation, exhausted verification and late events after replacement. See the lifecycle test and the incomplete exhaustion and reconciliation test (AC-01, AC-01b, AC-02, AC-07).
+
+### AC-01 — happy
+
+> **Given** a Broadcaster's Twitch channel links a pre-enrolled test player and the linked player starts a regular FACEIT CS2 match whose lifecycle notifications are delivered
+>
+> **When** the match is confirmed to be in gameplay with a complete match roster containing the linked FACEIT Player ID
+>
+> **Then** the channel's current match becomes available automatically through two desktop team icons and two team selectors in the opened mobile extension, without any match entry or additional broadcaster action.
+— `spec.md §5, AC-01, verbatim` · full text: [spec.md](../spec.md)
+
+### AC-01b — error
+
+> **Given** a match lifecycle notification has identified a candidate match, but FACEIT still reports preparations, its verification is temporarily unavailable, or its details are incomplete
+>
+> **When** a subsequent verification can be attempted within the defined retry budget
+>
+> **Then** the extension automatically rechecks the known match until FACEIT confirms gameplay and complete eligible details, a terminal outcome is confirmed, or the defined observation window or failure retry budget is exhausted. A successful confirmation that the match is still preparing is an ordinary pre-game state, with no temporary-unavailability status. Once the match becomes eligible, the corresponding desktop team icons or mobile team selectors are available. If required information remains unavailable or incomplete after the failure retry budget is exhausted, the unconfirmed roster remains hidden and temporary unavailability is reported; a later relevant notification may trigger another verification attempt. This does not require discovery of a match whose notifications were never received.
+— `spec.md §5, AC-01b, verbatim` · full text: [spec.md](../spec.md)
+
+### AC-02 — domain invariant
+
+> **Given** the extension has identified a linked player's match and FACEIT reports that the match is still preparing for gameplay
+>
+> **When** its match roster becomes available before game start
+>
+> **Then** desktop team icons and panels remain hidden and the mobile extension offers no team selections or player lists until FACEIT confirms gameplay and the complete eligible roster. Creation or readiness alone does not establish gameplay. The discovered match is rechecked as described in AC-01b during its pre-game observation window. If a subsequent trustworthy current evaluation of a previously confirmed match affirmatively reports ordinary preparation instead of ongoing gameplay, that roster loses eligibility immediately and both surfaces close its lists. Restore only after a fresh eligible ongoing confirmation for the still-latest, nonterminal match. An unsuccessful or inconclusive retrieval follows the temporary-failure behavior in AC-12b.
+— `spec.md §5, AC-02, verbatim` · full text: [spec.md](../spec.md)
+
 ### AC-03 — happy
 
 > **Given** a match roster has been confirmed for the channel's current match
@@ -177,6 +207,15 @@ No DB changes.
 >
 > **Then** the extension clears the match, hides both desktop team icons, removes the mobile team selectors, and closes any open team panel or mobile player list for existing and newly joining viewers. A valid authenticated terminal notification for that match is sufficient for clearing it even if a subsequent details retrieval fails. Viewers no longer see nicknames from the ended match.
 — `spec.md §5, AC-06, verbatim` · full text: [spec.md](../spec.md)
+
+### AC-07 — domain invariant
+
+> **Given** a linked profile has a confirmed terminal outcome for a previous match or a distinct confirmed current match
+>
+> **When** a duplicate or late match lifecycle notification for the previous match arrives
+>
+> **Then** the extension keeps the previous match cleared and preserves any distinct confirmed current match. An ended or superseded match cannot become current again because of an older notification.
+— `spec.md §5, AC-07, verbatim` · full text: [spec.md](../spec.md)
 
 ### AC-11 — domain invariant
 

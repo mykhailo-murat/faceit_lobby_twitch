@@ -161,3 +161,9 @@ Backend pytest passed 222 tests with 7 skipped in 49.06 s. Frontend Vitest passe
 The 0006 regression returned equal and unknown memberships alongside the strictly older pair. Migration 0007 and its staged SQL now compare each candidate start with the player's confirmed high-water. Upgrade, downgrade and reapply from 0006 and 0007 preserved the older pair, the independent selection and a pre-existing equal-start fence. The signed roster API retained the incumbent across the upgrade and restart, then selected the ten-player candidate after a later notification and confirmation of a strictly newer start.
 
 Backend pytest passed 225 tests with 7 skipped. Ruff and the diff check passed. Local FastAPI and SQLite integration ran directly. Docker was unavailable under the automatic integration policy.
+
+## Review follow-up T40 — viewer acceptance trace
+
+The metadata check initially reported missing AC-01, AC-01b, AC-02 and AC-07 on T17. Both T17 and T18 now list 11 criteria each in their frontmatter and tasks.json. The four added excerpts match the specification. The screen references and Viewer.acceptance.test.tsx cover both surfaces through discovery, preparation, incomplete verification and late events after replacement.
+
+Vitest passed 73 tests with 3 skipped across 12 files. ESLint, TypeScript, Vite build and the diff check passed.

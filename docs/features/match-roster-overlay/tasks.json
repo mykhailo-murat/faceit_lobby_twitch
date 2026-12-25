@@ -397,10 +397,14 @@
         "T16"
       ],
       "acs": [
+        "AC-01",
+        "AC-01b",
+        "AC-02",
         "AC-03",
         "AC-03b",
         "AC-05",
         "AC-06",
+        "AC-07",
         "AC-11",
         "AC-12",
         "AC-12b"
@@ -433,9 +437,13 @@
         "T17"
       ],
       "acs": [
+        "AC-01",
+        "AC-01b",
+        "AC-02",
         "AC-03c",
         "AC-04",
         "AC-05b",
+        "AC-07",
         "AC-08",
         "AC-12",
         "AC-12b",
@@ -1076,7 +1084,8 @@
         "docs\\features\\match-roster-overlay\\verification.md"
       ],
       "file": "docs\\features\\match-roster-overlay\\tasks\\t40-sync-viewer-criteria.md",
-      "status": "todo"
+      "status": "done",
+      "step": "COMMIT"
     }
   ]
 }

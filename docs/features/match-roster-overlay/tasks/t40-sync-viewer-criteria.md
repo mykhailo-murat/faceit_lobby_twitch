@@ -9,7 +9,8 @@ files_hint: ["docs\\features\\match-roster-overlay\\tasks.json", "docs\\features
 owner: "Frontend Lead"
 estimate: "2h"
 context_budget: "S"
-status: "todo"
+status: "done"
+step: "COMMIT"
 ---
 
 # T40 — Align viewer task metadata with screen states and acceptance tests
@@ -45,9 +46,9 @@ Use [screens](../screens.md), [UX flows](../ux-flows.md), [T20](t20-verify-viewe
 
 ## Verification
 
-- [ ] Add applicable IDs to T17 and T18 in tasks.json and their frontmatter. Align the criteria excerpts and screen references with the specification.
-- [ ] Verify all four IDs reach a UI task and a component or integration test. Check the existing mappings and completed task statuses.
-- [ ] Validate the JSON, compare the task metadata and run the relevant viewer tests. Record evidence in verification.md.
+- [x] Add applicable IDs to T17 and T18 in tasks.json and their frontmatter. Align the criteria excerpts and screen references with the specification.
+- [x] Verify all four IDs reach a UI task and a component or integration test. Check the existing mappings and completed task statuses.
+- [x] Validate the JSON, compare the task metadata and run the relevant viewer tests. Record evidence in verification.md.
 
 ## Acceptance criteria
 
@@ -85,5 +86,5 @@ Use [screens](../screens.md), [UX flows](../ux-flows.md), [T20](t20-verify-viewe
 
 ## Definition of Done
 
-- [ ] UI task metadata traces each applicable criterion to its screen state and a viewer test. Task files and the index agree.
-- [ ] Complete the verification steps and submit for independent review.
+- [x] UI task metadata traces each applicable criterion to its screen state and a viewer test. Task files and the index agree.
+- [x] Complete the verification steps and submit for independent review.

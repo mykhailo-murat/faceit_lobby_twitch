@@ -4,7 +4,7 @@ title: "Render mobile selectors and one expanded five-player list"
 layer: "ui"
 deps: ["T16", "T17"]
 blocks: ["T20", "T40"]
-acs: ["AC-03c", "AC-04", "AC-05b", "AC-08", "AC-12", "AC-12b", "AC-13"]
+acs: ["AC-01", "AC-01b", "AC-02", "AC-03c", "AC-04", "AC-05b", "AC-07", "AC-08", "AC-12", "AC-12b", "AC-13"]
 files_hint: ["extension/src/viewer/MobileRosterView.tsx", "extension/src/viewer/MobileRosterView.module.css", "extension/src/viewer/mobile.tsx", "extension/src/shared/ui/ExtensionView.tsx", "extension/src/shared/ui/ExtensionView.module.css", "extension/src/viewer/MobileRosterView.test.tsx", "extension/src/shared/ui/ExtensionView.test.tsx"]
 owner: "Frontend Lead"
 estimate: "6h"
@@ -118,7 +118,7 @@ Deliver SCR-04/05 with touch-specific independent local team interaction and a c
 — `screens.md §Screens, SCR-05 states: default, default.second, success.switched, empty.dismissed, empty.invalidated, default.grace, hidden, abridged` · full text: [screens.md](../screens.md)
 
 > | error.provider_grace.mobile | Open mobile view during eligible positive grace. Show inline provider status above selectors and any still-active list (AC-12b). | MobileRosterView, ExtensionView, RosterStatus, StatusNotice | WF-06-D |
-> | error.provider_no_roster.mobile | Open mobile with unavailable state and null roster or expired grace. Render status only beneath heading, with no choices/lists (AC-12/12b). | MobileRosterView, ExtensionView, RosterStatus, StatusNotice | WF-06-E |
+> | error.provider_no_roster.mobile | Open mobile with unavailable state and null roster or expired grace. Render status only beneath heading, with no choices/lists (AC-01b/12/12b). | MobileRosterView, ExtensionView, RosterStatus, StatusNotice | WF-06-E |
 > | error.read.mobile | Open mobile on EBS read failure or 429. Show distinct temporary read guidance and backoff, no roster (ADR 0002/0007). | MobileRosterView, ExtensionView, RosterStatus, StatusNotice | WF-06-F |
 > | hidden.mobile | Close mobile or host hide. Remove status and list, stop polling and restore only after authoritatively reopening. | MobileRosterView, RosterStatus | WF-04-D |
 — `screens.md §Screens, SCR-06 states: error.provider_grace.mobile, error.provider_no_roster.mobile, error.read.mobile, hidden.mobile, abridged` · full text: [screens.md](../screens.md)
@@ -146,6 +146,35 @@ No DB changes.
 
 ## Acceptance criteria
 
+[Viewer.acceptance.test.tsx](../../../../extension/src/viewer/Viewer.acceptance.test.tsx) covers automatic discovery on both surfaces, quiet preparation, exhausted verification and late events after replacement. See the lifecycle test and the incomplete exhaustion and reconciliation test (AC-01, AC-01b, AC-02, AC-07).
+
+### AC-01 — happy
+
+> **Given** a Broadcaster's Twitch channel links a pre-enrolled test player and the linked player starts a regular FACEIT CS2 match whose lifecycle notifications are delivered
+>
+> **When** the match is confirmed to be in gameplay with a complete match roster containing the linked FACEIT Player ID
+>
+> **Then** the channel's current match becomes available automatically through two desktop team icons and two team selectors in the opened mobile extension, without any match entry or additional broadcaster action.
+— `spec.md §5, AC-01, verbatim` · full text: [spec.md](../spec.md)
+
+### AC-01b — error
+
+> **Given** a match lifecycle notification has identified a candidate match, but FACEIT still reports preparations, its verification is temporarily unavailable, or its details are incomplete
+>
+> **When** a subsequent verification can be attempted within the defined retry budget
+>
+> **Then** the extension automatically rechecks the known match until FACEIT confirms gameplay and complete eligible details, a terminal outcome is confirmed, or the defined observation window or failure retry budget is exhausted. A successful confirmation that the match is still preparing is an ordinary pre-game state, with no temporary-unavailability status. Once the match becomes eligible, the corresponding desktop team icons or mobile team selectors are available. If required information remains unavailable or incomplete after the failure retry budget is exhausted, the unconfirmed roster remains hidden and temporary unavailability is reported; a later relevant notification may trigger another verification attempt. This does not require discovery of a match whose notifications were never received.
+— `spec.md §5, AC-01b, verbatim` · full text: [spec.md](../spec.md)
+
+### AC-02 — domain invariant
+
+> **Given** the extension has identified a linked player's match and FACEIT reports that the match is still preparing for gameplay
+>
+> **When** its match roster becomes available before game start
+>
+> **Then** desktop team icons and panels remain hidden and the mobile extension offers no team selections or player lists until FACEIT confirms gameplay and the complete eligible roster. Creation or readiness alone does not establish gameplay. The discovered match is rechecked as described in AC-01b during its pre-game observation window. If a subsequent trustworthy current evaluation of a previously confirmed match affirmatively reports ordinary preparation instead of ongoing gameplay, that roster loses eligibility immediately and both surfaces close its lists. Restore only after a fresh eligible ongoing confirmation for the still-latest, nonterminal match. An unsuccessful or inconclusive retrieval follows the temporary-failure behavior in AC-12b.
+— `spec.md §5, AC-02, verbatim` · full text: [spec.md](../spec.md)
+
 ### AC-03c — happy
 
 > **Given** a confirmed current match is available and a Viewer opens the Twitch mobile extension view
@@ -172,6 +201,15 @@ No DB changes.
 >
 > **Then** the selected five-player list opens, closes to the two-selector view, or switches as appropriate. The selection is local to that Viewer and the second Viewer's state is unaffected. Closing and reopening the mobile extension begins again with neither team list expanded.
 — `spec.md §5, AC-05b, verbatim` · full text: [spec.md](../spec.md)
+
+### AC-07 — domain invariant
+
+> **Given** a linked profile has a confirmed terminal outcome for a previous match or a distinct confirmed current match
+>
+> **When** a duplicate or late match lifecycle notification for the previous match arrives
+>
+> **Then** the extension keeps the previous match cleared and preserves any distinct confirmed current match. An ended or superseded match cannot become current again because of an older notification.
+— `spec.md §5, AC-07, verbatim` · full text: [spec.md](../spec.md)
 
 ### AC-08 — cross-context
 
