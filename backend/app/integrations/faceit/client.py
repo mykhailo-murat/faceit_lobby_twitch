@@ -3,7 +3,7 @@ import json
 import math
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from urllib.parse import quote, unquote, urlsplit, urlunsplit
@@ -126,6 +126,7 @@ class FaceitClient:
     async def _fetch[T](self, path: str, params: dict[str, str] | None,
                         parse: Callable[[object], T], *, lookup: bool = False,
                         match_verification: bool = False) -> T:
+        retry_after = None
         try:
             async with asyncio.timeout(self._deadline):
                 async with self._http.stream(
@@ -149,15 +150,18 @@ class FaceitClient:
                     body = bytearray()
                     async for chunk in response.aiter_bytes():
                         if len(body) + len(chunk) > 262144:
-                            raise ProviderError("provider_invalid_response")
+                            raise ProviderError("provider_invalid_response", retry_after)
                         body.extend(chunk)
                     try:
-                        return parse(json.loads(body))
+                        result = parse(json.loads(body))
                     except (ValueError, UnicodeError, RecursionError):
-                        raise ProviderError("provider_invalid_response") from None
+                        raise ProviderError("provider_invalid_response", retry_after) from None
+                    if isinstance(result, MatchDetails) and result.kind == "unsuccessful" and retry_after is not None:
+                        return replace(result, retry_after=retry_after)
+                    return result
         except (TimeoutError, httpx.TimeoutException):
-            raise ProviderError("provider_timeout") from None
+            raise ProviderError("provider_timeout", retry_after) from None
         except httpx.DecodingError:
-            raise ProviderError("provider_invalid_response") from None
+            raise ProviderError("provider_invalid_response", retry_after) from None
         except httpx.RequestError:
-            raise ProviderError("provider_unavailable") from None
+            raise ProviderError("provider_unavailable", retry_after) from None

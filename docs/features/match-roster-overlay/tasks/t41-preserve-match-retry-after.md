@@ -9,7 +9,8 @@ files_hint: ["backend/app/integrations/faceit/client.py", "backend/app/integrati
 owner: "Backend Lead"
 estimate: "3h"
 context_budget: "M"
-status: "todo"
+status: "done"
+step: "COMMIT"
 ---
 
 # T41 — Preserve Retry-After across failed match verification responses
@@ -59,12 +60,12 @@ Reuse the existing MatchDetails.retry_after field and provider admission policy.
 
 ## Verification
 
-- [ ] Reproduce R21 with HTTP 200 and Retry-After: 60 for malformed JSON, oversized bodies, invalid shapes and unsuccessful normalized match details. Cover failures during streaming or decoding after headers arrive.
-- [ ] Exercise the real client and scheduler with a controlled clock. For completion at 100 ms, verify work stays due at 5100 ms, no provider call starts at 5100 or 60099 ms, and the next call can start at 60100 ms.
-- [ ] Check missing and invalid headers, existing HTTP error handling, valid match responses and configuration calls.
-- [ ] Run the backend suite, lint and diff check. Record evidence in verification.md.
+- [x] Reproduce R21 with HTTP 200 and Retry-After: 60 for malformed JSON, oversized bodies, invalid shapes and unsuccessful normalized match details. Cover failures during streaming or decoding after headers arrive.
+- [x] Exercise the real client and scheduler with a controlled clock. For completion at 100 ms, verify work stays due at 5100 ms, no provider call starts at 5100 or 60099 ms, and the next call can start at 60100 ms.
+- [x] Check missing and invalid headers, existing HTTP error handling, valid match responses and configuration calls.
+- [x] Run the backend suite, lint and diff check. Record evidence in verification.md.
 
 ## Definition of Done
 
-- [ ] Failed match verification retains valid upstream Retry-After through body processing and parsing. The scheduler keeps due work pending until the provider cooldown expires.
-- [ ] Complete verification and submit for independent review.
+- [x] Failed match verification retains valid upstream Retry-After through body processing and parsing. The scheduler keeps due work pending until the provider cooldown expires.
+- [x] Complete verification and submit for independent review.

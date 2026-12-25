@@ -128,3 +128,39 @@ def test_match_failure_preserves_valid_provider_retry_after(status):
     assert result.retry_after == 60
     malformed = verify(lambda _: httpx.Response(status, headers={"Retry-After": "-1"}))
     assert malformed.retry_after is None
+
+
+@pytest.mark.parametrize("body", [b"invalid", b"x" * 262145, b"{}", b"null"])
+@pytest.mark.parametrize(("header", "expected"), [("60", 60), ("-1", None), (None, None)])
+def test_failed_match_body_preserves_valid_retry_after(body, header, expected):
+    headers = {"Retry-After": header} if header is not None else {}
+    result = verify(lambda _: httpx.Response(200, content=body, headers=headers))
+    assert result.kind == "unsuccessful"
+    assert result.retry_after == expected
+
+
+def test_failed_match_normalization_preserves_membership_and_retry_after():
+    result = verify(lambda _: httpx.Response(200, json=details(started_at=None), headers={"Retry-After": "60"}))
+    assert result.kind == "unsuccessful"
+    assert result.reason == "invalid_start"
+    assert result.membership_complete
+    assert len(result.participant_ids) == 10
+    assert result.retry_after == 60
+
+
+@pytest.mark.parametrize("failure", [httpx.ReadError, httpx.ReadTimeout, httpx.DecodingError])
+def test_failed_match_stream_preserves_retry_after(failure):
+    class BrokenStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b"{"
+            raise failure("interrupted response")
+
+    result = verify(lambda _: httpx.Response(200, stream=BrokenStream(), headers={"Retry-After": "60"}))
+    assert result.kind == "unsuccessful"
+    assert result.retry_after == 60
+
+
+def test_eligible_match_keeps_normal_schedule_with_retry_after():
+    result = verify(lambda _: httpx.Response(200, json=details(), headers={"Retry-After": "60"}))
+    assert result.kind == "eligible"
+    assert result.retry_after is None

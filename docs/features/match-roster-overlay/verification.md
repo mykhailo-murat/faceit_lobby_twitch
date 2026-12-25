@@ -167,3 +167,11 @@ Backend pytest passed 225 tests with 7 skipped. Ruff and the diff check passed. 
 The metadata check initially reported missing AC-01, AC-01b, AC-02 and AC-07 on T17. Both T17 and T18 now list 11 criteria each in their frontmatter and tasks.json. The four added excerpts match the specification. The screen references and Viewer.acceptance.test.tsx cover both surfaces through discovery, preparation, incomplete verification and late events after replacement.
 
 Vitest passed 73 tests with 3 skipped across 12 files. ESLint, TypeScript, Vite build and the diff check passed.
+
+## Review follow-up T41 — Retry-After on failed match verification
+
+Before the fix, ten regression cases failed. Invalid JSON, oversized bodies, invalid shapes, unsuccessful normalization and interrupted streams lost the 60-second interval. The scheduler started a second call at 5100 ms. The client now retains the validated interval on failures after receiving headers, including unsuccessful outcomes with membership hints.
+
+With completion at 100 ms, the scheduler kept work due at 5100 ms, rejected starts at 5100 and 60099 ms and admitted the next start at 60100 ms. The controls covered HTTP 503, absent or invalid headers, eligible matches and configuration calls.
+
+All 71 focused tests passed. Backend pytest passed 244 tests with 7 skipped. Ruff and the diff check passed. Local FastAPI and SQLite integration ran directly. Docker was unavailable under the automatic integration policy.

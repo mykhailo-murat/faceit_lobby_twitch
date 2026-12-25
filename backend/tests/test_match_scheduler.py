@@ -3,6 +3,7 @@ from importlib.util import find_spec
 from threading import Event
 
 import httpx
+import pytest
 from test_match_intake_repository import notification, repository
 from test_match_intake_repository import sessions as intake_sessions
 from test_match_verification_repository import eligible
@@ -123,7 +124,8 @@ def test_terminal_intake_orders_provider_result_registration(sessions, monkeypat
     asyncio.run(exercise())
 
 
-def test_provider_503_retry_after_keeps_due_work_without_starting_early(sessions):
+@pytest.mark.parametrize(("status", "body"), [(503, b""), (200, b"invalid"), (200, b"{}")])
+def test_provider_retry_after_keeps_due_work_without_starting_early(sessions, status, body):
     from app.integrations.faceit.client import FaceitClient
     from app.matches.scheduler import MatchScheduler
 
@@ -134,7 +136,7 @@ def test_provider_503_retry_after_keeps_due_work_without_starting_early(sessions
 
         def unavailable(request):
             calls.append(request)
-            return httpx.Response(503, headers={"Retry-After": "60"})
+            return httpx.Response(status, content=body, headers={"Retry-After": "60"})
 
         async with httpx.AsyncClient(transport=httpx.MockTransport(unavailable)) as http:
             scheduler = MatchScheduler(sessions, FaceitClient(http, "fixture-key"),

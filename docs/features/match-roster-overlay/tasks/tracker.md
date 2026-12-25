@@ -46,6 +46,6 @@
 | T38 | [Preserve observed precedence when journal persistence fails before terminal intake](t38-preserve-prejournal-terminal-precedence.md) | infra | Backend Lead | 6h | T37 | done | COMMIT |
 | T39 | [Preserve equal-start candidates during upgrade from 0006](t39-preserve-equal-start-upgrade.md) | migration | Backend Lead | 6h | T38 | done | COMMIT |
 | T40 | [Align viewer task metadata with screen states and acceptance tests](t40-sync-viewer-criteria.md) | ui | Frontend Lead | 2h | T17, T18, T28 | done | COMMIT |
-| T41 | [Preserve Retry-After across failed match verification responses](t41-preserve-match-retry-after.md) | domain | Backend Lead | 3h | T23, T38 | todo | — |
+| T41 | [Preserve Retry-After across failed match verification responses](t41-preserve-match-retry-after.md) | domain | Backend Lead | 3h | T23, T38 | done | COMMIT |
 
 **Total:** 41 tasks, 236 person-hours (~29.5 person-days), including 105 hours of review follow-up estimates.
