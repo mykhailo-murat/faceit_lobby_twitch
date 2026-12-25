@@ -118,6 +118,9 @@ flowchart LR
     T17 --> T40
     T18 --> T40
     T28 --> T40
+    T41["T41 Preserve Retry-After across failed match verification responses"]
+    T23 --> T41
+    T38 --> T41
 ```
 
 ## Tasks
@@ -166,8 +169,9 @@ See [tracker.md](tracker.md) for status. Machine contract: [tasks.json](../tasks
 | T38 | [Preserve observed precedence when journal persistence fails before terminal intake](t38-preserve-prejournal-terminal-precedence.md) | infra | T37 | Signed EBS API regression proves an authoritative newer observation survives terminal intake after a failed journal write, preserving displaced-player high-water, unrelated channels and terminal fencing across duplicate callbacks and restart. |
 | T39 | [Preserve equal-start candidates during upgrade from 0006](t39-preserve-equal-start-upgrade.md) | migration | T38 | Equal starts remain eligible for rechecking after upgrade from 0006. A verified later start advances selection and existing permanent fences survive. |
 | T40 | [Align viewer task metadata with screen states and acceptance tests](t40-sync-viewer-criteria.md) | ui | T17, T18, T28 | UI task metadata traces each applicable criterion to its screen state and a viewer test. Task files and the index agree. |
+| T41 | [Preserve Retry-After across failed match verification responses](t41-preserve-match-retry-after.md) | domain | T23, T38 | Failed match verification retains valid upstream Retry-After through body processing and parsing. The scheduler keeps due work pending until the provider cooldown expires. |
 
-40 tasks (2 migration, 14 infra, 4 domain, 4 app, 1 wiring, 3 ports, 9 ui, 3 tests), approximately 233 person-hours / 29.1 person-days, including review follow-ups R1–R20. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
+41 tasks (2 migration, 14 infra, 5 domain, 4 app, 1 wiring, 3 ports, 9 ui, 3 tests), approximately 236 person-hours / 29.5 person-days, including review follow-ups R1–R21. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
 
 ## Risks / Hard rules
 

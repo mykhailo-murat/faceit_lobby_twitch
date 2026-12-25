@@ -3,7 +3,7 @@ id: "T23"
 title: "Honor upstream Retry-After on failed match verification"
 layer: "domain"
 deps: ["T29"]
-blocks: ["T28"]
+blocks: ["T28", "T41"]
 acs: ["AC-01b", "AC-12b"]
 files_hint: ["backend/app/integrations/faceit/client.py", "backend/app/matches/scheduler.py", "backend/tests/test_match_details.py", "backend/tests/test_match_scheduler.py", "backend/tests/test_match_verification_policy.py"]
 owner: "Backend Lead"

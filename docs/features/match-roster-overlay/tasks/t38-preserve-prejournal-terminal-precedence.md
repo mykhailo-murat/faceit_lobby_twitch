@@ -3,7 +3,7 @@ id: "T38"
 title: "Preserve observed precedence when journal persistence fails before terminal intake"
 layer: "infra"
 deps: ["T37"]
-blocks: ["T39"]
+blocks: ["T39", "T41"]
 acs: ["AC-07", "AC-07b", "AC-12b"]
 files_hint: ["backend/app/matches/scheduler.py", "backend/app/matches/routes.py", "backend/app/matches/intake_repository.py", "backend/app/matches/verification_repository.py", "backend/app/matches/work_repository.py", "backend/app/matches/read_repository.py", "backend/app/matches/precedence.py", "backend/tests/test_match_acceptance.py", "backend/tests/test_match_intake_repository.py", "backend/tests/test_match_scheduler.py", "backend/tests/test_match_verification_repository.py", "docs/features/match-roster-overlay/data-model.md", "docs/features/match-roster-overlay/sad.md", "docs/features/match-roster-overlay/adr/0005-schedule-bounded-match-verification-in-ebs.md", "docs/features/match-roster-overlay/verification.md"]
 owner: "Backend Lead"

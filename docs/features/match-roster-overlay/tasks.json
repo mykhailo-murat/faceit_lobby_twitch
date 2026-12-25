@@ -1086,6 +1086,29 @@
       "file": "docs\\features\\match-roster-overlay\\tasks\\t40-sync-viewer-criteria.md",
       "status": "done",
       "step": "COMMIT"
+    },
+    {
+      "id": "T41",
+      "title": "Preserve Retry-After across failed match verification responses",
+      "layer": "domain",
+      "deps": [
+        "T23",
+        "T38"
+      ],
+      "acs": [
+        "AC-01b",
+        "AC-12b"
+      ],
+      "dod": "Failed match verification retains valid upstream Retry-After through body processing and parsing. The scheduler keeps due work pending until the provider cooldown expires.",
+      "files_hint": [
+        "backend/app/integrations/faceit/client.py",
+        "backend/app/integrations/faceit/match_details.py",
+        "backend/tests/test_match_details.py",
+        "backend/tests/test_match_scheduler.py",
+        "docs/features/match-roster-overlay/verification.md"
+      ],
+      "file": "docs/features/match-roster-overlay/tasks/t41-preserve-match-retry-after.md",
+      "status": "todo"
     }
   ]
 }
