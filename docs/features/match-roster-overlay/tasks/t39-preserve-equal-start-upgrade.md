@@ -9,7 +9,8 @@ files_hint: ["backend/migrations/versions/0007_create_superseded_player_matches.
 owner: "Backend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
+status: "done"
+step: "COMMIT"
 ---
 
 # T39 — Preserve equal-start candidates during upgrade from 0006
@@ -37,10 +38,10 @@ Reconcile [the backfill rule](../data-model.md) with [T37](t37-recheck-indetermi
 
 ## Verification
 
-- [ ] Reproduce R19 by seeding two complete rosters with identical starts and a selected incumbent at 0006. Upgrade to head and verify the candidate has no permanent fence.
-- [ ] Verify that a later relevant notification and a trusted newer provider result advance selection through the signed roster API. Check the incumbent remains selected until then.
-- [ ] Cover strictly older and unknown starts, independent players, pre-existing fences and restart. Exercise downgrade and reapply on a disposable database.
-- [ ] Run migration and acceptance tests, the backend gate and diff check. Record evidence in verification.md.
+- [x] Reproduce R19 by seeding two complete rosters with identical starts and a selected incumbent at 0006. Upgrade to head and verify the candidate has no permanent fence.
+- [x] Verify that a later relevant notification and a trusted newer provider result advance selection through the signed roster API. Check the incumbent remains selected until then.
+- [x] Cover strictly older and unknown starts, independent players, pre-existing fences and restart. Exercise downgrade and reapply on a disposable database.
+- [x] Run migration and acceptance tests, the backend gate and diff check. Record evidence in verification.md.
 
 ## Acceptance criteria
 
@@ -54,5 +55,5 @@ Reconcile [the backfill rule](../data-model.md) with [T37](t37-recheck-indetermi
 
 ## Definition of Done
 
-- [ ] Equal starts remain eligible for rechecking after upgrade from 0006. A verified later start advances selection and existing permanent fences survive.
-- [ ] Complete the verification steps and submit for independent review.
+- [x] Equal starts remain eligible for rechecking after upgrade from 0006. A verified later start advances selection and existing permanent fences survive.
+- [x] Complete the verification steps and submit for independent review.

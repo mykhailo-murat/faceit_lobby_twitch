@@ -2,10 +2,13 @@
 
 import asyncio
 import time
+from pathlib import Path
 from threading import Event
 
 import httpx
 import pytest
+from alembic import command
+from alembic.config import Config
 from fastapi.testclient import TestClient
 from test_channel_acceptance import (
     SETTINGS,
@@ -557,7 +560,8 @@ def test_abandoned_candidate_recovers_through_api_without_new_notification(tmp_p
         assert fixture.wait_roster(client, lambda state: state["roster"] is not None)["roster"]["faceit_match_id"] == "new"
 
 
-def test_full_overlap_equal_start_can_be_rechecked_after_later_event(tmp_path):
+@pytest.mark.parametrize("upgrade_from_0006", [False, True])
+def test_full_overlap_equal_start_can_be_rechecked_after_later_event(tmp_path, upgrade_from_0006):
     from app.matches.models import MatchVerificationWork
 
     fixture = MatchFixture(tmp_path)
@@ -583,6 +587,12 @@ def test_full_overlap_equal_start_can_be_rechecked_after_later_event(tmp_path):
         assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
         fixture.notify(client, match_id="equal")
         assert fixture.calls.count("equal") == 1
+
+    if upgrade_from_0006:
+        config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+        config.attributes["database_url"] = fixture.url
+        command.downgrade(config, "0006")
+        command.upgrade(config, "head")
 
     fixture.responses["equal"] = details(match_id="equal", started_at=43)
     with TestClient(fixture.app()) as client:

@@ -44,7 +44,7 @@
 | T36 | [Resolve recovery uncertainty only with sufficient authoritative evidence](t36-guard-recovery-evidence.md) | infra | Backend Lead | 5h | T35 | done | COMMIT |
 | T37 | [Keep equal-start full-overlap candidates eligible for later verification](t37-recheck-indeterminate-equal-start.md) | infra | Backend Lead | 5h | T32, T36 | done | COMMIT |
 | T38 | [Preserve observed precedence when journal persistence fails before terminal intake](t38-preserve-prejournal-terminal-precedence.md) | infra | Backend Lead | 6h | T37 | done | COMMIT |
-| T39 | [Preserve equal-start candidates during upgrade from 0006](t39-preserve-equal-start-upgrade.md) | migration | Backend Lead | 6h | T38 | todo | — |
+| T39 | [Preserve equal-start candidates during upgrade from 0006](t39-preserve-equal-start-upgrade.md) | migration | Backend Lead | 6h | T38 | done | COMMIT |
 | T40 | [Align viewer task metadata with screen states and acceptance tests](t40-sync-viewer-criteria.md) | ui | Frontend Lead | 2h | T17, T18, T28 | todo | — |
 
 **Total:** 40 tasks, 233 person-hours (~29.1 person-days), including 102 hours of review follow-up estimates.

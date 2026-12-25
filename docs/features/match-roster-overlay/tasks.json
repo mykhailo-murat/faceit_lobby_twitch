@@ -1048,7 +1048,8 @@
         "docs\\features\\match-roster-overlay\\verification.md"
       ],
       "file": "docs\\features\\match-roster-overlay\\tasks\\t39-preserve-equal-start-upgrade.md",
-      "status": "todo"
+      "status": "done",
+      "step": "COMMIT"
     },
     {
       "id": "T40",
