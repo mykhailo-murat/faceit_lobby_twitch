@@ -1025,6 +1025,57 @@
       "file": "docs/features/match-roster-overlay/tasks/t38-preserve-prejournal-terminal-precedence.md",
       "status": "done",
       "step": "COMMIT"
+    },
+    {
+      "id": "T39",
+      "title": "Preserve equal-start candidates during upgrade from 0006",
+      "layer": "migration",
+      "deps": [
+        "T38"
+      ],
+      "acs": [
+        "AC-07b"
+      ],
+      "dod": "Equal starts remain eligible for rechecking after upgrade from 0006. A verified later start advances selection and existing permanent fences survive.",
+      "files_hint": [
+        "backend/migrations/versions/0007_create_superseded_player_matches.py",
+        "backend/migrations/versions/0008_backfill_late_older_match_fences.py",
+        "backend/tests/test_migrations.py",
+        "backend/tests/test_match_acceptance.py",
+        "docs\\features\\match-roster-overlay\\migrations\\05_create_superseded_player_matches.up.sql",
+        "docs\\features\\match-roster-overlay\\data-model.md",
+        "docs\\features\\match-roster-overlay\\adr\\0004-store-canonical-match-and-player-selection-state.md",
+        "docs\\features\\match-roster-overlay\\verification.md"
+      ],
+      "file": "docs\\features\\match-roster-overlay\\tasks\\t39-preserve-equal-start-upgrade.md",
+      "status": "todo"
+    },
+    {
+      "id": "T40",
+      "title": "Align viewer task metadata with screen states and acceptance tests",
+      "layer": "ui",
+      "deps": [
+        "T17",
+        "T18",
+        "T28"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-01b",
+        "AC-02",
+        "AC-07"
+      ],
+      "dod": "UI task metadata traces each applicable criterion to its screen state and a viewer test. Task files and the index agree.",
+      "files_hint": [
+        "docs\\features\\match-roster-overlay\\tasks.json",
+        "docs\\features\\match-roster-overlay\\tasks\\t17-render-desktop-team-overlay.md",
+        "docs\\features\\match-roster-overlay\\tasks\\t18-render-mobile-roster-view.md",
+        "docs\\features\\match-roster-overlay\\tasks\\_epic.md",
+        "docs\\features\\match-roster-overlay\\tasks\\tracker.md",
+        "docs\\features\\match-roster-overlay\\verification.md"
+      ],
+      "file": "docs\\features\\match-roster-overlay\\tasks\\t40-sync-viewer-criteria.md",
+      "status": "todo"
     }
   ]
 }

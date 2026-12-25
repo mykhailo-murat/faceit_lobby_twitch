@@ -3,7 +3,7 @@ id: "T18"
 title: "Render mobile selectors and one expanded five-player list"
 layer: "ui"
 deps: ["T16", "T17"]
-blocks: ["T20"]
+blocks: ["T20", "T40"]
 acs: ["AC-03c", "AC-04", "AC-05b", "AC-08", "AC-12", "AC-12b", "AC-13"]
 files_hint: ["extension/src/viewer/MobileRosterView.tsx", "extension/src/viewer/MobileRosterView.module.css", "extension/src/viewer/mobile.tsx", "extension/src/shared/ui/ExtensionView.tsx", "extension/src/shared/ui/ExtensionView.module.css", "extension/src/viewer/MobileRosterView.test.tsx", "extension/src/shared/ui/ExtensionView.test.tsx"]
 owner: "Frontend Lead"

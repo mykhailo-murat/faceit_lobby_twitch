@@ -112,6 +112,12 @@ flowchart LR
     T36 --> T37
     T38["T38 Preserve observed precedence when journal persistence fails before terminal intake"]
     T37 --> T38
+    T39["T39 Preserve equal-start candidates during upgrade from 0006"]
+    T38 --> T39
+    T40["T40 Align viewer task metadata with screen states and acceptance tests"]
+    T17 --> T40
+    T18 --> T40
+    T28 --> T40
 ```
 
 ## Tasks
@@ -158,8 +164,10 @@ See [tracker.md](tracker.md) for status. Machine contract: [tasks.json](../tasks
 | T36 | [Resolve recovery uncertainty only with sufficient authoritative evidence](t36-guard-recovery-evidence.md) | infra | T35 | Regression tests demonstrate that incomplete recovery responses cannot re-expose displaced rosters, enough authoritative evidence restores only appropriate eligible selections, and unrelated channels, restart safety and original grace remain correct. |
 | T37 | [Keep equal-start full-overlap candidates eligible for later verification](t37-recheck-indeterminate-equal-start.md) | infra | T32, T36 | A full-overlap equal-start candidate remains unselected without permanent supersession and can be reverified on a later relevant event; strictly newer trusted evidence can advance it, while duplicate, terminal and genuinely older identities remain fenced across restart. |
 | T38 | [Preserve observed precedence when journal persistence fails before terminal intake](t38-preserve-prejournal-terminal-precedence.md) | infra | T37 | Signed EBS API regression proves an authoritative newer observation survives terminal intake after a failed journal write, preserving displaced-player high-water, unrelated channels and terminal fencing across duplicate callbacks and restart. |
+| T39 | [Preserve equal-start candidates during upgrade from 0006](t39-preserve-equal-start-upgrade.md) | migration | T38 | Equal starts remain eligible for rechecking after upgrade from 0006. A verified later start advances selection and existing permanent fences survive. |
+| T40 | [Align viewer task metadata with screen states and acceptance tests](t40-sync-viewer-criteria.md) | ui | T17, T18, T28 | UI task metadata traces each applicable criterion to its screen state and a viewer test. Task files and the index agree. |
 
-38 tasks (1 migration, 14 infra, 4 domain, 4 app, 1 wiring, 3 ports, 8 ui, 3 tests), approximately 225 person-hours / 28.1 person-days, including review follow-ups R1–R18. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
+40 tasks (2 migration, 14 infra, 4 domain, 4 app, 1 wiring, 3 ports, 9 ui, 3 tests), approximately 233 person-hours / 29.1 person-days, including review follow-ups R1–R20. Each estimate is at most one working day. Allocation and hosted environment readiness determine calendar time.
 
 ## Risks / Hard rules
 

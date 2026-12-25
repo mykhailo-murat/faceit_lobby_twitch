@@ -3,7 +3,7 @@ id: "T17"
 title: "Render desktop edge icons, five-player panels and requested status"
 layer: "ui"
 deps: ["T16"]
-blocks: ["T18", "T20"]
+blocks: ["T18", "T20", "T40"]
 acs: ["AC-03", "AC-03b", "AC-05", "AC-06", "AC-11", "AC-12", "AC-12b"]
 files_hint: ["extension/src/viewer/DesktopRosterOverlay.tsx", "extension/src/viewer/DesktopRosterOverlay.module.css", "extension/src/viewer/TeamEdgeTrigger.tsx", "extension/src/viewer/TeamRosterList.tsx", "extension/src/viewer/TeamRosterList.module.css", "extension/src/viewer/RosterStatus.tsx", "extension/src/viewer/RosterStatus.module.css", "extension/src/shared/ui/StatusNotice.tsx", "extension/src/shared/ui/StatusNotice.module.css", "extension/src/config/StatusNotice.tsx", "extension/src/viewer/main.tsx", "extension/src/viewer/DesktopRosterOverlay.test.tsx", "extension/src/viewer/RosterStatus.test.tsx"]
 owner: "Frontend Lead"
