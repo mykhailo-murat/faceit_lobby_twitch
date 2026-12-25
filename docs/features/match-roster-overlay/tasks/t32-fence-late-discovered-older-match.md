@@ -17,7 +17,7 @@ step: "COMMIT"
 
 ## Why (user story)
 
-R13: пізно виявлений старий матч зі стартом 42 повертає спільного гравця після повторного підтвердження зі стартом 44. [Review](../_review/review-2026-12-23-r2.md).
+R13: A late-discovered older match with start time 42 regains a shared player after reconfirmation with start time 44. [Review](../_review/review-2026-12-23-r2.md).
 
 ## Acceptance criteria
 
@@ -25,12 +25,12 @@ AC-07, AC-07b — [spec.md §5](../spec.md).
 
 ## Edge cases
 
-Строго менший та однаковий час старту, повторні підтвердження, незалежні учасники, міграція існуючих записів.
+Strictly earlier and equal start times, repeated confirmations, independent participants and migration of existing records.
 
 ## Definition of Done
 
 - [x] Late discovery of a strictly older eligible match permanently fences its identity for affected players; equal-start candidates remain indeterminate, unaffected participants keep their roster, and legacy rows are reconciled.
-- [x] RED, GREEN, GATE збережено та перевірено.
+- [x] RED, GREEN and GATE results saved and verified.
 
 ## Evidence
 

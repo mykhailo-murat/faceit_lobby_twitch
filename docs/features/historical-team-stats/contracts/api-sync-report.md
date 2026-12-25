@@ -2,11 +2,11 @@
 
 2026-12-26 · S / quick · OpenAPI 3.1.0 · 0.1.0
 
-[Контракт](openapi.yaml) · [Події](events.md) · [Модель](../data-model.md) · [SAD](../sad.md) · [Специфікація](../spec.md)
+[Contract](openapi.yaml) · [Events](events.md) · [Data model](../data-model.md) · [SAD](../sad.md) · [Specification](../spec.md)
 
 ## Field origins
 
-Джерела колонок наведено за моделлю даних. `high` означає пряме поле або шлях у JSON, `medium` означає обчислену проєкцію чи транспортне правило. Маркер, матч і версія присутні лише в станах loading та published. Команди доступні лише в published.
+Column sources refer to the data model. `high` identifies a direct field or JSON path. `medium` identifies a computed projection or transport rule. The token, match and generation appear only in loading and published. Teams appear only in published.
 
 | Path | Origin | Confidence |
 |---|---|---|
@@ -14,12 +14,12 @@
 | `getChannelStatsPublication.200.link_token` | channel_stats_publications.link_token | high |
 | `getChannelStatsPublication.200.faceit_match_id` | channel_stats_publications.faceit_match_id | high |
 | `getChannelStatsPublication.200.generation` | match_stats_snapshots.generation | high |
-| `getChannelStatsPublication.error.code` | backend/app/matches/errors.py · ERRORS, проєкція code | medium |
-| `getChannelStatsPublication.error.message` | backend/app/matches/errors.py · ERRORS, проєкція message | medium |
-| `getChannelStatsPublication.headers.Cache-Control` | Захист приватних відповідей за spec §6.1 і routes.py | medium |
+| `getChannelStatsPublication.error.code` | backend/app/matches/errors.py · ERRORS, projection of code | medium |
+| `getChannelStatsPublication.error.message` | backend/app/matches/errors.py · ERRORS, projection of message | medium |
+| `getChannelStatsPublication.headers.Cache-Control` | Private response protection under spec §6.1 and routes.py | medium |
 | `getChannelStatsPublication.headers.WWW-Authenticate` | 401 · match_error | medium |
 | `getChannelStatsPublication.headers.Retry-After` | 429 · match_error | medium |
-| `getChannelStatsPublication.security.BearerAuth` | SAD §8 · підписаний канал і роль | medium |
+| `getChannelStatsPublication.security.BearerAuth` | SAD §8 · signed channel and role | medium |
 | `getChannelTeamStats.path.channel_id` | channel_stats_publications.twitch_channel_id · AC-10 | high |
 | `getChannelTeamStats.query.link_token` | channel_stats_publications.link_token | high |
 | `getChannelTeamStats.200.link_token` | channel_stats_publications.link_token | high |
@@ -27,20 +27,20 @@
 | `getChannelTeamStats.200.faceit_match_id` | channel_stats_publications.faceit_match_id | high |
 | `getChannelTeamStats.query.generation` | match_stats_snapshots.generation | high |
 | `getChannelTeamStats.200.generation` | match_stats_snapshots.generation | high |
-| `getChannelTeamStats.error.code` | backend/app/matches/errors.py · ERRORS, проєкція code | medium |
-| `getChannelTeamStats.error.message` | backend/app/matches/errors.py · ERRORS, проєкція message | medium |
-| `getChannelTeamStats.headers.Cache-Control` | Захист приватних відповідей за spec §6.1 і routes.py | medium |
+| `getChannelTeamStats.error.code` | backend/app/matches/errors.py · ERRORS, projection of code | medium |
+| `getChannelTeamStats.error.message` | backend/app/matches/errors.py · ERRORS, projection of message | medium |
+| `getChannelTeamStats.headers.Cache-Control` | Private response protection under spec §6.1 and routes.py | medium |
 | `getChannelTeamStats.headers.WWW-Authenticate` | 401 · match_error | medium |
 | `getChannelTeamStats.headers.Retry-After` | 429 · match_error | medium |
-| `getChannelTeamStats.security.BearerAuth` | SAD §8 · підписаний канал і роль | medium |
-| `getChannelStatsPublication.200.state` | channel_stats_publications + match_stats_snapshots.published_at_ms · відсутній вказівник, NULL або час публікації | medium |
-| `getChannelStatsPublication.200.teams` | match_stats_snapshots.team_names · дві позиції | high |
+| `getChannelTeamStats.security.BearerAuth` | SAD §8 · signed channel and role | medium |
+| `getChannelStatsPublication.200.state` | channel_stats_publications + match_stats_snapshots.published_at_ms · missing pointer, NULL or publication time | medium |
+| `getChannelStatsPublication.200.teams` | match_stats_snapshots.team_names · two positions | high |
 | `getChannelStatsPublication.200.teams[].team_position` | match_stats_players.team_position | high |
-| `getChannelStatsPublication.200.teams[].team_name` | match_stats_snapshots.team_names за позицією | high |
+| `getChannelStatsPublication.200.teams[].team_name` | match_stats_snapshots.team_names by position | high |
 | `getChannelTeamStats.path.team_position` | match_stats_players.team_position | high |
 | `getChannelTeamStats.200.team_position` | match_stats_players.team_position | high |
 | `getChannelTeamStats.200.gameplay_started_at` | match_stats_snapshots.gameplay_started_at | high |
-| `getChannelTeamStats.200.linked_faceit_player_id` | channel_stats_publications.faceit_player_id · NULL для іншої команди | medium |
+| `getChannelTeamStats.200.linked_faceit_player_id` | channel_stats_publications.faceit_player_id · NULL for the other team | medium |
 | `getChannelTeamStats.200.players` | match_stats_players.player_position · AC-01 | high |
 | `getChannelTeamStats.200.players[].faceit_player_id` | match_stats_players.faceit_player_id | high |
 | `getChannelTeamStats.200.players[].nickname` | match_stats_players.nickname | high |
@@ -81,35 +81,35 @@
 
 ## Drift findings
 
-1. ✓ **Endpoint ↔ data model.** Обидва GET читають чинний вказівник і знімок. Команда додає п’ять рядків гравців. Внутрішня робота, чернетки та токени захоплення залишаються в EBS. ADR 0002 зберігає окремий контракт ростера.
-2. ✓ **Error codes ↔ registry.** Перевірено всі пари статусів і кодів у [ERRORS](../../../../backend/app/matches/errors.py). 401 `matches.invalid_token`, 403 `matches.access_denied`, 429 `matches.roster_rate_limited`, 500 `matches.storage_read_failed`, 503 `matches.authorization_unavailable`. Для нових маршрутів потрібна проєкція `detail.code` і `detail.message` на верхній рівень. Чинний `match_error` повертає вкладений об’єкт. Під час реалізації зберегти заголовки й окремий формат ростера.
-3. ✓ **Validation ↔ constraints.** Ідентифікатори є непорожніми рядками. Межа 256 для матчу походить із [чинної схеми](../../../../backend/app/matches/schemas.py). Позиції 1 і 2, п’ять карток, максимум п’ять результатів і 30 внесків відповідають складу та AC. Лічильники карт не обмежені 30. Перевірки унікальності ID, порядку, повноти пулу, членства та зв’язку кількості оцінок із кількістю матчів виконує сервіс.
-4. ✓ **OpenAPI ↔ sequences.** Усі сценарії US-01–US-05 мають відповідь або локальну дію. Додаткові транспортні гілки записано нижче. Підготовка та публікація зведені до переходів SQLite в events.md.
+1. ✓ **Endpoint ↔ data model.** Both GET operations read the current pointer and snapshot. The team read adds five player rows. Internal work, drafts and claim tokens stay in the EBS. ADR 0002 preserves the separate roster contract.
+2. ✓ **Error codes ↔ registry.** Checked every status and code pair in [ERRORS](../../../../backend/app/matches/errors.py). 401 `matches.invalid_token`, 403 `matches.access_denied`, 429 `matches.roster_rate_limited`, 500 `matches.storage_read_failed`, 503 `matches.authorization_unavailable`. The new routes project `detail.code` and `detail.message` to the top level. The existing `match_error` returns a nested object. Preserve headers and the separate roster format during implementation.
+3. ✓ **Validation ↔ constraints.** IDs are nonempty strings. The match ID limit of 256 comes from the [existing schema](../../../../backend/app/matches/schemas.py). Positions 1 and 2, five cards, up to five results and 30 contributions follow the roster and acceptance criteria. Map counts may exceed 30. The service checks unique IDs, ordering, pool coverage, membership and rating counts against match counts.
+4. ✓ **OpenAPI ↔ sequences.** Each US-01–US-05 scenario maps to a response or local action. Additional transport branches appear below. Events.md maps preparation and publication to SQLite transitions.
 
 ## Coverage
 
 | Story | Criteria | Operation and outcome |
 |---|---|---|
-| US-01 | AC-01, AC-02, AC-07, AC-08, AC-11 | getChannelStatsPublication 200 loading або published. getChannelTeamStats 200 для повної, короткої та перерваної історії. Окремі лічильники обох ігор і внесків. Карта має підтверджений нуль, невідоме число або відомий результат. |
-| US-02 | AC-03 | getChannelTeamStats 200 з ID або null. Однакові імена не впливають на виділення. |
-| US-03 | AC-04, AC-09 | Обидва GET 200. Зміна команди запускає нове читання. Закриття, прокрутка й відкидання пізніх відповідей локальні. |
-| US-04 | AC-05, AC-09, AC-10 | getChannelTeamStats 200 для дозволеної команди, 500 для тимчасової помилки, 401 або 403 для відмови. Кожен глядач керує власною панеллю. |
-| US-05 | AC-06, AC-06b, AC-10 | getChannelStatsPublication 200 absent, loading або published. getChannelTeamStats 403 для застарілого контексту. Дублікати, кандидати, зміна складу, завершення, повтори, прострочені захоплення та кінцеві невдачі описані в events.md. |
+| US-01 | AC-01, AC-02, AC-07, AC-08, AC-11 | getChannelStatsPublication 200 loading or published. getChannelTeamStats 200 for complete, short and interrupted histories. Separate game totals and contribution counts. Map counts can be zero, unknown or verified. |
+| US-02 | AC-03 | getChannelTeamStats 200 with an ID or null. Matching nicknames do not affect highlighting. |
+| US-03 | AC-04, AC-09 | Both GET operations return 200. Switching teams triggers a new read. Dismissal, scrolling and discarding late responses are local. |
+| US-04 | AC-05, AC-09, AC-10 | getChannelTeamStats 200 for an authorized team, 500 for a temporary failure and 401 or 403 for denied access. Each viewer controls their own panel. |
+| US-05 | AC-06, AC-06b, AC-10 | getChannelStatsPublication 200 absent, loading or published. getChannelTeamStats 403 for stale context. Events.md covers duplicates, candidates, roster changes, completion, retries, expired claims and terminal failures. |
 
 ## Open questions
 
 | ID | Owner | Due | Question |
 |---|---|---|---|
-| OQ-01 | sequences | До фіналізації контракту | Додати гілку 429 для обох читань. Підтвердити розподіл чинної квоти каналу між ростером і статистикою та поведінку клієнта під час Retry-After. |
-| OQ-02 | sequences | До фіналізації контракту | Додати гілку 503 при недоступності перевірки доступу. Уточнити очищення панелі та відновлення після успішної повторної перевірки. |
-| OQ-03 | sequences | До фіналізації контракту | Уточнити обробку некоректного вибору й застарілого маркера. Контракт використовує 403 без карток. Під час реалізації перевірити, що автоматична валідація FastAPI не повертає власний 422. |
+| OQ-01 | sequences | Before contract finalization | Add the 429 branch for both reads. Confirm how the current channel quota is shared between roster and statistics and how the client handles Retry-After. |
+| OQ-02 | sequences | Before contract finalization | Add a 503 branch for unavailable authorization checks. Clarify panel clearing and recovery after successful revalidation. |
+| OQ-03 | sequences | Before contract finalization | Clarify invalid selections and stale tokens. The contract uses 403 without cards. During implementation, check that automatic FastAPI validation does not return its own 422. |
 
 ## Verification
 
-OpenAPI Spec Validator 0.9.0 прийняв документ. JSON Schema Draft 2020-12 перевірила 14 прикладів відповідей та приклади параметрів. Звірено п’ять історій, 12 критеріїв, п’ять кодів помилок, унікальність п’яти ID, членство прив’язаного гравця й кількість оцінок за картами. Перевірка охоплює контракт. Нові маршрути належать до етапу реалізації.
+OpenAPI Spec Validator 0.9.0 accepted the document. JSON Schema Draft 2020-12 validated 14 response examples and the parameter examples. Checks covered five stories, 12 criteria, five error codes, five distinct player IDs, linked-player membership and map rating counts. Verification covers the contract. The new routes belong to the implementation stage.
 
-Для додаткового lint рекомендовано `spectral lint docs/features/historical-team-stats/contracts/openapi.yaml` із набором правил OpenAPI. Spectral локально відсутній.
+For additional linting, run `spectral lint docs/features/historical-team-stats/contracts/openapi.yaml` with the OpenAPI ruleset. Spectral was unavailable locally.
 
 ## Next
 
-`/sdd:screens historical-team-stats` для web-frontend.
+`/sdd:screens historical-team-stats` for web-frontend.
