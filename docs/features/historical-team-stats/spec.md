@@ -65,11 +65,11 @@ Each card separates recent performance over the last 30 completed CS2 matches fr
 
 ### AC-01 (US-01) — Desktop team comparison
 
-Given a confirmed five-player team and complete history, when a viewer hovers over its team icon, the panel shows all five cards in roster order. Each card shows the avatar, country flag, nickname, Elo, skill level, linked-player indicator where applicable, five recent results, a map breakdown and a separate statistics strip. The Last 30 days section lists the full CS2 map pool, using a rolling 30-day window ending at the time of the snapshot. Each entry shows its short name, the number of completed matches on that map and their average FACEIT Rating, for example DUS 16 1,66. A map with no matches shows 0 and —. The strip labels the Last 30 matches and displays Wins, Rating, Swing, K/D/A, K/D, K/R and ADR in that order. The combined account-wide CS2 and CS:GO match count appears beside the strip as Matches. All values are visible without hovering over individual players. While statistics load, the five cards and names are already visible.
+Given a confirmed five-player team and complete history, when a viewer hovers over its team icon, the panel shows all five cards in roster order. Each card shows the avatar, country flag, nickname, Elo, skill level, linked-player indicator where applicable, five recent results, a map breakdown and a separate statistics strip. The Last 30 days section lists the full CS2 map pool, using a common window from exactly 30 days before the current match start through that start, including both boundaries. Each entry shows its short name, the number of completed matches on that map and their average FACEIT Rating, for example DUS 16 1,66. A map with no matches shows 0 and —. The strip labels the Last 30 matches and displays Wins, Rating, Swing, K/D/A, K/D, K/R and ADR in that order. The combined account-wide CS2 and CS:GO match count appears beside the strip as Matches. All values are visible without hovering over individual players. While statistics load, the five cards and names are already visible. Each pending card shows a loading indicator until its values or unavailable markers appear.
 
 ### AC-02 (US-01) — Historical window invariant
 
-Given 31 distinct completed CS2 matches, a duplicate record and one ongoing match, the seven recent metrics use only the newest 30 completed matches. The ongoing match and the oldest completed match contribute nothing to those metrics. A duplicated match counts only once.
+Given 31 distinct completed CS2 matches, a duplicate record and one ongoing match, the seven recent metrics use only the newest 30 completed matches. The ongoing match and the oldest completed match contribute nothing to those metrics. A duplicated match counts only once. All players share the current match start as the reference time. Reopening the panel, switching teams or replacing a player does not advance the reference time or refresh completed statistics during the match.
 
 ### AC-03 (US-02) — Linked player
 
@@ -85,15 +85,19 @@ When two viewers select different teams, closing one panel leaves the other view
 
 ### AC-06 (US-05) — Match changes
 
-When the current match ends or changes, the previous roster and its statistics disappear. Late results from the previous match never populate the new roster.
+When the current match ends or changes, the previous roster and its statistics disappear. A match or linked-profile change closes the panel and clears the selection. The viewer must select a team again. Late results from the previous match or profile are discarded.
+
+### AC-06b (US-05) — Roster replacement
+
+When a confirmed roster changes within the same match, the open panel updates in place in the new roster order. The replacement starts with their own identity and statistics. Discard outstanding results for the departing player.
 
 ### AC-07 (US-01) — Short history
 
-Given a player with 12 completed matches, the recent summary uses all 12. The recent results show the newest five distinct completed CS2 matches from the same history, or all available results if fewer than five exist. A short history never removes a player from the roster.
+Given a player with 12 completed matches, the recent summary uses all 12. The recent results show the newest five distinct completed CS2 matches from the same history, or all available results if fewer than five exist. Show these results left to right from oldest to newest. Use W for a win, L for a loss, D for a draw and — for an unknown outcome. Keep unknown outcomes in their original positions. A short history never removes a player from the roster. Use a shorter sample only when the history is confirmed complete. If retrieval stops after 12 of 30 matches, show only independently verified fields and mark unverified aggregates with —.
 
 ### AC-08 (US-01) — Missing history error
 
-When one player has no history or a lookup fails, all five names remain visible. Other players retain their available figures. Keep unavailable fields visible as — and display measured zeros as zero. Missing records never expand the recent summary beyond the latest 30 matches. An unknown map count displays —, while a confirmed absence of matches displays 0.
+When one player has no history or a lookup fails, all five names remain visible. Other players retain their available figures. Keep unavailable fields visible as — and display measured zeros as zero. Missing records never expand the recent summary beyond the latest 30 matches. An unknown map count displays —, while a confirmed absence of matches displays 0. For a verified match window with missing individual values, calculate each aggregate from the matches with the required data and show its contributing match count. If none contribute, show —. For example, 16 matches on Dust II with 14 ratings produce a map count of 16 and an average based on 14 ratings.
 
 ### AC-09 (US-04) — Switching teams
 
@@ -101,7 +105,7 @@ Moving the pointer from a desktop team icon into its panel keeps the panel open.
 
 ### AC-10 (US-05) — Viewer authorization
 
-A viewer can inspect the current team's statistics only within the authorized channel. Selecting a team cannot change the broadcaster's linked profile or the shared match.
+A viewer can inspect the current team's statistics only within the authorized channel. Selecting a team cannot change the broadcaster's linked profile or the shared match. On access expiry or channel change, immediately close the panel, clear its selection and discard late results from the previous access context.
 
 ### AC-11 (US-01) — Independent map window
 
@@ -124,7 +128,7 @@ Show only public player data for the authorized channel's current roster. Verify
 ## 7. Metrics / KPIs
 
 - Team comparison — baseline 0 teams with integrated statistics. Before acceptance, 100% of complete-history desktop and mobile scenarios show all five cards after one team interaction.
-- Accuracy — baseline 0 verified summaries. Before acceptance, 100% of supported fields match independently calculated reference values for full and short histories.
+- Accuracy — baseline 0 verified summaries. Before acceptance, 100% of required fields are populated for complete reference histories and all supported values match independently calculated references for full and short histories.
 - Roster continuity — baseline 0 verified statistics failure scenarios. Before acceptance, 100% of missing-history scenarios preserve all five names and the correct highlight.
 
 ## 8. Open questions
@@ -132,4 +136,4 @@ Show only public player data for the authorized channel's current roster. Verify
 [FACEIT data](https://docs.faceit.com/api/data/) describes match history and player results. [Rating](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) and [Round Swing](https://support.faceit.com/hc/en-us/articles/27123235446428-FACEIT-Season-8-Understanding-Round-Swing) require verification against actual match records.
 
 - [ ] Which FACEIT CS2 pool and map aliases determine the displayed rows? Default now: use the current matchmaking pool. — owner: Tech Lead, due: before design.
-- [ ] Which metrics have verified definitions and source data, including aggregation, rounding, zero denominators and sample counts? Default now: keep unsupported values unavailable. — owner: Tech Lead, due: before design.
+- [ ] Which fields form the minimum acceptance set? Verify availability and formulas against real completed FACEIT matches, including aggregation, rounding, zero denominators and sample counts. Define reference cases for each required field. Default now: keep unsupported values unavailable and require the verified minimum set for complete histories. — owner: Tech Lead, due: before design.
