@@ -8,7 +8,7 @@ updated_at: "2026-12-26"
 ## Glossary
 
 - Player card — one roster member's profile, historical summary and map breakdown.
-- Matches — the lifetime count of CS2 and CS:GO matches on the player's FACEIT account.
+- Matches — the lifetime count of CS2 and CS:GO matches on the player's FACEIT account. Matches (CS2) denotes the verified CS2-only fallback when CS:GO cannot be confirmed.
 - Recent history — the latest 30 distinct CS2 matches completed by the current match start for the player, or all available completed CS2 matches when fewer exist.
 - Elo — the player's current FACEIT skill score.
 - Rating — FACEIT's measure of match impact based on normalized Round Swing.
