@@ -1,0 +1,975 @@
+openapi: 3.1.0
+info:
+  title: Historical Team Statistics API
+  version: 0.1.0
+  description: Глядачі Twitch порівнюють історичні показники гравців FACEIT CS2 у межах трансляції. Для кожного
+    каналу доступний останній підтверджений склад із фіксованими вікнами за матчами та днями.
+servers:
+- url: http://127.0.0.1:8000
+- url: https://api.example.test
+security:
+- BearerAuth: []
+paths:
+  /api/v1/channels/{channel_id}/historical-team-stats:
+    parameters:
+    - $ref: '#/components/parameters/ChannelId'
+    get:
+      operationId: getChannelStatsPublication
+      summary: Перевірити доступність статистики
+      description: Читати одразу після входу та кожні три секунди з одним активним запитом. Кожне читання перевіряє
+        поточну прив’язку. Без підтвердженого матчу повернути absent. Кандидат не замінює попередню публікацію.
+        Нове підтвердження повертає loading до завершення всіх десяти карток. Опублікувати обидві команди разом.
+        Завершення, скасування та заміни зберігають публікацію. При зміні контексту або втраті доступу негайно
+        очистити панель і відкинути пізні відповіді. Обидва маршрути читають лише SQLite. Після авторизації
+        застосувати чинний ліміт читань каналу. Після 429 дотримуватися Retry-After.
+      x-sdd-user-stories:
+      - US-01
+      - US-03
+      - US-05
+      x-sdd-acceptance-criteria:
+      - AC-01
+      - AC-04
+      - AC-06
+      - AC-06b
+      - AC-10
+      x-request-example:
+        method: GET
+        path: /api/v1/channels/fixture-channel-a/historical-team-stats
+        headers:
+          Authorization: Bearer fixture-signed-token-not-real
+      responses:
+        '200':
+          description: Стан на момент узгодженого читання SQLite.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Publication'
+              examples:
+                absent:
+                  value:
+                    state: absent
+                loading:
+                  value:
+                    state: loading
+                    link_token: fixture-link-a
+                    faceit_match_id: fixture-match-a
+                    generation: 2
+                published:
+                  value:
+                    state: published
+                    link_token: fixture-link-a
+                    faceit_match_id: fixture-match-a
+                    generation: 2
+                    teams:
+                    - team_position: 1
+                      team_name: Team 1
+                    - team_position: 2
+                      team_name: Team 2
+        '401':
+          $ref: '#/components/responses/invalid_token'
+        '403':
+          $ref: '#/components/responses/access_denied'
+        '429':
+          $ref: '#/components/responses/roster_rate_limited'
+        '500':
+          $ref: '#/components/responses/storage_read_failed'
+        '503':
+          $ref: '#/components/responses/authorization_unavailable'
+  /api/v1/channels/{channel_id}/historical-team-stats/teams/{team_position}:
+    parameters:
+    - $ref: '#/components/parameters/ChannelId'
+    - name: team_position
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/TeamPosition'
+      example: 1
+    - name: link_token
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/LinkToken'
+      example: fixture-link-a
+    - name: faceit_match_id
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/FaceitMatchId'
+      example: fixture-match-a
+    - name: generation
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/Generation'
+      example: 2
+    get:
+      operationId: getChannelTeamStats
+      summary: Отримати картки обраної команди
+      description: Передати контекст із published. Перевірити JWT, поточну прив’язку, маркер, матч, версію,
+        публікацію та позицію в одному читанні. Відхилити недійсний або застарілий вибір із 403 без карток.
+        У разі 500 зберігати лише перевірені картки того самого знімка за чинного доступу. Зміна команди скасовує
+        попередній запит. Відкидати відповіді для іншої команди, покоління авторизації чи закритої панелі.
+        Вибір локальний для кожного глядача. Після авторизації застосувати чинний ліміт читань каналу. Після
+        429 дотримуватися Retry-After.
+      x-sdd-user-stories:
+      - US-01
+      - US-02
+      - US-03
+      - US-04
+      - US-05
+      x-sdd-acceptance-criteria:
+      - AC-01
+      - AC-02
+      - AC-03
+      - AC-04
+      - AC-05
+      - AC-06
+      - AC-06b
+      - AC-07
+      - AC-08
+      - AC-09
+      - AC-10
+      - AC-11
+      x-request-example:
+        method: GET
+        path: /api/v1/channels/fixture-channel-a/historical-team-stats/teams/1?link_token=fixture-link-a&faceit_match_id=fixture-match-a&generation=2
+        headers:
+          Authorization: Bearer fixture-signed-token-not-real
+      responses:
+        '200':
+          description: Стан на момент узгодженого читання SQLite.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SelectedTeam'
+              examples:
+                mixedHistory:
+                  value:
+                    link_token: fixture-link-a
+                    faceit_match_id: fixture-match-a
+                    generation: 2
+                    gameplay_started_at: 1798246800
+                    team_position: 1
+                    linked_faceit_player_id: fixture-player-2
+                    players:
+                    - faceit_player_id: fixture-player-1
+                      nickname: TestPlayer1
+                      avatar_url: null
+                      country: null
+                      elo: 1500
+                      skill_level: 7
+                      recent:
+                      - L
+                      - W
+                      - null
+                      - D
+                      - W
+                      lifetime:
+                        cs2: 120
+                        csgo: 20
+                      metrics:
+                        wins:
+                          value: 51.724137931034484
+                          count: 29
+                        rating:
+                          value: null
+                          count: 0
+                        swing:
+                          value: null
+                          count: 0
+                        kills:
+                          value: 17
+                          count: 30
+                        deaths:
+                          value: 16
+                          count: 30
+                        assists:
+                          value: 5
+                          count: 30
+                        kd:
+                          value: 1.07
+                          count: 30
+                        kr:
+                          value: 0.76
+                          count: 30
+                        adr:
+                          value: 85.6
+                          count: 30
+                      maps:
+                      - map_id: fixture-dust
+                        short_name: DUS
+                        matches: 16
+                        rating:
+                          value: 1.66
+                          count: 14
+                      - map_id: fixture-map-b
+                        short_name: MAP
+                        matches: 26
+                        rating:
+                          value: null
+                          count: 0
+                    - faceit_player_id: fixture-player-2
+                      nickname: TestPlayer2
+                      avatar_url: null
+                      country: null
+                      elo: 1500
+                      skill_level: 7
+                      recent:
+                      - L
+                      - W
+                      - null
+                      - D
+                      - W
+                      lifetime:
+                        cs2: 120
+                        csgo: null
+                      metrics:
+                        wins:
+                          value: 45.45454545454545
+                          count: 11
+                        rating:
+                          value: null
+                          count: 0
+                        swing:
+                          value: null
+                          count: 0
+                        kills:
+                          value: 17
+                          count: 12
+                        deaths:
+                          value: 16
+                          count: 12
+                        assists:
+                          value: 5
+                          count: 12
+                        kd:
+                          value: 1.07
+                          count: 12
+                        kr:
+                          value: 0.76
+                          count: 12
+                        adr:
+                          value: 85.6
+                          count: 12
+                      maps:
+                      - map_id: fixture-dust
+                        short_name: DUS
+                        matches: 4
+                        rating:
+                          value: 1.66
+                          count: 4
+                      - map_id: fixture-map-b
+                        short_name: MAP
+                        matches: 8
+                        rating:
+                          value: null
+                          count: 0
+                    - faceit_player_id: fixture-player-3
+                      nickname: TestPlayer3
+                      avatar_url: null
+                      country: null
+                      elo: 1500
+                      skill_level: 7
+                      recent:
+                      - L
+                      - W
+                      - null
+                      - D
+                      - W
+                      lifetime:
+                        cs2: 30
+                        csgo: 0
+                      metrics:
+                        wins:
+                          value: 51.724137931034484
+                          count: 29
+                        rating:
+                          value: null
+                          count: 0
+                        swing:
+                          value: null
+                          count: 0
+                        kills:
+                          value: 17
+                          count: 30
+                        deaths:
+                          value: 16
+                          count: 30
+                        assists:
+                          value: 5
+                          count: 30
+                        kd:
+                          value: 1.07
+                          count: 30
+                        kr:
+                          value: 0.76
+                          count: 30
+                        adr:
+                          value: 85.6
+                          count: 30
+                      maps:
+                      - map_id: fixture-dust
+                        short_name: DUS
+                        matches: 16
+                        rating:
+                          value: 1.66
+                          count: 14
+                      - map_id: fixture-map-b
+                        short_name: MAP
+                        matches: 0
+                        rating:
+                          value: null
+                          count: 0
+                    - faceit_player_id: fixture-player-4
+                      nickname: TestPlayer4
+                      avatar_url: null
+                      country: null
+                      elo: 1500
+                      skill_level: 7
+                      recent:
+                      - L
+                      - W
+                      - W
+                      - D
+                      - W
+                      lifetime:
+                        cs2: 120
+                        csgo: null
+                      metrics:
+                        wins:
+                          value: 60
+                          count: 30
+                        rating:
+                          value: null
+                          count: 0
+                        swing:
+                          value: null
+                          count: 0
+                        kills:
+                          value: 17
+                          count: 30
+                        deaths:
+                          value: 16
+                          count: 30
+                        assists:
+                          value: 5
+                          count: 30
+                        kd:
+                          value: 1.07
+                          count: 30
+                        kr:
+                          value: 0.76
+                          count: 30
+                        adr:
+                          value: 85.6
+                          count: 30
+                      maps:
+                      - map_id: fixture-dust
+                        short_name: DUS
+                        matches: 16
+                        rating:
+                          value: 1.66
+                          count: 14
+                      - map_id: fixture-map-b
+                        short_name: MAP
+                        matches: 26
+                        rating:
+                          value: null
+                          count: 0
+                    - faceit_player_id: fixture-player-5
+                      nickname: TestPlayer5
+                      avatar_url: null
+                      country: null
+                      elo: 1500
+                      skill_level: 7
+                      recent: []
+                      lifetime:
+                        cs2: null
+                        csgo: null
+                      metrics:
+                        wins:
+                          value: null
+                          count: null
+                        rating:
+                          value: null
+                          count: null
+                        swing:
+                          value: null
+                          count: null
+                        kills:
+                          value: null
+                          count: null
+                        deaths:
+                          value: null
+                          count: null
+                        assists:
+                          value: null
+                          count: null
+                        kd:
+                          value: null
+                          count: null
+                        kr:
+                          value: null
+                          count: null
+                        adr:
+                          value: null
+                          count: null
+                      maps:
+                      - map_id: fixture-dust
+                        short_name: DUS
+                        matches: null
+                        rating:
+                          value: null
+                          count: null
+                      - map_id: fixture-map-b
+                        short_name: MAP
+                        matches: null
+                        rating:
+                          value: null
+                          count: null
+        '401':
+          $ref: '#/components/responses/invalid_token'
+        '403':
+          $ref: '#/components/responses/access_denied'
+        '429':
+          $ref: '#/components/responses/roster_rate_limited'
+        '500':
+          $ref: '#/components/responses/storage_read_failed'
+        '503':
+          $ref: '#/components/responses/authorization_unavailable'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Чинний підписаний Twitch JWT HS256 з терміном дії, ідентифікатором каналу та роллю viewer,
+        moderator або broadcaster. Перевірити до доступу до квоти й даних.
+  parameters:
+    ChannelId:
+      name: channel_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/TwitchChannelId'
+      description: Точний збіг із підписаним каналом.
+      example: fixture-channel-a
+  headers:
+    NoStore:
+      required: true
+      schema:
+        type: string
+        const: no-store
+  responses:
+    invalid_token:
+      description: Потрібен чинний підписаний токен Twitch.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+        WWW-Authenticate:
+          required: true
+          schema:
+            type: string
+            const: Bearer
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - properties:
+                code:
+                  const: matches.invalid_token
+          examples:
+            invalid_token:
+              value:
+                code: matches.invalid_token
+                message: Потрібен чинний підписаний токен Twitch.
+    access_denied:
+      description: Доступ до вибраного контексту заборонено.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - properties:
+                code:
+                  const: matches.access_denied
+          examples:
+            access_denied:
+              value:
+                code: matches.access_denied
+                message: Доступ до вибраного контексту заборонено.
+    roster_rate_limited:
+      description: Ліміт читання вичерпано.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+        Retry-After:
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          description: Пауза в секундах.
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - properties:
+                code:
+                  const: matches.roster_rate_limited
+          examples:
+            roster_rate_limited:
+              value:
+                code: matches.roster_rate_limited
+                message: Ліміт читання вичерпано.
+    storage_read_failed:
+      description: Тимчасово не вдалося прочитати статистику.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - properties:
+                code:
+                  const: matches.storage_read_failed
+          examples:
+            storage_read_failed:
+              value:
+                code: matches.storage_read_failed
+                message: Тимчасово не вдалося прочитати статистику.
+    authorization_unavailable:
+      description: Перевірка доступу тимчасово недоступна.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - properties:
+                code:
+                  const: matches.authorization_unavailable
+          examples:
+            authorization_unavailable:
+              value:
+                code: matches.authorization_unavailable
+                message: Перевірка доступу тимчасово недоступна.
+  schemas:
+    TwitchChannelId:
+      type: string
+      minLength: 1
+      pattern: \S
+    FaceitMatchId:
+      type: string
+      minLength: 1
+      pattern: \S
+      maxLength: 256
+    LinkToken:
+      type: string
+      minLength: 1
+      pattern: \S
+      description: Непрозорий маркер прив’язки та матчу. Змінюється при заміні будь-якого з них. Доступ визначає
+        JWT.
+    Generation:
+      type: integer
+      minimum: 0
+    TeamPosition:
+      type: integer
+      enum:
+      - 1
+      - 2
+      description: Позиція у складі FACEIT, незалежна від ігрової сторони.
+    Team:
+      type: object
+      additionalProperties: false
+      required:
+      - team_position
+      - team_name
+      properties:
+        team_position:
+          $ref: '#/components/schemas/TeamPosition'
+        team_name:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          pattern: \S
+    Publication:
+      oneOf:
+      - $ref: '#/components/schemas/Absent'
+      - $ref: '#/components/schemas/Loading'
+      - $ref: '#/components/schemas/Published'
+    Absent:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      properties:
+        state:
+          const: absent
+    Loading:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      - link_token
+      - faceit_match_id
+      - generation
+      properties:
+        state:
+          const: loading
+        link_token:
+          $ref: '#/components/schemas/LinkToken'
+        faceit_match_id:
+          $ref: '#/components/schemas/FaceitMatchId'
+        generation:
+          $ref: '#/components/schemas/Generation'
+    Published:
+      type: object
+      additionalProperties: false
+      required:
+      - state
+      - link_token
+      - faceit_match_id
+      - generation
+      - teams
+      properties:
+        state:
+          const: published
+        link_token:
+          $ref: '#/components/schemas/LinkToken'
+        faceit_match_id:
+          $ref: '#/components/schemas/FaceitMatchId'
+        generation:
+          $ref: '#/components/schemas/Generation'
+        teams:
+          type: array
+          minItems: 2
+          maxItems: 2
+          items:
+            $ref: '#/components/schemas/Team'
+          description: Обидві команди в порядку позицій 1 і 2.
+    Error:
+      type: object
+      additionalProperties: false
+      required:
+      - code
+      - message
+      properties:
+        code:
+          type: string
+          enum:
+          - matches.invalid_token
+          - matches.access_denied
+          - matches.roster_rate_limited
+          - matches.storage_read_failed
+          - matches.authorization_unavailable
+        message:
+          type: string
+          minLength: 1
+          pattern: \S
+      description: Об’єкт помилки на верхньому рівні. Коди відповідають реєстру matches.
+    Metric:
+      type: object
+      additionalProperties: false
+      required:
+      - value
+      - count
+      properties:
+        value:
+          type:
+          - number
+          - 'null'
+        count:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Кількість внесків. Нуль означає порожню підтверджену вибірку, null означає невідому
+            кількість.
+          maximum: 30
+      if:
+        properties:
+          count:
+            type: integer
+            minimum: 1
+        required:
+        - count
+      then:
+        properties:
+          value:
+            type: number
+      else:
+        properties:
+          value:
+            type: 'null'
+    Wins:
+      type: object
+      additionalProperties: false
+      required:
+      - value
+      - count
+      properties:
+        value:
+          type:
+          - number
+          - 'null'
+          minimum: 0
+          maximum: 100
+        count:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Кількість внесків. Нуль означає порожню підтверджену вибірку, null означає невідому
+            кількість.
+          maximum: 30
+      if:
+        properties:
+          count:
+            type: integer
+            minimum: 1
+        required:
+        - count
+      then:
+        properties:
+          value:
+            type: number
+      else:
+        properties:
+          value:
+            type: 'null'
+    MapRating:
+      type: object
+      additionalProperties: false
+      required:
+      - value
+      - count
+      properties:
+        value:
+          type:
+          - number
+          - 'null'
+        count:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+          description: Кількість внесків. Нуль означає порожню підтверджену вибірку, null означає невідому
+            кількість.
+      if:
+        properties:
+          count:
+            type: integer
+            minimum: 1
+        required:
+        - count
+      then:
+        properties:
+          value:
+            type: number
+      else:
+        properties:
+          value:
+            type: 'null'
+    Metrics:
+      type: object
+      additionalProperties: false
+      required:
+      - wins
+      - rating
+      - swing
+      - kills
+      - deaths
+      - assists
+      - kd
+      - kr
+      - adr
+      properties:
+        wins:
+          $ref: '#/components/schemas/Wins'
+        rating:
+          $ref: '#/components/schemas/Metric'
+        swing:
+          $ref: '#/components/schemas/Metric'
+        kills:
+          $ref: '#/components/schemas/Metric'
+        deaths:
+          $ref: '#/components/schemas/Metric'
+        assists:
+          $ref: '#/components/schemas/Metric'
+        kd:
+          $ref: '#/components/schemas/Metric'
+        kr:
+          $ref: '#/components/schemas/Metric'
+        adr:
+          $ref: '#/components/schemas/Metric'
+      description: Wins і Swing у відсотках. Усереднити кожен показник окремо за останніми 30 унікальними завершеними
+        матчами CS2 або підтвердженою коротшою історією. Виключити невизначені відношення. Зберігати точність
+        до форматування. K/D/A складається з окремих середніх kills, deaths та assists. Wins враховує тільки
+        відомі результати. Rating і Swing потребують офіційних значень.
+    Matches:
+      type: object
+      additionalProperties: false
+      required:
+      - cs2
+      - csgo
+      properties:
+        cs2:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        csgo:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+      description: Сума двох підтверджених лічильників. Лише CS2 дає Matches (CS2). Інакше показати —.
+    MapBreakdown:
+      type: object
+      additionalProperties: false
+      required:
+      - map_id
+      - short_name
+      - matches
+      - rating
+      properties:
+        map_id:
+          type: string
+          minLength: 1
+          pattern: \S
+        short_name:
+          type: string
+          minLength: 1
+          pattern: \S
+        matches:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        rating:
+          $ref: '#/components/schemas/MapRating'
+      description: Кількість завершених матчів CS2 за 30 днів включно зі стартом. Кількість оцінок не перевищує
+        відому кількість матчів. За нуля матчів віддати rating з count 0 і value null. Незалежна вибірка охоплює
+        інтервал від старту мінус 2 592 000 секунд до старту включно. Середнє враховує лише доступні оцінки.
+    PlayerCard:
+      type: object
+      additionalProperties: false
+      required:
+      - faceit_player_id
+      - nickname
+      - avatar_url
+      - country
+      - elo
+      - skill_level
+      - recent
+      - lifetime
+      - metrics
+      - maps
+      properties:
+        faceit_player_id:
+          type: string
+          minLength: 1
+          pattern: \S
+        nickname:
+          type: string
+          minLength: 1
+          pattern: \S
+        avatar_url:
+          type:
+          - string
+          - 'null'
+          format: uri
+        country:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          pattern: \S
+        elo:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        skill_level:
+          type:
+          - integer
+          - 'null'
+          minimum: 0
+        recent:
+          type: array
+          maxItems: 5
+          items:
+            enum:
+            - W
+            - L
+            - D
+            - null
+          description: Від найстарішого до найновішого. Невідомий результат зберігає позицію. Порожній масив
+            означає відсутність підтверджених результатів. Вибрати до п’яти найновіших завершених унікальних
+            матчів CS2 з того самого вікна, що й метрики.
+        lifetime:
+          $ref: '#/components/schemas/Matches'
+        metrics:
+          $ref: '#/components/schemas/Metrics'
+        maps:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/MapBreakdown'
+          description: Усі карти за порядком зафіксованого пулу. Кожен ID трапляється один раз. Вікно незалежне
+            від останніх 30 матчів. Непідтверджена повнота означає null для невідомого числа матчів.
+    SelectedTeam:
+      type: object
+      additionalProperties: false
+      required:
+      - link_token
+      - faceit_match_id
+      - generation
+      - gameplay_started_at
+      - team_position
+      - linked_faceit_player_id
+      - players
+      properties:
+        link_token:
+          $ref: '#/components/schemas/LinkToken'
+        faceit_match_id:
+          $ref: '#/components/schemas/FaceitMatchId'
+        generation:
+          $ref: '#/components/schemas/Generation'
+        gameplay_started_at:
+          type: integer
+          minimum: 1
+          description: Час першого підтвердженого старту в секундах Unix. Обидва вікна включають цю межу.
+        team_position:
+          $ref: '#/components/schemas/TeamPosition'
+        linked_faceit_player_id:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          pattern: \S
+          description: ID прив’язаного гравця тільки в його команді. Зіставляти за ID.
+        players:
+          type: array
+          minItems: 5
+          maxItems: 5
+          items:
+            $ref: '#/components/schemas/PlayerCard'
+          description: П’ять різних гравців у зафіксованому порядку. Часткові дані та остаточна невдача зберігають
+            картку.
