@@ -1,6 +1,6 @@
 ---
 status: living
-updated_at: "2026-12-20"
+updated_at: "2026-12-26"
 ---
 
 # Roadmap — faceit-lobby-twitch
@@ -19,13 +19,13 @@ A publicly installable Twitch extension lets a broadcaster link a FACEIT profile
 | 2 | Verify baseline FACEIT matchmaking for pre-enrolled players. Real webhook events identify new matches before game start, match details return both rosters, and statistics become available after completion. [Verification increment](features/faceit-match-verification/) | [Idea brief § 7. Recommendation](idea-brief.md#7-recommendation) and [verification evidence](faceit-verification.md#first-verified-faceit-delivery) | M | shipped |
 | 3 | Link a FACEIT profile once (`channel-faceit-link`). A broadcaster enters a nickname in the configuration view, the backend resolves its FACEIT player ID, and the channel association survives a restart. [Feature specification](features/channel-faceit-link/) | [Idea brief § 3. Users](idea-brief.md#3-users) and [development decision](faceit-verification.md#development-sequencing-decision) | M | shipped |
 | 4 | Show both teams in the Twitch player (`match-roster-overlay`). Webhook events update the linked broadcaster's current match, viewers can reveal both five-player team lists via desktop edge icons or mobile team selectors from game start, and the roster clears at match end. Develop and test with pre-enrolled players. [Feature specification](features/match-roster-overlay/) | [Idea brief § 2. Problem](idea-brief.md#2-problem) and [verification evidence](faceit-verification.md#first-verified-faceit-delivery) | M | shipped |
-| 5 | Inspect historical player stats directly in the opened team panel. All five player cards appear together on desktop hover or mobile team selection, with no extra per-player action. [Approved concept](design-concepts/historical-team-stats.png). | [Idea brief § 2. Problem](idea-brief.md#2-problem) and [§ 5. Out of scope](idea-brief.md#5-out-of-scope) | S | idea |
+| 5 | Inspect historical player stats directly in the opened team panel. All five player cards appear together on desktop hover or mobile team selection, with no extra per-player action. [Feature specification](features/historical-team-stats/) · [Approved concept](design-concepts/historical-team-stats.png). | [Idea brief § 2. Problem](idea-brief.md#2-problem) and [§ 5. Out of scope](idea-brief.md#5-out-of-scope) | S | spec'd |
 | 6 | Verify and complete coverage for regular matchmaking, clubs, and tournaments, including mid-match recovery, missed events, and consecutive matches. | [Idea brief § 8. Open questions](idea-brief.md#8-open-questions) and [remaining evidence](faceit-verification.md#evidence-still-required) | M | idea |
 | 7 | Enable self-serve webhook enrollment for newly linked broadcasters → see [Not yet specified](#not-yet-specified). | [Idea brief § 3. Users](idea-brief.md#3-users) and [onboarding constraint](faceit-verification.md#self-serve-onboarding-constraint) | fog | idea |
 | 8 | Verify and release the public Twitch extension. Exercise independent viewer interactions and delayed video in hosted desktop and mobile testing, submit for Twitch review, and make the approved extension publicly installable. | [Idea brief § 3. Users](idea-brief.md#3-users), [§ 6. Risks](idea-brief.md#6-risks), and [§ 8. Open questions](idea-brief.md#8-open-questions) | M | idea |
 | 9 | Show current-match player stats → see [Not yet specified](#not-yet-specified). | [Idea brief § 5. Out of scope](idea-brief.md#5-out-of-scope) and [§ 8. Open questions](idea-brief.md#8-open-questions) | fog | idea |
 
-**Link a FACEIT profile once** (`channel-faceit-link`) completed implementation, review and local ship verification. The next development increment is step 4, Show both teams in the Twitch player, using pre-enrolled test players. Hosted Twitch acceptance for channel configuration remains pending. Public release depends on self-serve enrollment and verification of coverage across all three match types.
+**Show both teams in the Twitch player** shipped on 2026-12-25. Step 5 now has a specification for historical statistics. Steps 5 and 6 can proceed in parallel. Hosted Twitch acceptance for channel configuration remains pending. Public release depends on self-serve enrollment and verification of coverage across all three match types.
 
 ## Not yet specified
 
@@ -55,7 +55,7 @@ A publicly installable Twitch extension lets a broadcaster link a FACEIT profile
 - Use match lifecycle Webhooks for new matchmaking IDs and the Data API for rosters and completed-match statistics. [Webhook evidence](faceit-verification.md#first-verified-faceit-delivery)
 - Complete club and tournament coverage and self-serve enrollment before the public release. [Development sequencing decision](faceit-verification.md#development-sequencing-decision)
 - Ship rosters and historical player stats as the baseline experience. Live per-player figures remain a future increment. [Idea brief § 5. Out of scope](idea-brief.md#5-out-of-scope)
-- Historical stats UX approved on 2026-12-20: open one team to immediately show all five players' compact statistic cards, without a second player-level interaction. Target approximately 40% desktop video width for the enriched stats panel and use a vertically scrolling mobile list. Candidate values shown in the approved concept are ELO, level/rank badge, recent W/L, win rate, Rating, Swing, K/D, average kills, K/D/A, RWS and ADR. The figures are illustrative. Verify field availability, meaning and completed-match lookback before specifying step 5. [Approved concept](design-concepts/historical-team-stats.png).
+- Historical stats UX approved on 2026-12-20. The 2026-12-26 specification confirms a 38–42% desktop panel and a scrolling mobile list. Each card shows lifetime CS2 and CS:GO matches, recent statistics for up to 30 completed CS2 matches and map activity over 30 days. [Feature specification](features/historical-team-stats/) · [Approved concept](design-concepts/historical-team-stats.png).
 - Keep the initial toolchain, module boundaries, SQLite, and local checks defined in the foundation. [Architecture map § Stack](architecture-map.md#stack)
 
 ## Dependency graph
