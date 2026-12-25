@@ -1,0 +1,135 @@
+---
+status: Draft
+owner: "Project owner"
+reviewers: ["Tech Lead", "Security Lead"]
+updated_at: "2026-12-26"
+feature_size: "S"
+---
+
+# Spec — historical-team-stats
+
+> [Feature glossary](./CONTEXT.md) · [Project glossary](../../../CONTEXT.md) · [Product brief](../../idea-brief.md) · [Roster requirements](../match-roster-overlay/spec.md) · [Approved concept](../../design-concepts/historical-team-stats.png) · [FACEIT evidence](../../faceit-verification.md)
+
+## 1. Context
+
+Viewers watching a CS2 stream on Twitch can see the current FACEIT teams but need to leave the stream to compare players' past performance.
+
+The roster overlay is complete. Matchmaking checks confirmed that completed matches expose individual results while the ongoing match was absent from player history. This supports historical comparisons during play.
+
+Opening a team reveals five player cards in roster order, with the linked player highlighted. Desktop viewers hover over the team icon and mobile viewers select a team. Each viewer controls their own panel.
+
+Each card separates recent performance over the last 30 completed CS2 matches from map activity over the last 30 days. The requested display order and sample formatting are Matches (6 099), Wins (53 %), Rating (1,15), Swing (+0,86 %), K/D/A (17/16/5), K/D (1,07), K/R (0,76) and ADR (85,6). The sample illustrates formatting. Both owner-provided card references show a profile header, a separate Matches counter and a Last 30 matches strip. Matches counts all CS2 and CS:GO matches on the FACEIT account. Only completed CS2 matches contribute to the recent summary. The recent summary uses up to 30 completed matches, including all available matches when fewer than 30 exist.
+
+## 2. Goals
+
+- Make recent performance visible for the entire selected team in one interaction.
+- Preserve roster visibility when historical information is incomplete.
+- Keep every card associated with the correct player and current match.
+
+## 3. Non-goals
+
+- Live performance figures require a separately verified source.
+- Manual match selection would bypass automatic roster discovery.
+- Self-service event enrollment and match recovery are separate roadmap steps.
+
+- Extra details on individual player hover are a future enhancement. Role scores are a possible extension.
+
+## 4. User stories
+
+### US-01: Compare recent player performance
+**As a** Viewer
+**I want** to see the last 30 completed CS2 matches summarized for each player and keep all five names visible if any history is missing
+**So that** I can compare all five players while watching the stream.
+
+
+### US-02: Identify the linked player
+**As a** Viewer
+**I want** to recognize the linked player in the team
+**So that** I can find the broadcaster's statistics.
+
+### US-03: Inspect teams on mobile
+**As a** Viewer
+**I want** to select a team and scroll through its cards
+**So that** I can inspect every player on a small screen.
+
+### US-04: Control my own panel
+**As a** Viewer
+**I want** to open and close a team independently
+**So that** other viewers' choices do not interrupt my viewing.
+
+### US-05: Follow the current match
+**As a** Broadcaster
+**I want** the cards to follow my linked profile's current match automatically
+**So that** viewers see only the players in the current game.
+## 5. Acceptance criteria
+
+### AC-01 (US-01) — Desktop team comparison
+
+Given a confirmed five-player team and complete history, when a viewer hovers over its team icon, the panel shows all five cards in roster order. Each card shows the avatar, country flag, nickname, Elo, skill level, linked-player indicator where applicable, five recent results, a map breakdown and a separate statistics strip. The Last 30 days section lists the full CS2 map pool, using a rolling 30-day window ending at the time of the snapshot. Each entry shows its short name, the number of completed matches on that map and their average FACEIT Rating, for example DUS 16 1,66. A map with no matches shows 0 and —. The strip labels the Last 30 matches and displays Wins, Rating, Swing, K/D/A, K/D, K/R and ADR in that order. The combined account-wide CS2 and CS:GO match count appears beside the strip as Matches. All values are visible without hovering over individual players. While statistics load, the five cards and names are already visible.
+
+### AC-02 (US-01) — Historical window invariant
+
+Given 31 distinct completed CS2 matches, a duplicate record and one ongoing match, the seven recent metrics use only the newest 30 completed matches. The ongoing match and the oldest completed match contribute nothing to those metrics. A duplicated match counts only once.
+
+### AC-03 (US-02) — Linked player
+
+When the selected team includes the linked player, only that card carries the linked-player highlight. A matching nickname alone does not qualify a player for this highlight.
+
+### AC-04 (US-03) — Mobile selection
+
+When the viewer selects a team on mobile, the same five cards appear in a vertical list. The viewer can scroll to the last card and switch teams without opening individual cards.
+
+### AC-05 (US-04) — Independent viewing across sessions
+
+When two viewers select different teams, closing one panel leaves the other viewer's selection intact.
+
+### AC-06 (US-05) — Match changes
+
+When the current match ends or changes, the previous roster and its statistics disappear. Late results from the previous match never populate the new roster.
+
+### AC-07 (US-01) — Short history
+
+Given a player with 12 completed matches, the recent summary uses all 12. The recent results show the newest five distinct completed CS2 matches from the same history, or all available results if fewer than five exist. A short history never removes a player from the roster.
+
+### AC-08 (US-01) — Missing history error
+
+When one player has no history or a lookup fails, all five names remain visible. Other players retain their available figures. Keep unavailable fields visible as — and display measured zeros as zero. Missing records never expand the recent summary beyond the latest 30 matches. An unknown map count displays —, while a confirmed absence of matches displays 0.
+
+### AC-09 (US-04) — Switching teams
+
+Moving the pointer from a desktop team icon into its panel keeps the panel open. Leaving both closes it. On mobile the viewer can dismiss the panel or switch teams. If results arrive after a switch, the visible cards still belong to the selected team.
+
+### AC-10 (US-05) — Viewer authorization
+
+A viewer can inspect the current team's statistics only within the authorized channel. Selecting a team cannot change the broadcaster's linked profile or the shared match.
+
+### AC-11 (US-01) — Independent map window
+
+Given 42 completed CS2 matches in the last 30 days and an older match, the map section counts all 42 recent matches on maps in the pool, including the 12 outside the summary. It excludes the older match, CS:GO and ongoing games. If 16 of those matches were on Dust II with a mean Rating of 1,66, the entry reads DUS 16 1,66. A pool map with no games remains visible with 0 and —. The summary still uses only the latest 30 completed CS2 matches.
+
+## 6. Non-functional requirements
+
+The project owner confirmed the following acceptance targets.
+
+| Requirement | Target | Measurement |
+|---|---|---|
+| Panel response | p95 ≤ 500 ms | Time from hover or tap to visible five-card roster even while statistics load and from dismissal to closure with a known roster across 10 concurrent viewer sessions |
+| Desktop width | 38–42% of video width | Compare panel and video widths in desktop acceptance screenshots |
+| Match changes | p95 ≤ 10 s | Measure from accepted match end or link change to disappearance of the old cards in open sessions |
+
+## 6.1 Security / privacy
+
+Show only public player data for the authorized channel's current roster. Verify zero cross-channel disclosures during channel switches, expired access and delayed responses. Keep private account data and credentials outside the viewer surface.
+
+## 7. Metrics / KPIs
+
+- Team comparison — baseline 0 teams with integrated statistics. Before acceptance, 100% of complete-history desktop and mobile scenarios show all five cards after one team interaction.
+- Accuracy — baseline 0 verified summaries. Before acceptance, 100% of supported fields match independently calculated reference values for full and short histories.
+- Roster continuity — baseline 0 verified statistics failure scenarios. Before acceptance, 100% of missing-history scenarios preserve all five names and the correct highlight.
+
+## 8. Open questions
+
+[FACEIT data](https://docs.faceit.com/api/data/) describes match history and player results. [Rating](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) and [Round Swing](https://support.faceit.com/hc/en-us/articles/27123235446428-FACEIT-Season-8-Understanding-Round-Swing) require verification against actual match records.
+
+- [ ] Which FACEIT CS2 pool and map aliases determine the displayed rows? Default now: use the current matchmaking pool. — owner: Tech Lead, due: before design.
+- [ ] Which metrics have verified definitions and source data, including aggregation, rounding, zero denominators and sample counts? Default now: keep unsupported values unavailable. — owner: Tech Lead, due: before design.
