@@ -147,6 +147,233 @@ sequenceDiagram
 
 On first complete gameplay confirmation, atomically bind the frozen lineup, gameplay start and map version. Retire the previous publication and expose loading. Revalidate staged records against the confirmed identities and cutoffs. Never publish a candidate before confirmation. Settle bounded failures as unavailable. Publish both teams in one transaction when all ten outcomes are final. Deduplicate by match and player. Use the stored gameplay start for both windows. A confirmed short history can be summarized. Interrupted pagination cannot establish a short history or an unplayed map. Keep verified fields, distinguish pending work from terminal unavailability and never substitute older matches for missing values. Departures, returns, substitutions, cancellation and completion leave the frozen snapshot unchanged. New arrivals can read it. New confirmation or a changed link invalidates the old snapshot and outstanding work.
 
+### US-01 — Compare recent player performance
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant V as <ui>
+    participant S as <service>
+    participant D as <data-store>
+    Note over U,V: Precondition - desktop overlay shows two published teams in SCR-01
+    U->>V: Hover over a team icon
+    V->>V: Open five cards in roster order in SCR-02 or SCR-03
+    V->>S: Request the selected team for the published snapshot
+    S->>D: Read authorized frozen membership and final player outcomes
+    D-->>S: Return the selected team and verified values
+    alt Complete history
+        S-->>V: Return summaries for up to 30 distinct completed CS2 matches
+    else Confirmed short history
+        S-->>V: Return summaries for all available completed CS2 matches
+    else Interrupted collection or missing fields
+        S-->>V: Return independently verified values and unavailable markers
+    end
+    V->>V: Show equal-weight metrics and contributing counts
+    V->>V: Show the five latest results from oldest to newest
+    alt Verified lifetime counts for both games
+        V->>V: Show combined Matches
+    else Verified CS2 count only
+        V->>V: Label Matches as CS2 only
+    else No verified count
+        V->>V: Show an unavailable marker
+    end
+    V->>V: Show all pool maps for the inclusive 30 days ending at match start
+    alt Confirmed unplayed map
+        V->>V: Display zero matches and unavailable Rating
+    else Unverified map count
+        V->>V: Display unavailable markers
+    else Played map
+        V->>V: Show count and average available Rating
+    end
+    V-->>U: Display five cards without further interaction
+    Note over U,V: Postcondition - the same fixed match start governs both windows
+```
+
+### US-02 — Identify the linked player
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant V as <ui>
+    participant S as <service>
+    participant D as <data-store>
+    Note over U,V: Precondition - a team is selected in SCR-02, SCR-03 or SCR-05
+    U->>V: Inspect the team
+    V->>S: Request the selected snapshot and team
+    S->>D: Resolve the current channel link and frozen player identities
+    D-->>S: Return the linked identity and authorized team
+    alt Linked player belongs to this team
+        S-->>V: Identify the linked member by stable player identity
+        V-->>U: Highlight exactly that card with a text label
+    else Other team or matching nickname alone
+        S-->>V: Return the team without a linked member
+        V-->>U: Show all five cards without a highlight
+    end
+    Note over U,V: Postcondition - nickname changes cannot move the highlight
+```
+
+### US-03 — Inspect teams on mobile
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant V as <ui>
+    participant S as <service>
+    participant D as <data-store>
+    Note over U,V: Precondition - SCR-04 offers both teams together
+    U->>V: Tap a team
+    V->>S: Request the selected team
+    S->>D: Read the authorized snapshot and team
+    D-->>S: Return five ordered cards
+    S-->>V: Deliver the selected team
+    V-->>U: Show the scrollable list in SCR-05
+    U->>V: Scroll to the fifth card
+    alt Switch teams
+        U->>V: Tap the other team
+        V->>V: Invalidate the prior selection
+        V->>S: Request the newly selected team
+        S->>D: Read the other team from the same snapshot
+        D-->>S: Return the other five cards
+        S-->>V: Deliver the new selection
+        V-->>U: Show only the selected team
+    else Dismiss the list
+        U->>V: Close the selection
+        V-->>U: Return to SCR-04
+    end
+    alt Late response for an obsolete selection
+        S-->>V: Deliver obsolete results
+        V->>V: Discard the response
+    else Selection remains valid
+        V->>V: Preserve the current view
+    end
+    Note over U,V: Postcondition - the latest viewer choice controls the list
+```
+
+### US-04 — Control my own panel
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant V as <ui>
+    participant S as <service>
+    participant D as <data-store>
+    Note over U,V: Precondition - viewers have independent local selections
+    U->>V: Open a team on desktop or mobile
+    V->>S: Check channel access and request the team
+    S->>D: Resolve the authorized link and publication
+    D-->>S: Return the matching context
+    alt Authorized selection
+        S-->>V: Return the requested team
+        V-->>U: Display the local panel
+        alt Pointer moves from icon into panel
+            V->>V: Keep the desktop panel open
+        else Pointer leaves both or mobile viewer dismisses
+            V->>V: Close only this viewer's panel
+        end
+    else Temporary statistics failure with verified access
+        S-->>V: Report temporary unavailability
+        V->>V: Preserve only verified cards for the same snapshot
+    else Denied access or changed channel
+        V->>V: Clear the panel and selection immediately in SCR-08
+        V->>V: Reject late responses from the prior context
+    end
+    Note over U,V: Postcondition - no change to other viewers, the link or the shared lineup
+```
+
+### US-05 — Follow the last confirmed match
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as <user>
+    participant V as <ui>
+    participant S as <service>
+    participant D as <data-store>
+    participant X as <external-system>
+    Note over X,S: Precondition - a linked profile has a candidate or confirmed match
+    X->>S: Deliver a lifecycle event
+    S->>S: Check the event idempotency key before processing
+    alt Duplicate event
+        S->>S: Ignore repeated delivery
+    else Candidate roster known
+        S->>D: Stage history work without replacing the published match
+        Note over S,D: persists candidate work by match and player
+    else First complete gameplay confirmation
+        S->>D: Freeze the lineup, start time and map version and retire the prior publication
+        Note over S,D: persists the confirmed generation and missing player work
+        U->>V: Open or continue watching the channel
+        V->>S: Read publication state
+        S->>D: Check the current link and generation
+        D-->>S: Return preparation state
+        S-->>V: Report loading while collection is incomplete
+        V-->>U: Clear the previous panel and show loading in SCR-01 or SCR-04
+    else Substitution, return, completion or cancellation after confirmation
+        S->>S: Preserve the frozen lineup and its statistics
+    end
+    Note over S,D: Trigger - due background work for a candidate or confirmed match
+    S->>S: Check the work idempotency key and claim generation
+    S->>D: Claim missing work after due match verification
+    Note over S,D: persists the claim and attempt state
+    S->>X: Retrieve bounded history and match statistics
+    X-->>S: Return records or a failure
+    Note over S,X: Retry temporary failures with backoff up to the configured ceiling
+    alt Obsolete claim or superseded link
+        S->>S: Discard late data
+    else Retry budget exhausted
+        S->>D: Settle the failed work and keep verified fields
+        Note over S,D: persists dead-letter state and unavailable fields
+    else Verified records
+        S->>D: Store verified data and reconcile it against the confirmed cutoff
+        Note over S,D: persists player outcomes and contributing counts
+    else Retry still available
+        S->>D: Schedule the next attempt
+        Note over S,D: persists retry time and remaining work
+    end
+    alt Confirmed generation with all ten outcomes final
+        S->>D: Publish both teams in one transaction
+        Note over S,D: persists the immutable snapshot and publication pointer
+    else Unconfirmed candidate or incomplete generation
+        S->>S: Withhold the unfinished snapshot
+    end
+    U->>V: Watch the channel or join after the match
+    V->>S: Refresh the authorized publication state
+    S->>D: Read the last confirmed generation for the current link
+    D-->>S: Return the current state
+    alt Published snapshot
+        S-->>V: Offer both teams together
+        V-->>U: Allow a fresh team selection
+    else Collection still pending
+        S-->>V: Report preparation
+        V-->>U: Show loading without team cards
+    else Link changed or access lost
+        V->>V: Clear previous data and reject pending responses
+    end
+    Note over U,V: Postcondition - only a new confirmation or context change replaces the snapshot
+```
+
+### Runtime coverage
+
+| Story | Criterion | Sequence and branch |
+|---|---|---|
+| US-01 | AC-01 | US-01 desktop hover and five ordered cards, US-05 publication gate |
+| US-01 | AC-02 | US-01 distinct completed matches, US-05 fixed generation |
+| US-01 | AC-07 | US-01 confirmed short history versus interrupted collection |
+| US-01 | AC-08 | US-01 unavailable fields and unknown map count, US-05 exhausted retries |
+| US-01 | AC-11 | US-01 inclusive map window, played and unplayed maps |
+| US-02 | AC-03 | US-02 stable identity match or no highlight |
+| US-03 | AC-04 | US-03 select, scroll, switch and dismiss |
+| US-04 | AC-05 | US-04 independent selection and dismissal |
+| US-04 | AC-09 | US-03 obsolete mobile selection, US-04 pointer entry and exit |
+| US-05 | AC-10 | US-04 authorization loss and US-05 link change and late response rejection |
+| US-05 | AC-06 | US-05 candidate preparation, new confirmation, retained publication and access changes |
+| US-05 | AC-06b | US-05 frozen lineup, idempotency and atomic publication |
+
+**Handoff notes.** Use the existing persistent work store for exhausted attempts. The dead-letter state is a terminal work outcome, not a new transport. Define indexes for generation, match and player identity, due work and current publication in the data-model stage. Set the retry ceiling and backoff policy there. The five detailed sequences refine the two existing overview flows.
+
 ## 7. Deployment view
 
 Deploy with the existing EBS and static Twitch viewer package. Apply additive Alembic migrations before enabling the statistics read. The existing EBS lifespan starts and stops bounded work. A restart recovers unfinished claims and reuses completed snapshots. Keep the previous viewer compatible through the unchanged roster response. Roll back the viewer first and disable enrichment without removing active roster state.
