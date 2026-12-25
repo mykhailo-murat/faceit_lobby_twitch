@@ -1,12 +1,13 @@
 import asyncio
 from importlib.util import find_spec
+from threading import Event
 
 import httpx
 from test_match_intake_repository import notification, repository
 from test_match_intake_repository import sessions as intake_sessions
 from test_match_verification_repository import eligible
 
-from app.matches.models import Match, MatchVerificationWork
+from app.matches.models import Match, MatchVerificationWork, PlayerMatchSelection
 
 sessions = intake_sessions
 
@@ -66,6 +67,58 @@ def test_cancelled_provider_leaves_recoverable_claim(sessions):
         work = WorkRepository(sessions)
         work.recover_startup(200)
         assert work.claim_due(200) is not None
+
+    asyncio.run(exercise())
+
+
+def test_terminal_intake_orders_provider_result_registration(sessions, monkeypatch):
+    from app.matches.scheduler import MatchScheduler
+
+    async def exercise():
+        provider_started = asyncio.Event()
+        provider_release = asyncio.Event()
+        provider_returned = asyncio.Event()
+        terminal_started = Event()
+        terminal_release = Event()
+
+        class Provider:
+            async def verify_match(self, _):
+                provider_started.set()
+                await provider_release.wait()
+                provider_returned.set()
+                return eligible("m", 42)
+
+        intake = repository(sessions)
+        intake.accept(notification(), 100)
+        original_accept = intake.accept
+
+        def delayed_accept(*args):
+            terminal_started.set()
+            assert terminal_release.wait(4)
+            return original_accept(*args)
+
+        monkeypatch.setattr(intake, "accept", delayed_accept)
+        scheduler = MatchScheduler(sessions, Provider(), utc_ms=lambda: 100)
+        verification = asyncio.create_task(scheduler.run_once())
+        await asyncio.wait_for(provider_started.wait(), 2)
+        terminal = asyncio.create_task(scheduler.accept_terminal(
+            intake, notification("match_status_finished"), 101,
+        ))
+        try:
+            assert await asyncio.to_thread(terminal_started.wait, 2)
+            provider_release.set()
+            await asyncio.wait_for(provider_returned.wait(), 2)
+            assert scheduler.pending_result is None
+        finally:
+            terminal_release.set()
+
+        assert await terminal == "accepted"
+        assert await verification
+        assert scheduler.pending_result is None
+        with sessions() as session:
+            match = session.get(Match, "m")
+            assert (match.lifecycle_state, match.roster_valid) == ("finished", 0)
+            assert session.get(PlayerMatchSelection, "p1-0") is None
 
     asyncio.run(exercise())
 

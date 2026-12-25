@@ -427,8 +427,16 @@ def test_unpublished_newer_match_cannot_restore_old_on_restart(
         assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
 
 
-def test_terminal_callback_preserves_journaled_newer_match_precedence(tmp_path, monkeypatch):
-    from app.matches.intake_repository import MatchWriteFailed
+@pytest.mark.parametrize("journal_saved,terminal_failure", [
+    (True, None), (False, None), (False, "rollback"), (False, "commit_unknown"),
+])
+def test_terminal_callback_preserves_observed_newer_match_precedence(
+        tmp_path, monkeypatch, journal_saved, terminal_failure):
+    from sqlalchemy.exc import SQLAlchemyError
+    from sqlalchemy.orm import Session, sessionmaker
+
+    from app.matches.intake_repository import IntakeRepository, MatchWriteFailed
+    from app.matches.models import Match, PlayerMatchSelection
 
     fixture = MatchFixture(tmp_path)
     fixture.responses["m"] = details(match_id="m", started_at=42)
@@ -439,30 +447,72 @@ def test_terminal_callback_preserves_journaled_newer_match_precedence(tmp_path, 
     fixture.responses["new"] = newer
     app = fixture.app()
     blocked = Event()
+    write_available = Event()
     with TestClient(app) as client:
         fixture.link(client, "a", "p1-0")
         fixture.link(client, "b", "p2-0")
         fixture.notify(client)
         fixture.wait_roster(client, lambda state: state["state"] == "available")
         scheduler = app.state.match_scheduler
-        original_complete = scheduler.verification.complete
+        failing_method = "complete" if journal_saved else "record_observation"
+        original_write = getattr(scheduler.verification, failing_method)
 
-        def fail_completion(claim, outcome, observed_at, *args):
-            if claim.match_id == "new":
+        def fail_write(claim, outcome, observed_at, *args):
+            if claim.match_id == "new" and not write_available.is_set():
                 blocked.set()
                 raise MatchWriteFailed()
-            return original_complete(claim, outcome, observed_at, *args)
+            return original_write(claim, outcome, observed_at, *args)
 
-        monkeypatch.setattr(scheduler.verification, "complete", fail_completion)
+        monkeypatch.setattr(scheduler.verification, failing_method, fail_write)
         fixture.notify(client, match_id="new")
         assert blocked.wait(4)
         assert fixture.roster(client)["roster"] is None
         assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
 
+        if terminal_failure is not None:
+            class FailingTerminalSession(Session):
+                def flush(self, *args, **kwargs):
+                    terminal_changed = any(isinstance(row, Match) and row.lifecycle_state == "finished"
+                                           for row in self.dirty)
+                    super().flush(*args, **kwargs)
+                    if terminal_failure == "rollback" and terminal_changed:
+                        raise SQLAlchemyError("injected terminal write failure")
+
+                def commit(self):
+                    super().commit()
+                    if terminal_failure == "commit_unknown":
+                        raise SQLAlchemyError("injected terminal commit reporting failure")
+
+            original_intake = app.state.match_intake
+            with app.state.session_factory() as session:
+                failing_sessions = sessionmaker(session.get_bind(), class_=FailingTerminalSession)
+            try:
+                app.state.match_intake = IntakeRepository(failing_sessions)
+                denied = client.post(PATH, headers=HEADERS, json=event("match_status_finished", "new"))
+                assert denied.status_code == 503
+                assert fixture.roster(client)["roster"] is None
+                assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
+                with app.state.session_factory() as session:
+                    match = session.get(Match, "new")
+                    selection = session.get(PlayerMatchSelection, "p1-0")
+                    expected = ("discovered", "m", 42) if terminal_failure == "rollback" else (
+                        "finished", "new", 43,
+                    )
+                    assert (match.lifecycle_state, selection.latest_faceit_match_id,
+                            selection.latest_started_at) == expected
+            finally:
+                app.state.match_intake = original_intake
+
         fixture.notify(client, "match_status_finished", "new")
         fixture.notify(client, "match_status_finished", "new")
         assert fixture.roster(client)["roster"] is None
         assert fixture.roster(client, "b")["roster"]["faceit_match_id"] == "m"
+        write_available.set()
+        deadline = time.monotonic() + 4
+        while scheduler.pending_result is not None and time.monotonic() < deadline:
+            time.sleep(0.025)
+        assert scheduler.pending_result is None
+        assert fixture.roster(client)["roster"] is None
 
     fixture.responses["m"] = details(match_id="m", started_at=44)
     fixture.now += 15000

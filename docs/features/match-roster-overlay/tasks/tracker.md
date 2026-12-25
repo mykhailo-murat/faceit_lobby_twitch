@@ -43,6 +43,6 @@
 | T35 | [Bound abandoned observation recovery without blocking unrelated channels](t35-bound-isolated-abandoned-recovery.md) | infra | Backend Lead | 8h | T34 | done | COMMIT |
 | T36 | [Resolve recovery uncertainty only with sufficient authoritative evidence](t36-guard-recovery-evidence.md) | infra | Backend Lead | 5h | T35 | done | COMMIT |
 | T37 | [Keep equal-start full-overlap candidates eligible for later verification](t37-recheck-indeterminate-equal-start.md) | infra | Backend Lead | 5h | T32, T36 | done | COMMIT |
-| T38 | [Preserve observed precedence when journal persistence fails before terminal intake](t38-preserve-prejournal-terminal-precedence.md) | infra | Backend Lead | 6h | T37 | todo | — |
+| T38 | [Preserve observed precedence when journal persistence fails before terminal intake](t38-preserve-prejournal-terminal-precedence.md) | infra | Backend Lead | 6h | T37 | done | COMMIT |
 
 **Total:** 38 tasks, 225 person-hours (~28.1 person-days), including 94 hours of review follow-up estimates.

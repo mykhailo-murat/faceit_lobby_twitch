@@ -9,7 +9,8 @@ files_hint: ["backend/app/matches/scheduler.py", "backend/app/matches/routes.py"
 owner: "Backend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
+status: "done"
+step: "COMMIT"
 ---
 
 # T38 — Preserve observed precedence when journal persistence fails before terminal intake
@@ -93,10 +94,10 @@ Reuse existing durable receipts, generation checks, `pending_observation`, `reco
 
 ## Checklist
 
-- [ ] Pin R18 with a signed API test using `m` at start 42 and `new` at start 43 sharing player A only. Fail the journal write after `new` is observed, verify A's old roster is hidden and B retains `m`, accept `FINISHED(new)`, then check both channels before and after restart and an upward revision of `m`'s start.
-- [ ] Reconcile authoritative, current-generation observed precedence with terminal intake when journal persistence has failed, and retain valid recovery state if facts cannot be durably established. Preserve generation fences and atomic terminal acknowledgement.
-- [ ] Verify duplicate callback, stale pending result, terminal-before-observation, journaled observation, failed/ambiguous terminal transaction, restart and independent-channel behavior. Ensure obsolete outcomes cannot reopen terminal visibility or override genuinely newer selection.
-- [ ] Update the affected data model, SAD or ADR if persisted semantics change, and record RED, GREEN and gate evidence in `verification.md`.
+- [x] Pin R18 with a signed API test using `m` at start 42 and `new` at start 43 sharing player A only. Fail the journal write after `new` is observed, verify A's old roster is hidden and B retains `m`, accept `FINISHED(new)`, then check both channels before and after restart and an upward revision of `m`'s start.
+- [x] Reconcile authoritative, current-generation observed precedence with terminal intake when journal persistence has failed, and retain valid recovery state if facts cannot be durably established. Preserve generation fences and atomic terminal acknowledgement.
+- [x] Verify duplicate callback, stale pending result, terminal-before-observation, journaled observation, failed/ambiguous terminal transaction, restart and independent-channel behavior. Ensure obsolete outcomes cannot reopen terminal visibility or override genuinely newer selection.
+- [x] Update the affected data model, SAD or ADR if persisted semantics change, and record RED, GREEN and gate evidence in `verification.md`.
 
 ## Edge cases
 
@@ -110,6 +111,10 @@ Reuse existing durable receipts, generation checks, `pending_observation`, `reco
 
 ## Definition of Done
 
-- [ ] Signed EBS API regression proves an authoritative newer observation survives terminal intake after a failed journal write, preserving displaced-player high-water, unrelated channels and terminal fencing across duplicate callbacks and restart.
-- [ ] Focused TDD regression, full backend gate, Ruff and `git diff --check` pass. Run affected frontend integration tests if API-visible behavior changes.
-- [ ] Prior T34–T37 guarantees remain covered and evidence is recorded before committing.
+- [x] Signed EBS API regression proves an authoritative newer observation survives terminal intake after a failed journal write, preserving displaced-player high-water, unrelated channels and terminal fencing across duplicate callbacks and restart.
+- [x] Focused TDD regression, full backend gate, Ruff and `git diff --check` pass. Run affected frontend integration tests if API-visible behavior changes.
+- [x] Prior T34–T37 guarantees remain covered and evidence is recorded before committing.
+
+## Evidence
+
+See [T38 verification](../verification.md#review-follow-up-t38--terminal-intake-after-a-failed-journal-write) for the failing assertion, corrected behavior and gate results.

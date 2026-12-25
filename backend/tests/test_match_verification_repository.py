@@ -169,6 +169,32 @@ def test_in_flight_terminal_wins_and_no_partial_roster(sessions):
         assert session.scalars(select(MatchRosterPlayer)).all() == []
 
 
+@pytest.mark.parametrize("pending_matches_terminal", [True, False])
+def test_terminal_intake_ignores_stale_or_other_match_observation(sessions, pending_matches_terminal):
+    repo = completion(sessions)
+    original = candidate(sessions, "old", 100)
+    assert repo.complete(original, eligible("old", 42), 101)
+    claim = candidate(sessions, "m", 102)
+
+    if pending_matches_terminal:
+        work = work_repository(sessions)
+        assert work.release_claim(claim, 103)
+        assert work.claim_due(103).generation != claim.generation
+        pending = (claim, eligible("m", 43), 104)
+    else:
+        other = candidate(sessions, "another", 103)
+        pending = (other, eligible("another", 43), 104)
+
+    assert repository(sessions).accept(notification("match_status_finished"), 105, pending) == "accepted"
+    with sessions() as session:
+        assert session.get(Match, "m").lifecycle_state == "finished"
+        assert session.get(MatchVerificationWork, "m").work_state == "stopped_terminal"
+        assert session.get(PlayerMatchSelection, "p1-0").latest_faceit_match_id == "old"
+        assert session.get(PlayerMatchSelection, "p1-0").latest_started_at == 42
+        if not pending_matches_terminal:
+            assert session.get(MatchVerificationWork, "another").claimed_generation == other.generation
+
+
 
 def test_partial_supersession_preserves_other_players_and_stops_old_claim_only_when_full(sessions):
     repo = completion(sessions)

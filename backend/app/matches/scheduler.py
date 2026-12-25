@@ -9,7 +9,12 @@ from typing import Protocol
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.integrations.faceit.match_details import MatchDetails
-from app.matches.intake_repository import MatchCommitUnknown, MatchWriteFailed
+from app.integrations.faceit.notifications import Notification
+from app.matches.intake_repository import (
+    IntakeRepository,
+    MatchCommitUnknown,
+    MatchWriteFailed,
+)
 from app.matches.verification_policy import ProviderAdmission
 from app.matches.verification_repository import (
     PendingVerification,
@@ -57,6 +62,7 @@ class MatchScheduler:
         self.monotonic_ms = monotonic_ms
         self.admission = admission if admission is not None else ProviderAdmission()
         self._wake = asyncio.Event()
+        self._observation_lock = asyncio.Lock()
         self._pending: PendingVerification | None = None
         self._recover_needed = False
         self.provider_starts = 0
@@ -71,6 +77,12 @@ class MatchScheduler:
 
     def wake(self) -> None:
         self._wake.set()
+
+    async def accept_terminal(self, intake: IntakeRepository, event: Notification, now_ms: int) -> str:
+        # Order terminal intake against registration of a newly observed provider result.
+        # The repository rechecks the captured claim inside its durable transaction.
+        async with self._observation_lock:
+            return await database_call(intake.accept, event, now_ms, self._pending)
 
     async def recover(self) -> None:
         now = self.utc_ms()
@@ -121,7 +133,9 @@ class MatchScheduler:
         else:
             await database_call(self.work.release_claim, claim, self.utc_ms())
             return False
-        self._pending = (claim, result, self.utc_ms())
+        observed_at = self.utc_ms()
+        async with self._observation_lock:
+            self._pending = (claim, result, observed_at)
         await self._publish_pending(self._pending)
         return True
 

@@ -147,3 +147,11 @@ SQLite regressions reproduced stale old selection after incomplete contradictory
 The API regression confirmed that an equal-start candidate with all ten participants matching the incumbent could never be checked again after a later event. Unselected candidates with unfenced canonical members now exhaust without permanent supersession, reopen on a genuinely later relevant notification, and observe ordinary candidate retry limits. The controls verify legacy unfenced stopped rows, permanent older-match fences, duplicates, terminal disposition, restart and corrected newer start. Existing historical fences from previous migration/backfill are retained because their original ordering cannot be reconstructed safely.
 
 Final routine gates for T34–T37: backend pytest 216 passed, 7 opt-in skipped (57.42 s); frontend Vitest 73 passed, 3 opt-in skipped, 12 files (90.41 s); Ruff, ESLint, TypeScript/Vite production build and offline backend wheel passed. Real loopback SQLite/EBS integration passed. Docker unavailable under auto integration policy. Hosted Twitch and real enrolled FACEIT-player acceptance remain pending.
+
+## Review follow-up T38 — terminal intake after a failed journal write
+
+The signed API regression reproduced R18. After the scheduler observed `new` at start 43 and the journal write failed, the terminal callback restored `m` at start 42 for player A. The assertion `fixture.roster(client)["roster"] is None` failed. The journaled control passed.
+
+Terminal intake now checks the captured observation against the current claim in the same transaction as the receipt and terminal state. The durable journal takes priority. The scheduler orders registration of provider results against terminal intake. The regression passed with and without a journal, including rollback, ambiguous commit, duplicate delivery, restart and a revised start of 44 for `m`. Player B retained `m`. Separate tests rejected stale generations and observations for another match.
+
+Backend pytest passed 222 tests with 7 skipped in 49.06 s. Frontend Vitest passed 73 tests with 3 skipped in 94.49 s. Ruff, ESLint, TypeScript, Vite, the offline backend wheel and the Git diff check passed. Local FastAPI and SQLite integration ran directly. Docker was unavailable under the automatic integration policy. Hosted Twitch and live FACEIT acceptance remain pending.

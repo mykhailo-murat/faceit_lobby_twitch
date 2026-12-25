@@ -68,7 +68,12 @@ async def receive_faceit_notification(request: Request) -> Response:
         if not state.match_store_available or state.match_intake is None:
             return _reject_webhook(request, "webhook_storage_unavailable")
         try:
-            disposition = await database_call(state.match_intake.accept, event, state.match_clock())
+            if event.terminal_state is not None and state.match_scheduler is not None:
+                disposition = await state.match_scheduler.accept_terminal(
+                    state.match_intake, event, state.match_clock(),
+                )
+            else:
+                disposition = await database_call(state.match_intake.accept, event, state.match_clock())
         except (MatchWriteFailed, MatchCommitUnknown):
             return _reject_webhook(request, "webhook_storage_unavailable")
         if event.terminal_state is not None:

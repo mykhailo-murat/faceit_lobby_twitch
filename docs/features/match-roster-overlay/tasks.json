@@ -1023,7 +1023,8 @@
         "docs/features/match-roster-overlay/verification.md"
       ],
       "file": "docs/features/match-roster-overlay/tasks/t38-preserve-prejournal-terminal-precedence.md",
-      "status": "todo"
+      "status": "done",
+      "step": "COMMIT"
     }
   ]
 }

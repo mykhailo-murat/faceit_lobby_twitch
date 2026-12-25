@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, select, text
 from sqlalchemy.dialects.sqlite import insert
@@ -23,6 +24,9 @@ from app.matches.precedence import (
     stop_if_superseded,
 )
 from app.matches.verification_policy import BACKOFF_MS
+
+if TYPE_CHECKING:
+    from app.matches.verification_repository import PendingVerification
 
 TERMINAL_STATES = ("finished", "cancelled", "aborted")
 
@@ -66,8 +70,7 @@ def stop_terminal(session: Session, match: Match, work: MatchVerificationWork,
             outcome, _ = decode_observation(work.pending_observation)
         except (ValueError, TypeError, KeyError):
             raise MatchWriteFailed() from None
-        if outcome.kind in ("eligible", "terminal"):
-            terminal_outcome = outcome
+        terminal_outcome = outcome
     if terminal_outcome is not None and (terminal_outcome.kind == "eligible" or (
             work.recovery_pending and terminal_outcome.kind == "terminal"
             and terminal_outcome.membership_complete and terminal_outcome.started_at is not None)):
@@ -108,7 +111,8 @@ class IntakeRepository:
     def __init__(self, sessions: sessionmaker[Session]) -> None:
         self._sessions = sessions
 
-    def accept(self, event: Notification, now_ms: int) -> str:
+    def accept(self, event: Notification, now_ms: int,
+               pending: "PendingVerification | None" = None) -> str:
         with durable_write(self._sessions) as session:
             if session.get(MatchEventReceipt, event.event_key) is not None:
                 return "duplicate"
@@ -141,7 +145,15 @@ class IntakeRepository:
                 session.add(work)
 
             if event.terminal_state is not None:
-                stop_terminal(session, match, work, event.terminal_state, now_ms)
+                terminal_outcome = None
+                if pending is not None:
+                    claim, outcome, _ = pending
+                    if (claim.match_id == event.match_id
+                            and work.generation == work.claimed_generation == claim.generation
+                            and (work.work_state == "scheduled"
+                                 or (work.work_state == "recovering" and work.recovery_pending))):
+                        terminal_outcome = outcome
+                stop_terminal(session, match, work, event.terminal_state, now_ms, terminal_outcome)
                 return "accepted"
 
             advanced = _advanced(event, prior)
