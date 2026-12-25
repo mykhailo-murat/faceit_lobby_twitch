@@ -23,12 +23,12 @@ SECRET = b"ui-acceptance-twitch-fixture-key!"
 PROOF_SECRET = b"ui-acceptance-preview-fixture-key"
 
 
-def authorization(channel, role="broadcaster"):
+def authorization(channel, role="broadcaster", valid_seconds=300):
     return {
         "channelId": channel,
         "role": role,
         "token": jwt.encode({
-            "channel_id": channel, "role": role, "exp": int(time.time()) + 300,
+            "channel_id": channel, "role": role, "exp": int(time.time()) + valid_seconds,
         }, SECRET, algorithm="HS256"),
     }
 

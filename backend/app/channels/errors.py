@@ -62,6 +62,7 @@ def register_channel_errors(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError):
-        if request.url.path.startswith("/api/v1/channels/"):
+        if (request.url.path.startswith("/api/v1/channels/")
+                and not request.url.path.endswith("/match-roster")):
             return error_response("invalid_request")
         return await request_validation_exception_handler(request, exc)

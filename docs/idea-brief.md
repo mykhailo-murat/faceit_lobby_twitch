@@ -13,7 +13,11 @@ depth: medium
 
 ## 2. Problem
 
-**Owner-reported.** Viewers should be able to see who is playing in the streamer’s current FACEIT match and inspect each player’s stats without leaving Twitch. From game start, the viewer should see two teams of five and be able to reveal details by hovering over any nickname.
+**Owner-reported.** Viewers should be able to see who is playing in the streamer's current FACEIT match and inspect the players' historical stats without leaving Twitch. From game start, the viewer should be able to reveal either complete team of five.
+
+**Owner-approved presentation update (2026-12-20).** When historical statistics are introduced, opening a team panel by hovering its desktop team icon or selecting the team on mobile immediately reveals compact statistic cards for all five players in source order. No further per-player hover, click or tap is required. The approved concept expands the desktop team panel to approximately 40% of video width to keep the cards readable. Mobile uses a vertical card list in the existing extension area, with scrolling when needed. The linked player remains visibly highlighted. The visual examples are illustrative. The available provider fields, lookback period and metric definitions remain to be verified and agreed.
+
+[Approved team-statistics concept](design-concepts/historical-team-stats.png).
 
 ## 3. Users
 
@@ -25,7 +29,7 @@ No deadline or external trigger was established.
 
 ## 5. Out of scope
 
-The agreed first release starts at game start. Manual match links are outside the agreed workflow. If FACEIT provides current-match stats only after the match ends, release with rosters and historical stats and add live figures once a source is available. Mobile support and the exact stat fields are open.
+The agreed first release starts at game start. Manual match links are outside the agreed workflow. If FACEIT provides current-match stats only after the match ends, release with rosters and historical stats and add live figures once a source is available. Direct team-statistics presentation on desktop and mobile is approved. The exact historical fields, definitions, completed-match window and provider availability remain open.
 
 ## 6. Risks
 

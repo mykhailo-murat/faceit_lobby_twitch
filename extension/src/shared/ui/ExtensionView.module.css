@@ -11,3 +11,8 @@
   margin: 0;
   font-size: var(--heading-size);
 }
+
+.fill {
+  width: 100%;
+  min-height: 100vh;
+}

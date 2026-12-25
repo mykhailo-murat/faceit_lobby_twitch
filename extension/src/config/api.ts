@@ -1,3 +1,4 @@
+import { validateEbsOrigin } from '../shared/ebsOrigin'
 import type { AuthorizationContext } from './twitchAuthorization'
 
 export type Profile = {
@@ -139,10 +140,7 @@ export function createChannelApi(origin: string, fetcher: typeof fetch = fetch):
     )
     let base: URL
     try {
-      base = new URL(origin)
-      const local = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)
-      if ((base.protocol !== 'https:' && !(base.protocol === 'http:' && local)) ||
-          base.username || base.password || base.pathname !== '/' || base.search || base.hash) throw new Error()
+      base = validateEbsOrigin(origin)
     } catch {
       throw new ApiError('request_failed', 'The configuration service address is unavailable.')
     }

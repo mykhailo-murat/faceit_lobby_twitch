@@ -1,10 +1,12 @@
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+import asyncio
+from collections import Counter
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager, suppress
 
 import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import URL, create_engine
+from sqlalchemy import URL, create_engine, inspect
 from sqlalchemy.orm import sessionmaker
 
 from app.channels import router as channels_router
@@ -16,43 +18,111 @@ from app.channels.routes import publish_channel_contract
 from app.channels.selection import PreviewProofs
 from app.channels.service import ChannelLinkService
 from app.channels.settings import ChannelSettings
-from app.db import get_database_url
+from app.db import (
+    configure_sqlite_journal,
+    enable_sqlite_foreign_keys,
+    get_database_url,
+)
 from app.integrations.faceit.client import FaceitClient
 from app.matches import router as matches_router
+from app.matches.intake_repository import (
+    IntakeRepository,
+    MatchCommitUnknown,
+    MatchWriteFailed,
+)
+from app.matches.rate_limit import RollingQuota
+from app.matches.scheduler import MatchScheduler, utc_clock_ms
+from app.matches.schemas import publish_match_contract
+from app.matches.settings import MatchSettings
+from app.matches.verification_policy import ProviderAdmission
 
 
 def create_app(database_url: str | URL | None = None, *,
                channel_settings: ChannelSettings | None = None,
-               provider_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
+               provider_transport: httpx.AsyncBaseTransport | None = None,
+               match_settings: MatchSettings | None = None,
+               match_clock: Callable[[], int] = utc_clock_ms) -> FastAPI:
     settings = channel_settings if channel_settings is not None else ChannelSettings.from_env()
+
+    matches = match_settings if match_settings is not None else MatchSettings.from_env()
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_engine(database_url if database_url is not None else get_database_url())
-        app.state.session_factory = sessionmaker(engine)
         app.state.channel_authorization = None
         app.state.channel_service = None
         app.state.faceit_http = None
+        app.state.roster_authorization = None
+        app.state.match_provider = None
+        app.state.match_scheduler = None
+        app.state.match_intake = None
+        app.state.match_store_available = False
+        app.state.match_clock = match_clock
+        app.state.match_settings = matches
+        app.state.match_webhook_quota = RollingQuota(matches.webhook_events_per_minute)
+        app.state.match_webhook_rejections = Counter()
+        app.state.roster_quota = RollingQuota(matches.roster_reads_per_minute)
         try:
+            enable_sqlite_foreign_keys(engine)
+            configure_sqlite_journal(engine)
+            app.state.session_factory = sessionmaker(engine)
             try:
                 authorization = TwitchAuthorization(settings.twitch_secret)
-                proofs = PreviewProofs(settings.preview_secret)
-                if authorization.key == settings.preview_secret or not settings.faceit_key.strip():
-                    raise ValueError("Invalid channel configuration credentials")
             except ValueError:
-                yield
-            else:
-                async with httpx.AsyncClient(transport=provider_transport) as http:
-                    app.state.faceit_http = http
+                authorization = None
+            app.state.roster_authorization = authorization
+            app.state.match_webhook_token = matches.valid_webhook_token(
+                settings, authorization.key if authorization else None,
+            )
+            async with httpx.AsyncClient(transport=provider_transport) as http:
+                app.state.faceit_http = http
+                provider = FaceitClient(http, settings.faceit_key) if settings.faceit_key.strip() else None
+                app.state.match_provider = provider
+                try:
+                    proofs = PreviewProofs(settings.preview_secret)
+                    if authorization is None or authorization.key == settings.preview_secret or provider is None:
+                        raise ValueError("Invalid channel configuration credentials")
+                except ValueError:
+                    pass
+                else:
                     app.state.channel_authorization = authorization
                     app.state.channel_service = ChannelLinkService(
-                        FaceitClient(http, settings.faceit_key), proofs, VerificationQuota(),
+                        provider, proofs, VerificationQuota(),
                         ChannelLinkRepository(app.state.session_factory),
                     )
+
+                task = None
+                # Legacy health/configuration environments may not yet have the match schema.
+                if await asyncio.to_thread(lambda: inspect(engine).has_table("match_verification_work")):
+                    app.state.match_intake = IntakeRepository(app.state.session_factory)
+                    scheduler = MatchScheduler(
+                        app.state.session_factory, provider, utc_ms=match_clock,
+                        admission=ProviderAdmission(matches.provider_starts_per_minute),
+                    )
+                    try:
+                        await scheduler.recover()
+                    except (MatchWriteFailed, MatchCommitUnknown):
+                        pass
+                    else:
+                        app.state.match_store_available = True
+                        app.state.match_scheduler = scheduler
+                        task = asyncio.create_task(scheduler.run())
+                try:
                     yield
+                finally:
+                    if task is not None:
+                        task.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await task
         finally:
             app.state.channel_authorization = None
             app.state.channel_service = None
+            app.state.roster_authorization = None
+            app.state.match_scheduler = None
+            app.state.match_intake = None
+            app.state.match_store_available = False
+            app.state.match_provider = None
+            app.state.match_webhook_token = None
             engine.dispose()
 
     app = FastAPI(title="FACEIT Lobby for Twitch", lifespan=lifespan)
@@ -66,6 +136,7 @@ def create_app(database_url: str | URL | None = None, *,
     app.include_router(channels_router)
     app.include_router(matches_router)
     publish_channel_contract(app)
+    publish_match_contract(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:

@@ -1,0 +1,944 @@
+openapi: 3.1.0
+info:
+  title: Match Roster Overlay API
+  version: 0.1.0
+  description: Automatically discover the current FACEIT CS2 match through lifecycle notifications for development-enrolled
+    profiles and expose the authorized Twitch channel's complete eligible two-team roster for desktop and mobile
+    viewing. Existing channel configuration remains the owner-only source of the effective link. The roster
+    read is read-only and the independent callback receives authenticated FACEIT lifecycle events.
+servers:
+- url: http://127.0.0.1:8000
+  description: Local controlled test environment
+- url: https://api.example.test
+  description: Illustrative HTTPS EBS host during Twitch-hosted testing
+security:
+- BearerAuth: []
+paths:
+  /api/v1/channels/{channel_id}/match-roster:
+    parameters:
+    - $ref: '#/components/parameters/ChannelId'
+    get:
+      summary: Read the authorized channel's current match roster
+      operationId: getChannelRoster
+      description: Verify the current signed Twitch JWT (HS256, expiry, nonempty channel claim) and allow viewer,
+        moderator or broadcaster only inside the signed channel. Check the 300 authorized reads per channel
+        per rolling minute before data access. Resolve current saved channel link, latest player selection,
+        canonical roster, linked membership, validity and freshness in one consistent snapshot. Never initiate
+        FACEIT requests from a viewer read. A valid read returns one of the explicit state variants. Preparation
+        and ordinary absence remain quiet, and a relevant trustworthy contradictory roster is hidden immediately.
+        A provider outage is a successful unavailable-state read, with roster only while the original interruption
+        grace remains positive and all other eligibility rules hold. Terminal, superseding or link changes
+        clear old data. No historical or unrelated match identity is returned. Provider configuration loss
+        is represented by temporary status for a linked channel without publishing unchecked data. The viewer
+        requests immediately on entry, reopen, restored host visibility or authorized context change, then
+        every three seconds with one in-flight request and a three-second end-to-end deadline. Clear displayed
+        roster on any unsuccessful read, invalid response, timeout or context invalidation. Discard late/obsolete
+        completion. A valid response at the current generation alone restores eligibility. For grace, schedule
+        local hiding using remaining milliseconds measured from request start. Reset selected teams when eligibility
+        disappears, match or linked player changes, or host reopens. Preserve independent local interaction
+        for a still-valid current match. Render both complete teams in source order and highlight the linked
+        identity. Hover, tap and dismissal require no API request.
+      x-sdd-user-stories:
+      - US-01
+      - US-02
+      - US-03
+      - US-04
+      - US-05
+      - US-06
+      - US-07
+      x-sdd-acceptance-criteria:
+      - AC-01
+      - AC-01b
+      - AC-02
+      - AC-03
+      - AC-03b
+      - AC-03c
+      - AC-04
+      - AC-05
+      - AC-05b
+      - AC-06
+      - AC-07
+      - AC-07b
+      - AC-08
+      - AC-09
+      - AC-11
+      - AC-12
+      - AC-12b
+      - AC-13
+      x-request-example:
+        method: GET
+        path: /api/v1/channels/fixture-channel-a/match-roster
+        headers:
+          Authorization: Bearer fixture-signed-token-not-real
+      responses:
+        '200':
+          description: Current authorized channel state at the read boundary, including eligible, unavailable,
+            or ordinary hidden variants.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelRosterState'
+              examples:
+                available:
+                  summary: Confirmed ongoing complete roster
+                  value:
+                    state: available
+                    roster:
+                      faceit_match_id: fixture-match-a
+                      linked_faceit_player_id: fixture-player-2
+                      teams:
+                      - team_position: 1
+                        team_name: Fixture Team 1
+                        players:
+                        - faceit_player_id: fixture-player-1
+                          nickname: FixturePlayer1
+                        - faceit_player_id: fixture-player-2
+                          nickname: FixturePlayer2
+                        - faceit_player_id: fixture-player-3
+                          nickname: FixturePlayer3
+                        - faceit_player_id: fixture-player-4
+                          nickname: FixturePlayer4
+                        - faceit_player_id: fixture-player-5
+                          nickname: FixturePlayer5
+                      - team_position: 2
+                        team_name: Fixture Team 2
+                        players:
+                        - faceit_player_id: fixture-player-6
+                          nickname: FixturePlayer6
+                        - faceit_player_id: fixture-player-7
+                          nickname: FixturePlayer7
+                        - faceit_player_id: fixture-player-8
+                          nickname: FixturePlayer8
+                        - faceit_player_id: fixture-player-9
+                          nickname: FixturePlayer9
+                        - faceit_player_id: fixture-player-10
+                          nickname: FixturePlayer10
+                    grace_remaining_ms: null
+                grace:
+                  summary: Previously eligible roster within fixed grace interval
+                  value:
+                    state: temporarily_unavailable
+                    roster:
+                      faceit_match_id: fixture-match-a
+                      linked_faceit_player_id: fixture-player-2
+                      teams:
+                      - team_position: 1
+                        team_name: Fixture Team 1
+                        players:
+                        - faceit_player_id: fixture-player-1
+                          nickname: FixturePlayer1
+                        - faceit_player_id: fixture-player-2
+                          nickname: FixturePlayer2
+                        - faceit_player_id: fixture-player-3
+                          nickname: FixturePlayer3
+                        - faceit_player_id: fixture-player-4
+                          nickname: FixturePlayer4
+                        - faceit_player_id: fixture-player-5
+                          nickname: FixturePlayer5
+                      - team_position: 2
+                        team_name: Fixture Team 2
+                        players:
+                        - faceit_player_id: fixture-player-6
+                          nickname: FixturePlayer6
+                        - faceit_player_id: fixture-player-7
+                          nickname: FixturePlayer7
+                        - faceit_player_id: fixture-player-8
+                          nickname: FixturePlayer8
+                        - faceit_player_id: fixture-player-9
+                          nickname: FixturePlayer9
+                        - faceit_player_id: fixture-player-10
+                          nickname: FixturePlayer10
+                    grace_remaining_ms: 34000
+                    grace_started_at_ms: 1797720026000
+                unconfigured:
+                  value:
+                    state: unconfigured
+                    roster: null
+                    grace_remaining_ms: null
+                no_match:
+                  value:
+                    state: no_match
+                    roster: null
+                    grace_remaining_ms: null
+                preparing:
+                  value:
+                    state: preparing
+                    roster: null
+                    grace_remaining_ms: null
+                invalid_roster:
+                  value:
+                    state: invalid_roster
+                    roster: null
+                    grace_remaining_ms: null
+                temporarily_unavailable:
+                  value:
+                    state: temporarily_unavailable
+                    roster: null
+                    grace_remaining_ms: null
+        '401':
+          $ref: '#/components/responses/ViewerUnauthorized'
+        '403':
+          $ref: '#/components/responses/ViewerForbidden'
+        '429':
+          $ref: '#/components/responses/RosterLimited'
+        '500':
+          $ref: '#/components/responses/RosterReadFailed'
+        '503':
+          $ref: '#/components/responses/RosterAuthUnavailable'
+  /api/v1/matches/faceit/webhook:
+    post:
+      summary: Receive an authenticated FACEIT match lifecycle notification
+      operationId: receiveFaceitNotification
+      description: 'Authenticate the independent configured webhook header using constant-time comparison before
+        reading/parsing the body. Enforce a 1 MiB streamed JSON limit. Validate the event name and recognized
+        lifecycle minimum shape, including exact nonempty bounded payload.id and relevant optional envelope
+        metadata. Ignore authenticated well-shaped unsupported event names without match mutation. Admit valid
+        notifications, including duplicates and valid ignored events, under the configured source''s 120-per-rolling-minute
+        quota. Reject malformed, unauthenticated and over-limit requests without state mutation. Normalize
+        the provider event identity and match/event semantics into the durable receipt key, ignoring retry_count.
+        An exact duplicate acknowledges the committed disposition without resetting any work or deadline. For
+        a new accepted event atomically persist normalized receipt and coalesced work, or immediately commit
+        terminal tombstone and invalidation, before success. A terminal notification identifying the match
+        is sufficient. No provider details request is awaited. Hints extracted from event payload refer only
+        to possible participants. Later nonterminal events cannot restore terminal or superseded selections.
+        Provider verification runs separately on durable due work. Return 204 after confirmed disposition for
+        supported events, committed duplicate acknowledgement, or well-shaped ignored events. Failed or unknown
+        commits must return retriable failure, never acknowledgement of acceptance. External retry delivery
+        behavior is not guaranteed. No caller-generated Idempotency-Key header is required: the provider envelope
+        supplies the source identity and source timestamp fallback per ADR 0003. Retained receipts have no
+        expiry in this MVP. Never store raw payloads or credentials.'
+      security:
+      - FaceitWebhookToken: []
+      x-sdd-user-stories:
+      - US-01
+      - US-05
+      - US-07
+      x-sdd-acceptance-criteria:
+      - AC-01
+      - AC-01b
+      - AC-02
+      - AC-06
+      - AC-07
+      - AC-07b
+      - AC-10
+      - AC-11
+      - AC-12b
+      - AC-13
+      x-max-body-bytes: 1048576
+      x-idempotency-source: Normalized event identity and match/event semantics per ADR 0003 and data model,
+        retained through MVP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FaceitNotification'
+            examples:
+              creation:
+                summary: Discovered match, no participant hints
+                value:
+                  event: match_object_created
+                  event_id: fixture-event-creation
+                  timestamp: '2026-12-20T12:00:00Z'
+                  transaction_id: fixture-transaction-creation
+                  retry_count: 0
+                  version: 1
+                  payload:
+                    id: fixture-match-a
+              ready:
+                summary: Pregame ready with optional participant hints
+                value:
+                  event: match_status_ready
+                  event_id: fixture-event-ready
+                  timestamp: '2026-12-20T12:02:00Z'
+                  retry_count: 0
+                  payload:
+                    id: fixture-match-a
+                    teams:
+                    - roster:
+                      - id: fixture-player-2
+                        nickname: FixturePlayer2
+              finish:
+                summary: Valid terminal notification with no roster fields
+                value:
+                  event: match_status_finished
+                  event_id: fixture-event-finished
+                  timestamp: '2026-12-20T12:45:00Z'
+                  retry_count: 1
+                  payload:
+                    id: fixture-match-a
+              minimal_cancelled:
+                summary: Minimal terminal notification without optional metadata
+                value:
+                  event: match_status_cancelled
+                  payload:
+                    id: fixture-match-b
+              ignored:
+                summary: Authenticated unsupported event
+                value:
+                  event: match_demo_ready
+                  payload:
+                    id: fixture-match-a
+      x-request-example:
+        method: POST
+        path: /api/v1/matches/faceit/webhook
+        headers:
+          Content-Type: application/json
+          X-Faceit-Webhook-Token: fixture-webhook-token-not-real
+      x-success-example:
+        status: 204
+        headers:
+          Cache-Control: no-store
+        body: null
+      responses:
+        '204':
+          description: No content. Supported notification disposition durably committed or already committed
+            duplicate, or a valid unsupported event ignored with no persistent state mutation.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        '400':
+          $ref: '#/components/responses/WebhookInvalidJson'
+        '401':
+          $ref: '#/components/responses/WebhookUnauthorized'
+        '413':
+          $ref: '#/components/responses/WebhookTooLarge'
+        '422':
+          $ref: '#/components/responses/WebhookInvalidNotification'
+        '429':
+          $ref: '#/components/responses/WebhookLimited'
+        '503':
+          $ref: '#/components/responses/WebhookUnavailable'
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Current Twitch Extension Helper EBS JWT. Verify HS256, expiry and signed channel. Roster-only
+        policy accepts viewer, moderator or broadcaster in own channel. Existing configuration operations remain
+        broadcaster-only.
+    FaceitWebhookToken:
+      type: apiKey
+      in: header
+      name: X-Faceit-Webhook-Token
+      description: Independent high-entropy configured callback credential. Never expose it in a browser, query,
+        viewer response or log. Endpoint does not accept Twitch bearer tokens or FACEIT Data API keys as webhook
+        authentication.
+  parameters:
+    ChannelId:
+      name: channel_id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/TwitchChannelId'
+      description: Requested Twitch channel ID must exactly match the verified signed claim before any scoped
+        read or quota access.
+      example: fixture-channel-a
+  headers:
+    NoStore:
+      required: true
+      description: No protected roster, error or notification acknowledgement is cached.
+      schema:
+        type: string
+        const: no-store
+      example: no-store
+    Authenticate:
+      required: true
+      description: Bearer challenge for missing or invalid Twitch JWT.
+      schema:
+        type: string
+        const: Bearer
+      example: Bearer
+    RetryAfter:
+      required: true
+      description: Whole seconds until local admission can be retried. Expose through viewer CORS and apply
+        backoff.
+      schema:
+        type: integer
+        minimum: 0
+      example: 15
+  responses:
+    ViewerUnauthorized:
+      description: Missing or invalid, tampered or expired Twitch authorization.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+        WWW-Authenticate:
+          $ref: '#/components/headers/Authenticate'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - type: object
+              properties:
+                detail:
+                  type: object
+                  properties:
+                    code:
+                      enum:
+                      - matches.invalid_token
+          examples:
+            invalid_token:
+              value:
+                detail:
+                  code: matches.invalid_token
+                  message: A current signed Twitch extension authorization token is required.
+    ViewerForbidden:
+      description: Signed channel mismatch or role outside viewer, moderator and broadcaster.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - type: object
+              properties:
+                detail:
+                  type: object
+                  properties:
+                    code:
+                      enum:
+                      - matches.access_denied
+          examples:
+            access_denied:
+              value:
+                detail:
+                  code: matches.access_denied
+                  message: The caller is not authorized to read the roster for this channel.
+    RosterLimited:
+      description: Authorized channel exceeded the roster read limit.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - type: object
+              properties:
+                detail:
+                  type: object
+                  properties:
+                    code:
+                      enum:
+                      - matches.roster_rate_limited
+          examples:
+            roster_rate_limited:
+              value:
+                detail:
+                  code: matches.roster_rate_limited
+                  message: Roster read limit reached. Retry after the indicated interval.
+    RosterReadFailed:
+      description: A consistent authorized roster snapshot could not be read or serialized safely.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - type: object
+              properties:
+                detail:
+                  type: object
+                  properties:
+                    code:
+                      enum:
+                      - matches.storage_read_failed
+          examples:
+            storage_read_failed:
+              value:
+                detail:
+                  code: matches.storage_read_failed
+                  message: Could not load the current roster state. Try again.
+    RosterAuthUnavailable:
+      description: Twitch authorization or roster read capability is unavailable. Fail closed.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - type: object
+              properties:
+                detail:
+                  type: object
+                  properties:
+                    code:
+                      enum:
+                      - matches.authorization_unavailable
+          examples:
+            authorization_unavailable:
+              value:
+                detail:
+                  code: matches.authorization_unavailable
+                  message: Roster authorization is temporarily unavailable.
+    WebhookUnauthorized:
+      description: Missing, invalid or mismatched configured webhook header. No accepted event or quota charge.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - type: object
+              properties:
+                detail:
+                  type: object
+                  properties:
+                    code:
+                      enum:
+                      - matches.invalid_webhook_token
+          examples:
+            invalid_webhook_token:
+              value:
+                detail:
+                  code: matches.invalid_webhook_token
+                  message: Valid FACEIT webhook authentication is required.
+    WebhookInvalidJson:
+      description: Authenticated bounded body is malformed JSON or the decoded value is not an object.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - type: object
+              properties:
+                detail:
+                  type: object
+                  properties:
+                    code:
+                      enum:
+                      - matches.invalid_notification_json
+          examples:
+            invalid_notification_json:
+              value:
+                detail:
+                  code: matches.invalid_notification_json
+                  message: Expected a valid JSON object.
+    WebhookTooLarge:
+      description: Authenticated body exceeds the 1 MiB streaming limit.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - type: object
+              properties:
+                detail:
+                  type: object
+                  properties:
+                    code:
+                      enum:
+                      - matches.notification_too_large
+          examples:
+            notification_too_large:
+              value:
+                detail:
+                  code: matches.notification_too_large
+                  message: Notification body exceeds the allowed limit.
+    WebhookInvalidNotification:
+      description: JSON object lacks a valid event name, or a supported event has invalid required identity
+        or supplied relevant envelope fields.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - type: object
+              properties:
+                detail:
+                  type: object
+                  properties:
+                    code:
+                      enum:
+                      - matches.invalid_notification
+          examples:
+            invalid_notification:
+              value:
+                detail:
+                  code: matches.invalid_notification
+                  message: Invalid FACEIT lifecycle notification.
+    WebhookLimited:
+      description: Authenticated valid notification exceeded configured callback source admission limit.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+        Retry-After:
+          $ref: '#/components/headers/RetryAfter'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - type: object
+              properties:
+                detail:
+                  type: object
+                  properties:
+                    code:
+                      enum:
+                      - matches.webhook_rate_limited
+          examples:
+            webhook_rate_limited:
+              value:
+                detail:
+                  code: matches.webhook_rate_limited
+                  message: Webhook admission limit reached. Retry after the indicated interval.
+    WebhookUnavailable:
+      description: Webhook configuration is unavailable or a required durable receipt/terminal disposition
+        failed or has an unknown commit outcome. Never give an accepted success for uncertain persistence.
+        A repeated delivery can be checked against durable deduplication.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            allOf:
+            - $ref: '#/components/schemas/Error'
+            - type: object
+              properties:
+                detail:
+                  type: object
+                  properties:
+                    code:
+                      enum:
+                      - matches.webhook_unavailable
+                      - matches.webhook_storage_unavailable
+          examples:
+            webhook_unavailable:
+              value:
+                detail:
+                  code: matches.webhook_unavailable
+                  message: Lifecycle notification intake is temporarily unavailable.
+            webhook_storage_unavailable:
+              value:
+                detail:
+                  code: matches.webhook_storage_unavailable
+                  message: Notification disposition could not be confirmed. Retry if delivery is supported.
+  schemas:
+    TwitchChannelId:
+      type: string
+      minLength: 1
+      description: Exact opaque signed Twitch channel identity.
+    FaceitPlayerId:
+      type: string
+      minLength: 1
+      description: Opaque nonempty provider player identity, compared exactly.
+    FaceitMatchId:
+      type: string
+      minLength: 1
+      maxLength: 256
+      pattern: \S
+      description: Exact opaque nonblank FACEIT match identity, bounded at webhook intake. Match detail identity
+        must match this value.
+    FaceitNickname:
+      type: string
+      minLength: 1
+      description: Validated nonempty nickname from trustworthy match details, rendered as plain text.
+    RosterPlayer:
+      type: object
+      required:
+      - faceit_player_id
+      - nickname
+      additionalProperties: false
+      properties:
+        faceit_player_id:
+          $ref: '#/components/schemas/FaceitPlayerId'
+        nickname:
+          $ref: '#/components/schemas/FaceitNickname'
+    RosterTeam:
+      type: object
+      required:
+      - team_position
+      - team_name
+      - players
+      additionalProperties: false
+      properties:
+        team_position:
+          type: integer
+          enum:
+          - 1
+          - 2
+          description: Provider source faction position, independent of gameplay side.
+        team_name:
+          type:
+          - string
+          - 'null'
+          minLength: 1
+          description: Optional provider display name. Use source position label when absent.
+        players:
+          type: array
+          minItems: 5
+          maxItems: 5
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/RosterPlayer'
+          description: Five players in source roster order. The service validates unique FACEIT Player IDs
+            across both teams.
+    FirstRosterTeam:
+      allOf:
+      - $ref: '#/components/schemas/RosterTeam'
+      - type: object
+        properties:
+          team_position:
+            type: integer
+            const: 1
+    SecondRosterTeam:
+      allOf:
+      - $ref: '#/components/schemas/RosterTeam'
+      - type: object
+        properties:
+          team_position:
+            type: integer
+            const: 2
+    MatchRoster:
+      type: object
+      required:
+      - faceit_match_id
+      - linked_faceit_player_id
+      - teams
+      additionalProperties: false
+      properties:
+        faceit_match_id:
+          $ref: '#/components/schemas/FaceitMatchId'
+        linked_faceit_player_id:
+          $ref: '#/components/schemas/FaceitPlayerId'
+          description: Current authorized channel's linked player. Must equal exactly one player ID in the
+            two teams. Highlight that player on either surface.
+        teams:
+          type: array
+          minItems: 2
+          maxItems: 2
+          prefixItems:
+          - $ref: '#/components/schemas/FirstRosterTeam'
+          - $ref: '#/components/schemas/SecondRosterTeam'
+          items: false
+          description: Exactly two complete teams, faction1 then faction2, with ten distinct player IDs in
+            total. The service enforces cross-team uniqueness and linked player membership before serializing.
+    AvailableRosterState:
+      type: object
+      required:
+      - state
+      - roster
+      - grace_remaining_ms
+      additionalProperties: false
+      properties:
+        state:
+          type: string
+          const: available
+        roster:
+          $ref: '#/components/schemas/MatchRoster'
+        grace_remaining_ms:
+          type: 'null'
+      description: Verified eligible ongoing match and complete roster. Normal display.
+    GraceRosterState:
+      type: object
+      required:
+      - state
+      - roster
+      - grace_remaining_ms
+      - grace_started_at_ms
+      additionalProperties: false
+      properties:
+        state:
+          type: string
+          const: temporarily_unavailable
+        roster:
+          $ref: '#/components/schemas/MatchRoster'
+        grace_remaining_ms:
+          type: integer
+          minimum: 1
+          maximum: 60000
+          description: Remaining portion of the fixed provider interruption interval at the server read. Measure
+            conservatively from client request start. Never extend the deadline because of repeated failures.
+        grace_started_at_ms:
+          type: integer
+          minimum: 0
+          maximum: 9007199254740991
+          description: Stable UTC millisecond identity of this provider interruption. A new interruption after
+            confirmed recovery has its own start; clients use the marker only to distinguish intervals.
+      description: Previously confirmed and otherwise eligible current roster within original grace interval.
+    HiddenRosterState:
+      type: object
+      required:
+      - state
+      - roster
+      - grace_remaining_ms
+      additionalProperties: false
+      properties:
+        state:
+          type: string
+          enum:
+          - unconfigured
+          - no_match
+          - preparing
+          - invalid_roster
+          - temporarily_unavailable
+          description: No eligible roster. Unconfigured has no current link. No_match includes ordinary absence
+            or cleared terminal/superseded selection. Preparing requires relevant known pregame candidate.
+            Invalid_roster represents relevant trusted contradictory details. Temporarily_unavailable represents
+            inaccessible verification or expired grace.
+        roster:
+          type: 'null'
+        grace_remaining_ms:
+          type: 'null'
+      description: No eligible confirmed roster. Ordinary absence and preparation have no temporary failure
+        indicator. Invalid authoritative evidence clears the affected roster. Temporary retrieval failure exposes
+        compact status per surface.
+    ChannelRosterState:
+      oneOf:
+      - $ref: '#/components/schemas/AvailableRosterState'
+      - $ref: '#/components/schemas/GraceRosterState'
+      - $ref: '#/components/schemas/HiddenRosterState'
+      description: Channel-scoped snapshot. Only available and grace variants contain match identity, player
+        identity or roster. Any hidden variant clears open lists.
+    LifecycleEvent:
+      type: string
+      enum:
+      - match_object_created
+      - match_status_configuring
+      - match_status_ready
+      - match_status_finished
+      - match_status_cancelled
+      - match_status_aborted
+      description: Supported FACEIT lifecycle notification names. Creation, configuring and ready discover
+        or refresh known candidates. Terminal names are sufficient to invalidate the identified match.
+    MatchEventPayload:
+      type: object
+      required:
+      - id
+      additionalProperties: true
+      properties:
+        id:
+          $ref: '#/components/schemas/FaceitMatchId'
+        teams:
+          description: Optional provider-controlled hint content. Observed as an array of teams with roster
+            member id fields. Missing, null, partial or unusable hints do not invalidate an otherwise valid
+            event. Extract only validated opaque IDs and never use team payloads as confirmed roster data.
+      description: Normalize only the match identity and permitted candidate participant hints. Other provider
+        fields may be present. Ignore them.
+    FaceitLifecycleNotification:
+      type: object
+      required:
+      - event
+      - payload
+      additionalProperties: true
+      properties:
+        event:
+          $ref: '#/components/schemas/LifecycleEvent'
+        event_id:
+          type: string
+          minLength: 1
+          pattern: \S
+          description: Optional provider event identity used in normalized receipt deduplication.
+        timestamp:
+          type: string
+          format: date-time
+          description: Optional provider event timestamp with timezone, normalized to UTC epoch milliseconds
+            for source ordering and deduplication fallback.
+        transaction_id:
+          type: string
+          minLength: 1
+          pattern: \S
+          description: Optional provider transaction metadata. Read only for validation. Do not rely on this
+            as a stable retry key without provider evidence.
+        retry_count:
+          type: integer
+          minimum: 0
+          description: Optional provider redelivery counter. Deliberately omitted from dedup identity.
+        version:
+          type: integer
+          minimum: 0
+          description: Optional provider envelope version. Unknown additional fields are tolerated.
+        payload:
+          $ref: '#/components/schemas/MatchEventPayload'
+      description: Supported lifecycle envelope observed in local FACEIT notifications. Validate optional relevant
+        metadata when present. Receipt identity and payload shape are separate from service authentication.
+    IgnoredFaceitNotification:
+      type: object
+      required:
+      - event
+      additionalProperties: true
+      properties:
+        event:
+          type: string
+          minLength: 1
+          pattern: \S
+          not:
+            enum:
+            - match_object_created
+            - match_status_configuring
+            - match_status_ready
+            - match_status_finished
+            - match_status_cancelled
+            - match_status_aborted
+          description: Authenticated non-lifecycle or other unsupported event name. It is ignored after bounded
+            JSON/object validation and source admission.
+      description: Recognized as a well-shaped unsupported event, with no match state mutation.
+    FaceitNotification:
+      oneOf:
+      - $ref: '#/components/schemas/FaceitLifecycleNotification'
+      - $ref: '#/components/schemas/IgnoredFaceitNotification'
+    ErrorCode:
+      type: string
+      enum:
+      - matches.invalid_token
+      - matches.access_denied
+      - matches.roster_rate_limited
+      - matches.storage_read_failed
+      - matches.authorization_unavailable
+      - matches.invalid_webhook_token
+      - matches.invalid_notification_json
+      - matches.notification_too_large
+      - matches.invalid_notification
+      - matches.webhook_rate_limited
+      - matches.webhook_unavailable
+      - matches.webhook_storage_unavailable
+    ErrorDetail:
+      type: object
+      required:
+      - code
+      - message
+      additionalProperties: false
+      properties:
+        code:
+          $ref: '#/components/schemas/ErrorCode'
+        message:
+          type: string
+          minLength: 1
+          description: Sanitized human-readable explanation.
+    Error:
+      type: object
+      required:
+      - detail
+      additionalProperties: false
+      properties:
+        detail:
+          $ref: '#/components/schemas/ErrorDetail'
+      description: Existing FastAPI detail envelope with neutral match-specific code and message.
