@@ -151,7 +151,7 @@ Use Cache-Control no-store and the top-level code and message envelope. Handle 4
 
 > Freeze the original ten identities and team order at the first complete gameplay confirmation. Departures, returns and substitutions within that match leave the snapshot unchanged. Prepare history in advance when a candidate roster is known. Reconcile it with the confirmed lineup and match start before publishing. If collection fails permanently for a field, publish â€” for it alongside verified values.
 >
-> — `spec.md §5, AC-06b, verbatim` · [Full text](../spec.md)
+> â€” `spec.md Â§5, AC-06b, verbatim` Â· [Full text](../spec.md)
 
 ### AC-09 â€” Switching teams
 

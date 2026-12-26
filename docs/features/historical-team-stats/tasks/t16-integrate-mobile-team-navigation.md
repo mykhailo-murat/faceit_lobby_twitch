@@ -128,7 +128,7 @@ Use Cache-Control no-store and the top-level code and message envelope. Handle 4
 
 > Given 31 distinct completed CS2 matches, a duplicate record and one ongoing match, the seven recent metrics use only the newest 30 completed matches. The ongoing match and the oldest completed match contribute nothing to those metrics. A duplicated match counts only once. All players share the current match start as the reference time. Reopening the panel, switching teams or a subsequent roster change does not advance the reference time or refresh completed statistics.
 >
-> — `spec.md §5, AC-02, verbatim` · [Full text](../spec.md)
+> â€” `spec.md Â§5, AC-02, verbatim` Â· [Full text](../spec.md)
 
 ### AC-03 â€” Linked player
 
@@ -158,19 +158,19 @@ Use Cache-Control no-store and the top-level code and message envelope. Handle 4
 
 > Freeze the original ten identities and team order at the first complete gameplay confirmation. Departures, returns and substitutions within that match leave the snapshot unchanged. Prepare history in advance when a candidate roster is known. Reconcile it with the confirmed lineup and match start before publishing. If collection fails permanently for a field, publish â€” for it alongside verified values.
 >
-> — `spec.md §5, AC-06b, verbatim` · [Full text](../spec.md)
+> â€” `spec.md Â§5, AC-06b, verbatim` Â· [Full text](../spec.md)
 
 ### AC-07 â€” Short history
 
 > Given a player with 12 completed matches, the recent summary uses all 12. The recent results show the newest five distinct completed CS2 matches from the same history, or all available results if fewer than five exist. Show these results left to right from oldest to newest. Use W for a win, L for a loss, D for a draw and â€” for an unknown outcome. Keep unknown outcomes in their original positions. A short history never removes a player from the roster. Use a shorter sample only when the history is confirmed complete. If retrieval stops after 12 of 30 matches, show only independently verified fields and mark unverified aggregates with â€”.
 >
-> — `spec.md §5, AC-07, verbatim` · [Full text](../spec.md)
+> â€” `spec.md Â§5, AC-07, verbatim` Â· [Full text](../spec.md)
 
 ### AC-08 â€” Missing history error
 
 > When one player has no history or a lookup fails, all five names remain visible. Other players retain their available figures. Keep unavailable fields visible as â€” and display measured zeros as zero. Missing records never expand the recent summary beyond the latest 30 matches. An unknown map count displays â€”, while a confirmed absence of matches displays 0. Give every contributing match equal weight. Average per-match K/D, K/R, ADR, K/D/A components, Rating and Swing. Wins is the share of wins among known outcomes. For a verified match window with missing individual values, calculate each aggregate from the matches with the required data and show its contributing match count. If none contribute, show â€”. For example, 16 matches on Dust II with 14 ratings produce a map count of 16 and an average based on 14 ratings.
 >
-> — `spec.md §5, AC-08, verbatim` · [Full text](../spec.md)
+> â€” `spec.md Â§5, AC-08, verbatim` Â· [Full text](../spec.md)
 
 ### AC-09 â€” Switching teams
 
@@ -188,7 +188,7 @@ Use Cache-Control no-store and the top-level code and message envelope. Handle 4
 
 > Given 42 completed CS2 matches in the last 30 days and an older match, the map section counts all 42 recent matches on maps in the pool, including the 12 outside the summary. It excludes the older match, CS:GO and ongoing games. If 16 of those matches were on Dust II with a mean Rating of 1,66, the entry reads DUS 16 1,66. A pool map with no games remains visible with 0 and â€”. The summary still uses only the latest 30 completed CS2 matches.
 >
-> — `spec.md §5, AC-11, verbatim` · [Full text](../spec.md)
+> â€” `spec.md Â§5, AC-11, verbatim` Â· [Full text](../spec.md)
 
 ## Checklist
 

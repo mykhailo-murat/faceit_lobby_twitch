@@ -118,7 +118,7 @@ Use Cache-Control no-store and the top-level code and message envelope. Handle 4
 
 > Given 31 distinct completed CS2 matches, a duplicate record and one ongoing match, the seven recent metrics use only the newest 30 completed matches. The ongoing match and the oldest completed match contribute nothing to those metrics. A duplicated match counts only once. All players share the current match start as the reference time. Reopening the panel, switching teams or a subsequent roster change does not advance the reference time or refresh completed statistics.
 >
-> — `spec.md §5, AC-02, verbatim` · [Full text](../spec.md)
+> â€” `spec.md Â§5, AC-02, verbatim` Â· [Full text](../spec.md)
 
 ### AC-03 â€” Linked player
 
@@ -130,7 +130,7 @@ Use Cache-Control no-store and the top-level code and message envelope. Handle 4
 
 > Freeze the original ten identities and team order at the first complete gameplay confirmation. Departures, returns and substitutions within that match leave the snapshot unchanged. Prepare history in advance when a candidate roster is known. Reconcile it with the confirmed lineup and match start before publishing. If collection fails permanently for a field, publish â€” for it alongside verified values.
 >
-> — `spec.md §5, AC-06b, verbatim` · [Full text](../spec.md)
+> â€” `spec.md Â§5, AC-06b, verbatim` Â· [Full text](../spec.md)
 
 ### AC-07 â€” Short history
 
