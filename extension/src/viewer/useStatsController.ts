@@ -62,10 +62,12 @@ export function useStatsController(api: StatsApi, host: ViewerHostContext) {
     function failure(error: unknown) {
       if (error instanceof RosterApiError) {
         if (['access_denied', 'invalid_token', 'authorization_unavailable'].includes(error.code)) {
+          // An earlier publication must not restore a context rejected by the team read.
+          polling?.abort()
           reset(null, error.code)
           return
         }
-        if (error.retryAfterMs) retryAt = Date.now() + error.retryAfterMs
+        if (error.retryAfterMs) retryAt = Math.max(retryAt, Date.now() + error.retryAfterMs)
       }
       update({ error: 'unavailable' })
     }
@@ -99,9 +101,18 @@ export function useStatsController(api: StatsApi, host: ViewerHostContext) {
       if (!team && Date.now() >= retryAt) void load(pub, position)
     }
     async function poll() {
+      const wait = retryAt - Date.now()
+      if (wait > 0) {
+        timer = setTimeout(poll, wait)
+        return
+      }
       const controller = new AbortController()
       polling = controller
-      const timeout = setTimeout(() => controller.abort(), 3000)
+      const timeout = setTimeout(() => {
+        if (controller.signal.aborted) return
+        controller.abort()
+        failure(new Error('Publication deadline exceeded'))
+      }, 3000)
       const start = Date.now()
       try {
         const pub = await api.publication(context, controller.signal)
@@ -112,9 +123,10 @@ export function useStatsController(api: StatsApi, host: ViewerHostContext) {
           void load(pub, current.selected)
         }
       } catch (error) {
-        if (active) failure(error)
+        if (active && !controller.signal.aborted) failure(error)
       } finally {
         clearTimeout(timeout)
+        polling = undefined
         if (active) timer = setTimeout(poll, Math.max(0, start + 3000 - Date.now(), retryAt - Date.now()))
       }
     }

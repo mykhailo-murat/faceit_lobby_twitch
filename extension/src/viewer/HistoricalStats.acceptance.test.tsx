@@ -45,7 +45,16 @@ const interrupted = {
   metrics: { ...team.players[1].metrics, kills: { count: null, value: null } },
   maps: [{ ...team.players[1].maps[0], matches: null, rating: { count: null, value: null } }],
 }
-const first = { ...team, players: [complete, interrupted, ...team.players.slice(2)] }
+const short = {
+  ...team.players[2], nickname: 'Short', recent: ['W', 'L', 'D', null, 'W'],
+  metrics: { ...team.players[2].metrics, wins: { count: 12, value: 50 } },
+  maps: [{ ...team.players[2].maps[0], matches: 12 }],
+}
+const empty = {
+  ...team.players[3], nickname: 'Empty', recent: [],
+  metrics: Object.fromEntries(Object.keys(team.players[3].metrics).map(name => [name, { count: 0, value: null }])),
+}
+const first = { ...team, players: [complete, interrupted, short, empty, team.players[4]] }
 const second = { ...team, team_position: 2, linked_faceit_player_id: null,
   players: team.players.map(player => ({ ...player, nickname: 'Opponent' })) }
 
@@ -82,6 +91,14 @@ it.each(['desktop', 'mobile'] as const)('keeps independent %s selections and fen
     const partial = within(left.getByRole('article', { name: 'Interrupted' }))
     expect(partial.getByText('DUS').parentElement?.textContent).toContain('DUS — —')
     expect(partial.getByText('—/0/0')).toBeDefined()
+    const shortCard = within(left.getByRole('article', { name: 'Short' }))
+    expect(shortCard.getByLabelText('Recent results').textContent).toBe('WLD—W')
+    expect(shortCard.getByText('50 %').parentElement?.textContent).toContain('n 12')
+    expect(shortCard.getByText('DUS').parentElement?.textContent).toContain('DUS 12 —')
+    const emptyCard = within(left.getByRole('article', { name: 'Empty' }))
+    expect(emptyCard.getByText('DUS').parentElement?.textContent).toContain('DUS 0 — (0)')
+    expect(emptyCard.getByLabelText('Recent results').textContent).toBe('—')
+    expect(emptyCard.getByText('—/—/—').parentElement?.textContent).toContain('n 0/0/0')
     expect(right.getAllByRole('article', { name: 'Opponent' })).toHaveLength(5)
     // Cancellation and substitution preserve the same publication.
     await poll()

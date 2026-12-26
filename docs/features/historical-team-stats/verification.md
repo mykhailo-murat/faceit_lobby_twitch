@@ -47,3 +47,5 @@ The scheduler acceptance test uses the production history adapter and a controll
 An unidentified map leaves exact totals unknown. Verified rating samples remain available with their contributing counts. A missing map never establishes zero activity. Confirmation starts a new history traversal even when the candidate cutoff matches the gameplay start.
 
 The follow-up Chromium run measured p95 opening at 132.1 ms, closure at 28.5 ms and clearing after confirmation at 2,386.8 ms across ten local viewer frames. The backend suite passed 267 tests with seven skipped. The extension passed 96 tests with three skipped. Ruff, ESLint, TypeScript and Python compilation passed. Docker Engine was unavailable.
+
+The final viewer cases cover access denial during an outstanding publication read, shared backoff, a stalled publication and recovery, and confirmed short and empty histories. The legacy roster fixture waits for both independent sessions to recover before interacting with them. The final local Chromium run measured p95 opening at 135.8 ms, closure at 27.1 ms and clearing after confirmation at 2,428.7 ms.
