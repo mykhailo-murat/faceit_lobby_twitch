@@ -8,7 +8,7 @@ feature_size: "S"
 
 # Spec — historical-team-stats
 
-> [Feature glossary](./CONTEXT.md) · [Project glossary](../../../CONTEXT.md) · [Product brief](../../idea-brief.md) · [Roster requirements](../match-roster-overlay/spec.md) · [Approved concept](../../design-concepts/historical-team-stats.png) · [FACEIT evidence](../../faceit-verification.md)
+> [Feature glossary](./CONTEXT.md) · [Project glossary](../../../CONTEXT.md) · [Product brief](../../idea-brief.md) · [Roster requirements](../match-roster-overlay/spec.md) · [FACEIT room player card](../../design-concepts/faceit-room-player-card.png) · [Approved concept](../../design-concepts/historical-team-stats.png) · [FACEIT evidence](../../faceit-verification.md)
 
 ## 1. Context
 
@@ -18,7 +18,7 @@ The roster overlay is complete. Matchmaking checks confirmed that completed matc
 
 Opening a team reveals five player cards in roster order, with the linked player highlighted. Desktop viewers hover over the team icon and mobile viewers select a team. Each viewer controls their own panel.
 
-Each card separates recent performance over the last 30 completed CS2 matches from map activity over the last 30 days. The requested display order and sample formatting are Matches (6 099), Wins (53 %), Rating (1,15), Swing (+0,86 %), K/D/A (17/16/5), K/D (1,07), K/R (0,76) and ADR (85,6). The sample illustrates formatting. Both owner-provided card references show a profile header, a separate Matches counter and a Last 30 matches strip. Matches counts all CS2 and CS:GO matches on the FACEIT account, with a labeled CS2-only fallback when CS:GO is unverified. Only completed CS2 matches contribute to the recent summary. The recent summary uses up to 30 completed matches, including all available matches when fewer than 30 exist.
+Each card separates recent performance over the last 30 completed CS2 matches from map activity over the last 30 days. The requested display order and sample formatting are Matches (6 099), Wins (53 %), Rating (1,15), Swing (+0,86 %), K/D/A (17/16/5), K/D (1,07), K/R (0,76) and ADR (85,6). The sample illustrates formatting. The [owner's FACEIT match room screenshot](../../design-concepts/faceit-room-player-card.png) guides the visual layout of the player cards. The generated concept guides the placement of the team panel on Twitch. Both owner-provided card references show a profile header, a separate Matches counter and a Last 30 matches strip. Matches counts all CS2 and CS:GO matches on the FACEIT account, with a labeled CS2-only fallback when CS:GO is unverified. Only completed CS2 matches contribute to the recent summary. The recent summary uses up to 30 completed matches, including all available matches when fewer than 30 exist.
 
 The owner revised the lifecycle during design. This feature supersedes the earlier roster-only visibility rules for the enriched viewer. Keep a frozen lineup after a match ends or is cancelled, until another match is confirmed for the same link.
 

@@ -9,7 +9,9 @@ updated_at: "2026-12-26"
 
 ## Source
 
-The [design system](../../design-system.md) uses inline Markdown wireframes. The [approved concept](../../design-concepts/historical-team-stats.png) establishes placement and visual hierarchy. [Specification §5–6](spec.md), [UX flows](ux-flows.md), [SAD §6](sad.md) and the [HTTP contract](contracts/openapi.yaml) define the screen behavior. Use the host surface to choose desktop or mobile. Use shared CSS tokens for colors, typography and spacing.
+The [design system](../../design-system.md) uses inline Markdown wireframes. The [approved concept](../../design-concepts/historical-team-stats.png) shows overlay placement, panel proportions and mobile navigation. [Specification §5–6](spec.md), [UX flows](ux-flows.md), [SAD §6](sad.md) and the [HTTP contract](contracts/openapi.yaml) define the screen behavior. Use the host surface to choose desktop or mobile. Use shared CSS tokens for colors, typography and spacing.
+
+**Player card reference.** Use the [owner's FACEIT room screenshot](../../design-concepts/faceit-room-player-card.png) as the primary reference for each card on desktop and mobile. The original measures 503 × 246 px. Use its proportions as a guide, with the extension's own styling. The generated concept guides the surrounding Twitch layout.
 
 ## Shared behavior
 
@@ -21,32 +23,31 @@ The [design system](../../design-system.md) uses inline Markdown wireframes. The
 
 ## Shared player cards
 
+Keep the card compact, with a dark surface, rounded corners and subtle dividers. Place the avatar at the upper left beside the flag, bold nickname, Elo and skill level. Put the map grid beneath the profile, with each short name, match count and average Rating grouped together. Aim for four maps per row at the reference width. Wrap on narrower surfaces.
+
+Place the lifetime Matches counter in its own lower-left column. Align the Last 30 matches heading and the five recent results above the metric strip, with the newest result at the right. Use readable W/L/D/— labels alongside color. Align values above labels and show contributing counts. Preserve the Linked player marker where applicable. The screenshot's role, badges and rank are illustrative. Use only the fields available in the contract.
+
 SCR-02, SCR-03 and SCR-05 use TeamRosterList with five ordered instances of NEW: PlayerStatsCard. Use the supplied team name or Team 1 / Team 2. Preserve the profile header, recent results, map breakdown and separate statistics strip in every card. Wrap long names and metrics. All fields are readable without a second interaction. Scroll the list vertically when needed.
 
 ```text
-CARD-A  Complete example                         [Linked player]
-[Avatar] [Flag] TestPlayer2                  Elo 1500   Level 7
-Recent results                           L    W    —    D    W
-Matches 140
-Last 30 matches                           (n = contributing matches)
-Wins       Rating    Swing     K/D/A       K/D      K/R     ADR
-53 %       1,15      +0,86 %   17/16/5     1,07     0,76    85,6
-n 30       n 28      n 27      n 30/30/29  n 30     n 29    n 30
-Last 30 days                     Matches     Rating     n
-DUS                                  16        1,66    14
-MAP                                   0           —     0
-[Repeat for every remaining map in the frozen pool]
+CARD-A  Complete example
+[Avatar]  [Flag] TestPlayer2  [Linked player]    Elo 1500   Level 7
+          Last 30 days    Map · matches · Rating (n)
+          DUS 16 1,66 (14)    MAP 0 — (0)    [remaining pool maps]
+-------------------------------------------------------------------
+Matches  | Last 30 matches                        L   W   —   D   W
+140      | 53 %     1,15    +0,86 %   17/16/5      1,07   1,12   85,6
+         | Wins     Rating  Swing     K/D/A        K/D    K/R    ADR
+         | n 30     n 28    n 27      n 30/30/29   n 30   n 29   n 30
 
 CARD-B  Partial history
-[Avatar] [Flag] TestPlayer3                  Elo 1500   Level 7
-Recent results                           W    —    L
-Matches (CS2) 120
-Last 30 matches
-Wins       Rating    Swing     K/D/A       K/D      K/R     ADR
-—          —         —         —/—/—       —        —       —
-Last 30 days                     Matches     Rating     n
-DUS                                   —           —     —
-[Keep all remaining map rows]
+[Avatar]  [Flag] TestPlayer3                     Elo 1500   Level 7
+          Last 30 days    Map · matches · Rating (n)
+          DUS — — (—)         [remaining pool maps]
+-------------------------------------------------------------------
+Matches  | Last 30 matches                                W   —   L
+(CS2)    | —        —       —         —/—/—        —      —      —
+120      | Wins     Rating  Swing     K/D/A        K/D    K/R    ADR
 ```
 
 | Condition | Rendering rule | Source |
