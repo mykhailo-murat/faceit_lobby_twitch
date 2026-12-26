@@ -55,7 +55,7 @@ def main():
     app = create_app(
         url, channel_settings=ChannelSettings(base64.b64encode(SECRET).decode(), PROOF_SECRET, "fixture-key"),
         match_settings=MatchSettings(webhook_token=WEBHOOK_TOKEN),
-        provider_transport=httpx.MockTransport(match_provider), match_clock=clock,
+        provider_transport=httpx.MockTransport(match_provider), match_clock=clock, admission_clock=clock,
     )
 
     def complete(claim, outcome, observed_at):

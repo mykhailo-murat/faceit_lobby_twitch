@@ -9,8 +9,8 @@ files_hint: ["backend/tests/test_stats_acceptance.py","backend/tests/test_stats_
 owner: "Backend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T17 — Verify the integrated statistics lifecycle

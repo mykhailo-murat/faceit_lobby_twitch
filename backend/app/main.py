@@ -43,7 +43,8 @@ def create_app(database_url: str | URL | None = None, *,
                channel_settings: ChannelSettings | None = None,
                provider_transport: httpx.AsyncBaseTransport | None = None,
                match_settings: MatchSettings | None = None,
-               match_clock: Callable[[], int] = utc_clock_ms) -> FastAPI:
+               match_clock: Callable[[], int] = utc_clock_ms,
+               admission_clock: Callable[[], int] | None = None) -> FastAPI:
     settings = channel_settings if channel_settings is not None else ChannelSettings.from_env()
 
     matches = match_settings if match_settings is not None else MatchSettings.from_env()
@@ -103,6 +104,7 @@ def create_app(database_url: str | URL | None = None, *,
                     scheduler = MatchScheduler(
                         app.state.session_factory, provider, utc_ms=match_clock,
                         admission=ProviderAdmission(matches.provider_starts_per_minute),
+                        **({"monotonic_ms": admission_clock} if admission_clock else {}),
                     )
                     try:
                         await scheduler.recover()

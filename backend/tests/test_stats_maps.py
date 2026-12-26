@@ -14,3 +14,4 @@ def test_map_window_and_coverage():
     assert maps[3]["matches"] == 1
     assert maps[1]["matches"] == 0
     assert breakdown(rows, start, POOL, False)[1]["matches"] is None
+    assert breakdown(rows + [{"finished_at": start}], start, POOL, True)[1]["matches"] is None

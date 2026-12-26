@@ -19,3 +19,20 @@ def test_stats_route_access(tmp_path):
         assert client.get(PATH, headers=headers("b", "viewer")).status_code == 403
         assert client.get(PATH + "/teams/3", headers=auth).status_code == 403
         assert client.get(PATH + "/teams/1?generation=bad", headers=auth).status_code == 403
+
+
+def test_quota_and_authorization_failure(tmp_path):
+    from app.matches.rate_limit import RollingQuota
+
+    app = app_for(tmp_path)
+    auth = headers("a", "viewer")
+    with TestClient(app) as client:
+        app.state.stats_quota = RollingQuota(1)
+        assert client.get(PATH, headers=auth).status_code == 200
+        limited = client.get(PATH + "/teams/1", headers=auth)
+        assert limited.status_code == 429
+        assert int(limited.headers["Retry-After"]) > 0
+        assert client.get(PATH.replace("/a/", "/b/"), headers=headers("b", "viewer")).status_code == 200
+        assert client.get("/api/v1/channels/a/match-roster", headers=auth).status_code == 200
+        app.state.roster_authorization = None
+        assert client.get(PATH, headers=auth).status_code == 503

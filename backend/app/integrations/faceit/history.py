@@ -28,7 +28,8 @@ def player_stats(data, player_id):
     if len(players) != 1:
         raise ValueError("Player result unavailable")
     fields = players[0]["player_stats"]
-    result = {"map_id": rnd["round_stats"].get("Map")}
+    map_id = rnd["round_stats"].get("Map")
+    result = {"map_id": map_id if isinstance(map_id, str) and map_id else None}
     for key, name in (("kills", "Kills"), ("deaths", "Deaths"), ("assists", "Assists")):
         result[key] = count(fields.get(name))
     for key, name in (("kd", "K/D Ratio"), ("kr", "K/R Ratio"), ("adr", "ADR")):
@@ -42,7 +43,7 @@ def player_stats(data, player_id):
         damage = number(fields.get("Damage"))
         if damage is not None:
             result["adr"] = damage / rounds_played
-    result["result"] = {"1": "W", "0": "L"}.get(str(fields.get("Result")))
+    result["result"] = {"1": "W", "0": "L", "draw": "D", "tie": "D"}.get(str(fields.get("Result")).lower())
     return result
 
 
@@ -64,14 +65,18 @@ class FaceitHistory:
         if not isinstance(items, list) or len(items) > 100:
             raise ValueError("Invalid history page")
         for item in items:
-            if item.get("status", "").lower() != "finished" or item.get("game_id") != "cs2":
+            if not isinstance(item, dict) or not isinstance(item.get("status"), str) or not item.get("game_id"):
+                raise ValueError("Incomplete history page")
+            if item["status"].lower() != "finished" or item["game_id"] != "cs2":
                 continue
             finished = item["finished_at"]
             match_id = item["match_id"]
             if type(finished) is not int or finished <= 0 or not isinstance(match_id, str) or not match_id:
                 raise ValueError("Invalid history entry")
             if finished <= state["start"]:
-                state["rows"][match_id] = {"match_id": match_id, "finished_at": finished}
+                cached = state["rows"].get(match_id)
+                if not cached or cached["finished_at"] != finished:
+                    state["rows"][match_id] = {"match_id": match_id, "finished_at": finished}
         state["pages"] += 1
         page_complete(state, items)
 
@@ -102,7 +107,8 @@ class FaceitHistory:
             if state["complete"]:
                 rows = sorted(state["rows"].values(), key=lambda r: (r["finished_at"], r["match_id"]), reverse=True)
                 state["pending"] = [r["match_id"] for i, r in enumerate(rows)
-                                    if i < 30 or r["finished_at"] >= state["start"] - WINDOW_SECONDS]
+                                    if "map_id" not in r and
+                                    (i < 30 or r["finished_at"] >= state["start"] - WINDOW_SECONDS)]
                 state["stage"] = "stats" if state["pending"] else "done"
         elif stage == "stats":
             match_id = state["pending"][0]

@@ -10,6 +10,8 @@ WINDOW_SECONDS = 30 * 86400
 
 def breakdown(rows, start, pool, complete):
     result = []
+    complete = complete and all(row.get("map_id") for row in rows
+                                if start - WINDOW_SECONDS <= row["finished_at"] <= start)
     for map_id, name in pool:
         matches = [row for row in rows if row.get("map_id") == map_id
                    and start - WINDOW_SECONDS <= row["finished_at"] <= start]

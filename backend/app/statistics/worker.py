@@ -17,6 +17,8 @@ def resume(job, now):
         fresh["lifetime"] = state["lifetime"]
         if state["stage"] in ("history", "stats", "done"):
             fresh["stage"] = "history"
+            fresh["rows"] = {key: row for key, row in state["rows"].items()
+                             if row["finished_at"] <= job.start and "map_id" in row}
         else:
             fresh["stage"] = state["stage"]
         return fresh
