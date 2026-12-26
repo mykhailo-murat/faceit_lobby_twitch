@@ -21,6 +21,6 @@ The implement stage updates Status and Step after each task. A blocked row recor
 | T15 | [Integrate desktop edge panels](./t15-integrate-desktop-edge-panels.md) | ui | Frontend Lead | 6h | T13, T14 | done | COMMIT |
 | T16 | [Integrate mobile team navigation](./t16-integrate-mobile-team-navigation.md) | ui | Frontend Lead | 5h | T13, T14 | done | COMMIT |
 | T17 | [Verify the integrated statistics lifecycle](./t17-verify-the-integrated-statistics-lifecycle.md) | tests | Backend Lead | 8h | T11 | done | COMMIT |
-| T18 | [Measure both viewer journeys and visual fidelity](./t18-measure-both-viewer-journeys-and-visual-fidelity.md) | tests | QA Lead | 8h | T15, T16, T17 | in_progress | RED |
+| T18 | [Measure both viewer journeys and visual fidelity](./t18-measure-both-viewer-journeys-and-visual-fidelity.md) | tests | QA Lead | 8h | T15, T16, T17 | done | COMMIT |
 
 **Total:** 18 tasks, 115 hours.

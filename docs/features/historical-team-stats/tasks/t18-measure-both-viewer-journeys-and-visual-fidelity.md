@@ -9,8 +9,8 @@ files_hint: ["extension/src/viewer/HistoricalStats.acceptance.test.tsx","docs/fe
 owner: "QA Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T18 — Measure both viewer journeys and visual fidelity

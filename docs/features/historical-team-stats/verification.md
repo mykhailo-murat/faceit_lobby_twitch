@@ -17,3 +17,24 @@ Freeze the list at confirmation. Use the same start for both windows. A missing 
 ## Read policies
 
 The owner approved a separate rolling quota of 300 reads per channel per minute shared across both statistics GET routes. Honor Retry-After on 429. Clear protected content on 503 until authorization succeeds. Return 403 without cards for invalid or stale selections. The roster retains its own quota.
+
+## T17 — Integrated lifecycle
+
+A disposable SQLite database with Alembic revisions 0010–0012 and the EBS test client exercised confirmation, loading, publication, match completion, restart and relinking. Two channels shared the snapshot. A stale selection and a foreign channel received 403 without cards. Relinking one channel preserved the other channel's publication. The legacy roster cleared at match end. The integration test used controlled history results and an explicit work loop.
+
+The shared provider admission budget reserves up to ten starts per minute for verification. At the default limit of 30 starts per minute, collecting 300 individual match results alone can take about 15 minutes without prior work. Actual preparation depends on cached evidence, history size and throttling. The browser timing below starts with a published snapshot.
+
+## T18 — Browser checks
+
+Run `node extension/tests/desktop-geometry.mjs` with a local Chromium browser. Set `STATS_SCREENSHOT_DIR` to an existing directory to capture desktop and mobile PNGs. The harness uses the actual extension entries, synthetic Twitch authorization and controlled statistics responses.
+
+| Check | Result |
+|---|---|
+| Desktop panel widths at 320, 480, 800 and 1280 px | 128, 192, 320 and 512 px, respectively |
+| Desktop pointer transfer and exit | Both edges passed, with transparent video outside the controls |
+| Mobile at 390 × 844 px | Five cards, scrolling and team switching passed |
+| Ten concurrent viewer frames, five per surface | Opening p95 59.4 ms, closing p95 12.4 ms, clearing on new confirmation p95 2733.7 ms |
+
+Timings cover DOM updates in a single headless browser with local fixture responses. The test uses button activation for the concurrent run and separately exercises desktop hover. The screenshot comparison against the [FACEIT card](../../design-concepts/faceit-room-player-card.png) verified the profile header, map grid, separate lower-left Matches counter, metric order and linked marker. Mobile wraps the grid and strip. The Windows browser rendered country emoji as two-letter codes. Synthetic Rating and Swing values exercise formatting only.
+
+Hosted Twitch and end-to-end collection for a live match remain unverified. Docker was unavailable. Local checks used SQLite, the HTTP test client, Vitest and Chromium.
