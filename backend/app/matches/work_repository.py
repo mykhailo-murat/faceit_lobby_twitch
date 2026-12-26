@@ -12,6 +12,8 @@ from app.matches.intake_repository import (
     durable_write,
 )
 from app.matches.models import Match, MatchVerificationWork
+from app.statistics.lineup import discard_candidate
+from app.statistics.models import Snapshot
 
 
 @dataclass(frozen=True)
@@ -88,6 +90,14 @@ class WorkRepository:
 
     def recover_startup(self, now_ms: int) -> None:
         with durable_write(self._sessions) as session:
+            if session.info.get("statistics"):
+                rejected = session.scalars(select(Snapshot.faceit_match_id).join(
+                    MatchVerificationWork, MatchVerificationWork.faceit_match_id == Snapshot.faceit_match_id
+                ).where(Snapshot.gameplay_started_at.is_(None),
+                        MatchVerificationWork.work_state.in_(("exhausted", "stopped_superseded", "stopped_terminal")),
+                        MatchVerificationWork.recovery_pending == 0)).all()
+                for match_id in rejected:
+                    discard_candidate(session, match_id)
             overdue = session.scalars(select(MatchVerificationWork).where(
                 or_(
                     and_(MatchVerificationWork.work_state.in_(("scheduled", "recovering")),

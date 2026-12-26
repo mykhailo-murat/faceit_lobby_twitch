@@ -8,6 +8,8 @@ from typing import Protocol
 
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.integrations.faceit.client import FaceitClient
+from app.integrations.faceit.history import FaceitHistory
 from app.integrations.faceit.match_details import MatchDetails
 from app.integrations.faceit.notifications import Notification
 from app.matches.intake_repository import (
@@ -21,6 +23,8 @@ from app.matches.verification_repository import (
     VerificationRepository,
 )
 from app.matches.work_repository import WorkRepository
+from app.statistics.work import claim as claim_stats
+from app.statistics.worker import process
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +62,9 @@ class MatchScheduler:
         self.work = WorkRepository(sessions)
         self.verification = VerificationRepository(sessions)
         self.provider = provider
+        self.sessions = sessions
+        self.statistics = (FaceitHistory(provider) if isinstance(provider, FaceitClient)
+                           and sessions.kw.get("info", {}).get("statistics") else None)
         self.utc_ms = utc_ms
         self.monotonic_ms = monotonic_ms
         self.admission = admission if admission is not None else ProviderAdmission()
@@ -112,7 +119,17 @@ class MatchScheduler:
             self._recover_needed = True
             raise
         if claim is None:
-            return False
+            if self.statistics is None or not self.admission.ready_for_statistics(self.monotonic_ms()):
+                return False
+            job = await database_call(claim_stats, self.sessions, self.utc_ms())
+            if not job or not self.admission.try_start(self.monotonic_ms()):
+                return False
+            retry = None
+            try:
+                retry = await process(self.sessions, job, self.statistics, self.utc_ms)
+            finally:
+                self.admission.finish(self.monotonic_ms(), retry)
+            return True
         self.last_due_lag_ms = max(0, self.utc_ms() - claim.due_at_ms)
         try:
             expired = await database_call(self.verification.expire_if_window_elapsed, claim, self.utc_ms())

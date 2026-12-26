@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.channels.models import ChannelLink
+from app.statistics.lineup import clear_link
 
 
 @dataclass(frozen=True)
@@ -67,11 +68,17 @@ class ChannelLinkRepository:
             index_elements=[ChannelLink.twitch_channel_id], set_=values,
         )
         with self._mutation() as session:
+            if session.info.get("statistics"):
+                clear_link(session, channel_id, profile.player_id)
             session.execute(statement)
         return profile
 
     def unlink(self, channel_id: str, expected_player_id: str) -> SavedProfile | None:
         with self._mutation() as session:
+            if session.info.get("statistics"):
+                current = session.get(ChannelLink, channel_id)
+                if current and current.faceit_player_id == expected_player_id:
+                    clear_link(session, channel_id)
             session.execute(delete(ChannelLink).where(
                 ChannelLink.twitch_channel_id == channel_id,
                 ChannelLink.faceit_player_id == expected_player_id,

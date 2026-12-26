@@ -1,0 +1,436 @@
+{
+  "slug": "historical-team-stats",
+  "tasks": [
+    {
+      "id": "T1",
+      "title": "Verify FACEIT evidence and settle read policies",
+      "layer": "docs",
+      "deps": [],
+      "acs": [
+        "AC-01",
+        "AC-08",
+        "AC-11"
+      ],
+      "dod": "A fixture audit verifies pool IDs and aliases, both game totals and metric provenance, with explicit owner decisions on all three read policies.",
+      "files_hint": [
+        "docs/features/historical-team-stats/verification.md",
+        "docs/features/historical-team-stats/contracts/api-sync-report.md",
+        "docs/features/historical-team-stats/spec.md",
+        "docs/features/historical-team-stats/contracts/openapi.yaml"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t01-verify-faceit-evidence-and-settle-read-policies.md",
+      "status": "done"
+    },
+    {
+      "id": "T2",
+      "title": "Promote statistics migrations",
+      "layer": "migration",
+      "deps": [],
+      "acs": [
+        "AC-01",
+        "AC-06b"
+      ],
+      "dod": "SQLite upgrade and downgrade tests verify all three tables, indexes and foreign keys and preserve existing rows.",
+      "files_hint": [
+        "docs/features/historical-team-stats/migrations/01_create_match_stats_snapshots.up.sql",
+        "docs/features/historical-team-stats/migrations/01_create_match_stats_snapshots.down.sql",
+        "docs/features/historical-team-stats/migrations/02_create_match_stats_players.up.sql",
+        "docs/features/historical-team-stats/migrations/02_create_match_stats_players.down.sql",
+        "docs/features/historical-team-stats/migrations/03_create_channel_stats_publications.up.sql",
+        "docs/features/historical-team-stats/migrations/03_create_channel_stats_publications.down.sql",
+        "backend/tests/test_migrations.py",
+        "backend/migrations/env.py"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t02-promote-statistics-migrations.md",
+      "status": "done"
+    },
+    {
+      "id": "T3",
+      "title": "Compute recent history and contributor counts",
+      "layer": "domain",
+      "deps": [],
+      "acs": [
+        "AC-02",
+        "AC-07",
+        "AC-08"
+      ],
+      "dod": "Unit tests cover 31 matches, duplicates, an ongoing match, a complete 12-match history, interrupted pagination and unequal durations.",
+      "files_hint": [
+        "backend/app/statistics/recent.py",
+        "backend/tests/test_stats_recent.py"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t03-compute-recent-history-and-contributor-counts.md",
+      "status": "done"
+    },
+    {
+      "id": "T4",
+      "title": "Aggregate map activity and lifetime totals",
+      "layer": "domain",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-08",
+        "AC-11"
+      ],
+      "dod": "Unit tests cover both boundaries, 42 matches, 16 Dust II games with 14 ratings, unplayed maps and CS2-only fallback.",
+      "files_hint": [
+        "backend/app/statistics/maps.py",
+        "backend/tests/test_stats_maps.py"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t04-aggregate-map-activity-and-lifetime-totals.md",
+      "status": "done"
+    },
+    {
+      "id": "T5",
+      "title": "Map the three statistics entities",
+      "layer": "infra",
+      "deps": [
+        "T2"
+      ],
+      "acs": [
+        "AC-06",
+        "AC-06b"
+      ],
+      "dod": "Mapping tests verify metadata parity, candidate null positions, unique frozen slots and valid channel membership.",
+      "files_hint": [
+        "backend/app/statistics/models.py",
+        "backend/app/matches/models.py",
+        "backend/tests/test_stats_models.py",
+        "backend/migrations/env.py"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t05-map-the-three-statistics-entities.md",
+      "status": "done"
+    },
+    {
+      "id": "T6",
+      "title": "Normalize bounded FACEIT history pages",
+      "layer": "infra",
+      "deps": [
+        "T1"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-07",
+        "AC-08",
+        "AC-11"
+      ],
+      "dod": "Adapter tests exercise duplicated pages, range splitting, missing fields, timeout, throttling and an incomplete history without real credentials.",
+      "files_hint": [
+        "backend/app/statistics/history.py",
+        "backend/app/integrations/faceit/history.py",
+        "backend/tests/test_stats_history.py"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t06-normalize-bounded-faceit-history-pages.md",
+      "status": "done"
+    },
+    {
+      "id": "T7",
+      "title": "Freeze lineups and reconcile channel links",
+      "layer": "infra",
+      "deps": [
+        "T4",
+        "T5"
+      ],
+      "acs": [
+        "AC-06",
+        "AC-06b",
+        "AC-10"
+      ],
+      "dod": "Repository tests cover repeated events, substitutions, cancellation, relinking to the same player and two channels sharing a snapshot.",
+      "files_hint": [
+        "backend/app/statistics/lineup.py",
+        "backend/app/matches/verification_repository.py",
+        "backend/app/matches/intake_repository.py",
+        "backend/app/channels/repository.py",
+        "backend/tests/test_stats_lineup.py",
+        "backend/app/channels/service.py"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t07-freeze-lineups-and-reconcile-channel-links.md",
+      "status": "done"
+    },
+    {
+      "id": "T8",
+      "title": "Persist claims and publish both teams atomically",
+      "layer": "infra",
+      "deps": [
+        "T5"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-06b",
+        "AC-08"
+      ],
+      "dod": "SQLite tests reject stale claims, recover expired leases and prove that nine outcomes stay hidden while the tenth publishes both teams.",
+      "files_hint": [
+        "backend/app/statistics/work.py",
+        "backend/tests/test_stats_work.py"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t08-persist-claims-and-publish-both-teams-atomically.md",
+      "status": "done"
+    },
+    {
+      "id": "T9",
+      "title": "Collect player history with bounded retries",
+      "layer": "app",
+      "deps": [
+        "T3",
+        "T4",
+        "T6",
+        "T7",
+        "T8"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-06b",
+        "AC-07",
+        "AC-08",
+        "AC-11"
+      ],
+      "dod": "Worker tests simulate restart, three failed attempts, a longer provider cooldown and successful completion after partial history.",
+      "files_hint": [
+        "backend/app/statistics/worker.py",
+        "backend/tests/test_stats_worker.py"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t09-collect-player-history-with-bounded-retries.md",
+      "status": "done"
+    },
+    {
+      "id": "T10",
+      "title": "Integrate statistics with the EBS scheduler",
+      "layer": "wiring",
+      "deps": [
+        "T9"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-06",
+        "AC-06b"
+      ],
+      "dod": "Lifespan and scheduler tests demonstrate priority, bounded shutdown, shared throttling and reuse of published snapshots.",
+      "files_hint": [
+        "backend/app/main.py",
+        "backend/app/matches/scheduler.py",
+        "backend/tests/test_stats_wiring.py",
+        "backend/app/matches/verification_policy.py"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t10-integrate-statistics-with-the-ebs-scheduler.md",
+      "status": "done"
+    },
+    {
+      "id": "T11",
+      "title": "Expose authorized publication and team reads",
+      "layer": "ports",
+      "deps": [
+        "T10"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-03",
+        "AC-06",
+        "AC-10"
+      ],
+      "dod": "API tests cover absent, loading, published, selected-team order, linked identity, all five error statuses and unchanged legacy roster responses.",
+      "files_hint": [
+        "backend/app/statistics/routes.py",
+        "backend/app/statistics/schemas.py",
+        "backend/app/statistics/read.py",
+        "backend/app/main.py",
+        "backend/tests/test_stats_api.py",
+        "backend/app/matches/errors.py"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t11-expose-authorized-publication-and-team-reads.md",
+      "status": "done"
+    },
+    {
+      "id": "T12",
+      "title": "Decode publication and selected-team responses",
+      "layer": "ui",
+      "deps": [],
+      "acs": [
+        "AC-01",
+        "AC-03",
+        "AC-10"
+      ],
+      "dod": "Client tests reject malformed samples, duplicate players, stale context and foreign teams and preserve valid partial cards.",
+      "files_hint": [
+        "extension/src/viewer/statsApi.ts",
+        "extension/src/viewer/statsApi.test.ts"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t12-decode-publication-and-selected-team-responses.md",
+      "status": "done"
+    },
+    {
+      "id": "T13",
+      "title": "Manage publication polling and selection races",
+      "layer": "ui",
+      "deps": [
+        "T12"
+      ],
+      "acs": [
+        "AC-05",
+        "AC-06",
+        "AC-06b",
+        "AC-09",
+        "AC-10"
+      ],
+      "dod": "Hook tests verify one in-flight read per selection, independent viewers, late responses, retry timing and immediate access clearing.",
+      "files_hint": [
+        "extension/src/viewer/useRosterController.ts",
+        "extension/src/viewer/useStatsController.ts",
+        "extension/src/viewer/useStatsController.test.tsx"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t13-manage-publication-polling-and-selection-races.md",
+      "status": "done"
+    },
+    {
+      "id": "T14",
+      "title": "Render the shared historical player card",
+      "layer": "ui",
+      "deps": [
+        "T12"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-06b",
+        "AC-07",
+        "AC-08",
+        "AC-11"
+      ],
+      "dod": "Component tests verify field order, formatting, sample counts, linked identity, unknown values, measured zeros and the full map pool.",
+      "files_hint": [
+        "extension/src/viewer/PlayerStatsCard.tsx",
+        "extension/src/viewer/PlayerStatsCard.module.css",
+        "extension/src/viewer/TeamRosterList.tsx",
+        "extension/src/viewer/PlayerStatsCard.test.tsx",
+        "docs/design-system.md",
+        "extension/src/viewer/TeamRosterList.module.css"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t14-render-the-shared-historical-player-card.md",
+      "status": "done"
+    },
+    {
+      "id": "T15",
+      "title": "Integrate desktop edge panels",
+      "layer": "ui",
+      "deps": [
+        "T13",
+        "T14"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-05",
+        "AC-06",
+        "AC-06b",
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-10",
+        "AC-11"
+      ],
+      "dod": "Desktop tests cover both edges, pointer transfer, Escape, stale selection, loading and denial. Screenshots verify 38–42% width.",
+      "files_hint": [
+        "extension/src/viewer/DesktopRosterOverlay.tsx",
+        "extension/src/viewer/DesktopRosterOverlay.module.css",
+        "extension/src/viewer/DesktopRosterOverlay.test.tsx",
+        "extension/src/viewer/TeamEdgeTrigger.tsx",
+        "extension/src/viewer/RosterStatus.tsx"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t15-integrate-desktop-edge-panels.md",
+      "status": "done"
+    },
+    {
+      "id": "T16",
+      "title": "Integrate mobile team navigation",
+      "layer": "ui",
+      "deps": [
+        "T13",
+        "T14"
+      ],
+      "acs": [
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "AC-06b",
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-10",
+        "AC-11"
+      ],
+      "dod": "Mobile tests reach the fifth card, switch during a pending read, dismiss the list and verify clearing on access loss.",
+      "files_hint": [
+        "extension/src/viewer/MobileRosterView.tsx",
+        "extension/src/viewer/MobileRosterView.module.css",
+        "extension/src/viewer/MobileRosterView.test.tsx",
+        "extension/src/viewer/RosterStatus.tsx"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t16-integrate-mobile-team-navigation.md",
+      "status": "done"
+    },
+    {
+      "id": "T17",
+      "title": "Verify the integrated statistics lifecycle",
+      "layer": "tests",
+      "deps": [
+        "T11"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-06",
+        "AC-06b",
+        "AC-07",
+        "AC-08",
+        "AC-10",
+        "AC-11"
+      ],
+      "dod": "Integration tests verify all ten outcomes, exact reference values, restart, post-match access, relink isolation, rate limits and no provider reads from viewers.",
+      "files_hint": [
+        "backend/tests/test_stats_acceptance.py",
+        "backend/tests/test_stats_performance.py"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t17-verify-the-integrated-statistics-lifecycle.md",
+      "status": "done"
+    },
+    {
+      "id": "T18",
+      "title": "Measure both viewer journeys and visual fidelity",
+      "layer": "tests",
+      "deps": [
+        "T15",
+        "T16",
+        "T17"
+      ],
+      "acs": [
+        "AC-01",
+        "AC-02",
+        "AC-03",
+        "AC-04",
+        "AC-05",
+        "AC-06",
+        "AC-06b",
+        "AC-07",
+        "AC-08",
+        "AC-09",
+        "AC-10",
+        "AC-11"
+      ],
+      "dod": "Browser tests and screenshots verify five cards per interaction, 38–42% desktop width, zero cross-channel exposure and the p95 targets across ten sessions.",
+      "files_hint": [
+        "extension/src/viewer/HistoricalStats.acceptance.test.tsx",
+        "docs/features/historical-team-stats/verification.md",
+        "extension/tests/historical-stats.spec.ts"
+      ],
+      "file": "docs/features/historical-team-stats/tasks/t18-measure-both-viewer-journeys-and-visual-fidelity.md",
+      "status": "done"
+    }
+  ]
+}

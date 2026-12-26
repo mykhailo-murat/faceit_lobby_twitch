@@ -182,13 +182,20 @@ test('real EBS and ten independent desktop/mobile controllers follow roster life
     expect(desktopWithin.queryByText(/Last confirmed roster/)).toBeNull()
     desktop.host = { ...desktop.host, highlighted: true }
     desktop.view.rerender(<SessionView api={api} host={desktop.host} />)
-    expect(desktopWithin.getByText(/Last confirmed roster/)).toBeTruthy()
+    await waitFor(() => expect(desktopWithin.getByText(/Last confirmed roster/)).toBeTruthy(), { timeout: 10000 })
 
     await control('m', 'UNAVAILABLE', 81000)
-    await waitFor(() => expect(mobileWithin.queryByRole('list')).toBeNull(), { timeout: 10000 })
-    expect(mobileWithin.getByText('FACEIT roster is temporarily unavailable.')).toBeTruthy()
+    await waitFor(() => {
+      expect(mobileWithin.queryByRole('list')).toBeNull()
+      expect(desktopWithin.queryByRole('list')).toBeNull()
+      expect(mobileWithin.getByText('FACEIT roster is temporarily unavailable.')).toBeTruthy()
+      expect(desktopWithin.getByText('FACEIT roster is temporarily unavailable.')).toBeTruthy()
+    }, { timeout: 10000 })
     await control('m', 'ONGOING', 111000)
-    await waitFor(() => expect(teamButton(mobile)).toBeTruthy(), { timeout: 10000 })
+    await waitFor(() => {
+      expect(teamButton(mobile)).toBeTruthy()
+      expect(teamButton(desktop)).toBeTruthy()
+    }, { timeout: 10000 })
     expect(mobileWithin.queryByRole('list')).toBeNull()
 
     fireEvent.click(teamButton(mobile))

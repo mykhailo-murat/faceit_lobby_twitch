@@ -9,7 +9,7 @@ depth: medium
 
 ## 1. Raw idea
 
-> Хочу зробити розширення яке б показувало поточне лоббі гравця на Faceit, який стрімить на Твічу. Тобто це розширення, яке можна додати, наприклад, в OBS для стрімінгу. І воно б брало дані з акаунта Faceit, брати лоббі, в якому знаходиться зараз гравець, і виводити поверх зображення стріма на платформі Twitch інтерактивне вікно, де можна буде побачити зліва і справа по п'ять гравців, наприклад їхні нікнейми і при наведенні буде показана розширена статистика кожного гравця. Тобто дані з лоббі платформи Faceit, але не виходячи з самого Twitch
+> I want to build an extension that shows the current FACEIT lobby of a player streaming on Twitch. You could add it to OBS, for example. It would use the player's FACEIT account to find their current lobby and display an interactive overlay on the Twitch stream. Viewers could see five players on each side, including their nicknames, and hover over a player to see detailed statistics. They could see the FACEIT lobby data without leaving Twitch.
 
 ## 2. Problem
 

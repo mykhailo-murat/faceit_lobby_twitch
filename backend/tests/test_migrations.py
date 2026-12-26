@@ -49,7 +49,7 @@ def test_sqlite_migration_cycle(tmp_path: Path) -> None:
     app = create_app(database_url)
     with TestClient(app) as client, app.state.session_factory() as session:
         assert client.get("/health").status_code == 200
-        assert MigrationContext.configure(session.connection()).get_current_revision() == "0009"
+        assert MigrationContext.configure(session.connection()).get_current_revision() == "0012"
         assert session.execute(text("SELECT count(*) FROM channel_links")).scalar_one() == 0
 
 
@@ -224,3 +224,31 @@ def test_pending_observation_migration_preserves_existing_claims(tmp_path: Path)
             assert connection.execute(text("SELECT generation,claimed_generation,pending_observation,recovery_pending FROM match_verification_work")).one() == (1, 1, None, 0)
     finally:
         engine.dispose()
+
+
+def test_stats_migrations_preserve_links(tmp_path: Path) -> None:
+    url = URL.create("sqlite", database=str(tmp_path / "stats.sqlite3"))
+    config = Config(str(Path(__file__).resolve().parents[1] / "alembic.ini"))
+    config.attributes["database_url"] = url
+    command.upgrade(config, "0009")
+    engine = create_engine(url)
+    with engine.begin() as connection:
+        connection.execute(text("INSERT INTO channel_links VALUES ('a','p','Player','url')"))
+    original = set(inspect(engine).get_table_names())
+    for _ in range(2):
+        command.upgrade(config, "head")
+        schema = inspect(engine)
+        assert set(schema.get_table_names()) - original == {
+            "match_stats_snapshots", "match_stats_players", "channel_stats_publications",
+        }
+        assert {i["name"] for i in schema.get_indexes("match_stats_players")} == {
+            "ix_match_stats_players_due", "ix_match_stats_players_lease",
+        }
+        assert len(schema.get_foreign_keys("channel_stats_publications")) == 2
+        assert len(schema.get_foreign_keys("match_stats_players")) == 1
+        assert len(schema.get_foreign_keys("match_stats_snapshots")) == 1
+        command.downgrade(config, "0009")
+        assert set(inspect(engine).get_table_names()) == original
+        with engine.connect() as connection:
+            assert connection.execute(text("SELECT faceit_player_id FROM channel_links")).scalar_one() == "p"
+    engine.dispose()

@@ -24,6 +24,7 @@ from app.matches.precedence import (
     stop_if_superseded,
 )
 from app.matches.verification_policy import BACKOFF_MS
+from app.statistics.lineup import discard_candidate, freeze, stage
 
 if TYPE_CHECKING:
     from app.matches.verification_repository import PendingVerification
@@ -75,10 +76,14 @@ def stop_terminal(session: Session, match: Match, work: MatchVerificationWork,
             work.recovery_pending and terminal_outcome.kind == "terminal"
             and terminal_outcome.membership_complete and terminal_outcome.started_at is not None)):
         displaced = apply_precedence(session, match.faceit_match_id, terminal_outcome)
+        if session.info.get("statistics") and terminal_outcome.kind == "eligible":
+            freeze(session, match.faceit_match_id, terminal_outcome, now_ms)
         match.gameplay_started_at = max(match.gameplay_started_at or 0, terminal_outcome.started_at)
         for match_id in displaced:
             stop_if_superseded(session, match_id)
         work.recovery_pending = 0
+    if session.info.get("statistics"):
+        discard_candidate(session, match.faceit_match_id)
     if not already_terminal:
         match.lifecycle_state = state
         match.roster_valid = 0
@@ -171,6 +176,12 @@ class IntakeRepository:
                     session.execute(insert(MatchCandidatePlayer).values(
                         faceit_match_id=event.match_id, faceit_player_id=player_id,
                     ).on_conflict_do_nothing())
+
+            if (session.info.get("statistics") and event.participant_ids
+                    and (work.work_state != "exhausted" or advanced)
+                    and match.last_eligible_verified_at_ms is None
+                    and work.candidate_membership_verified_at_ms is None):
+                stage(session, event.match_id, event.participant_ids, now_ms)
 
             if work.work_state == "exhausted" and advanced:
                 work.work_state = "scheduled"

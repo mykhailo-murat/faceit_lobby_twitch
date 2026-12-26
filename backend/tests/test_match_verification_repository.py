@@ -18,6 +18,10 @@ from app.matches.models import (
     MatchVerificationWork,
     PlayerMatchSelection,
 )
+from app.matches.precedence import stop_if_superseded
+from app.statistics.models import Snapshot
+from app.statistics.work import claim as claim_stats
+from app.statistics.work import settle
 
 sessions = intake_sessions
 
@@ -250,3 +254,33 @@ def test_trusted_pregame_membership_reconciles_candidate_hints(sessions):
         assert session.get(MatchCandidatePlayer, ("m", "p")) is None
         assert session.get(MatchCandidatePlayer, ("m", "p1-0")) is not None
         assert session.get(Match, "m").roster_valid == 0
+
+
+@pytest.mark.parametrize("expire", [True, False])
+def test_exhaustion_retires_candidate_and_fences_stats_claim(sessions, expire):
+    sessions.configure(info={"statistics": True})
+    job = candidate(sessions, "m", 100)
+    repo = completion(sessions)
+    assert repo.complete(job, MatchDetails("preparing", participant_ids=("p",), membership_complete=True), 101)
+    stats = claim_stats(sessions, 101)
+    job = work_repository(sessions).claim_due(10100)
+    if expire:
+        assert repo.expire_if_window_elapsed(job, 1000000)
+    else:
+        assert repo.complete(job, MatchDetails("unsuccessful"), 1000000)
+    with sessions() as session:
+        assert session.get(Snapshot, "m") is None
+    assert not settle(sessions, stats, 102, progress={})
+    assert claim_stats(sessions, 1000001) is None
+
+
+def test_superseded_candidate_cannot_reacquire_statistics(sessions):
+    sessions.configure(info={"statistics": True})
+    job = candidate(sessions, "m", 100)
+    repo = completion(sessions)
+    assert repo.complete(job, MatchDetails("preparing", participant_ids=("p",), membership_complete=True), 101)
+    stale = claim_stats(sessions, 101)
+    with sessions.begin() as session:
+        assert stop_if_superseded(session, "m")
+    assert not settle(sessions, stale, 102, progress={})
+    assert claim_stats(sessions, 1000001) is None

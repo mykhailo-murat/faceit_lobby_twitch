@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -34,15 +34,37 @@ const roster = {
     })),
   },
 }
-const auth = 'fixture.' + Buffer.from(JSON.stringify({ role: 'viewer', channel_id: 'geometry' })).toString('base64url') + '.signature'
+const context = { faceit_match_id: 'geometry', generation: 1, link_token: 'fixture' }
+const publication = { ...context, state: 'published',
+  teams: roster.roster.teams.map(({ team_position, team_name }) => ({ team_position, team_name })) }
+const sample = { count: 30, value: 1.66 }
+const teams = roster.roster.teams.map(team => ({ ...context, team_position: team.team_position,
+  gameplay_started_at: 42, linked_faceit_player_id: team.team_position === 1 ? 'p1-0' : null,
+  players: team.players.map(player => ({ ...player, avatar_url: null, country: 'ua', elo: 1500,
+    skill_level: 7, recent: ['W', 'L', 'D', null, 'W'], lifetime: { cs2: 100, csgo: null },
+    maps: ['DUS', 'INF', 'ANC', 'CAC', 'MIR', 'NUK', 'ANU', 'VER'].map(short_name =>
+      ({ map_id: short_name, short_name, matches: 30, rating: sample })),
+    metrics: Object.fromEntries(['wins', 'rating', 'swing', 'kills', 'deaths', 'assists', 'kd', 'kr', 'adr']
+      .map(name => [name, { ...sample, value: ({ wins: 70, kills: 23, deaths: 14, assists: 4, swing: 6.51, adr: 111.7 })[name] ?? 1.66 }])) })),
+}))
+const auth = 'fixture.' + Buffer.from(JSON.stringify({ role: 'viewer', channel_id: 'geometry', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url') + '.signature'
 const helper = `<script>
 window.Twitch = { ext: { onAuthorized(callback) {
   queueMicrotask(() => callback({ channelId: 'geometry', token: ${JSON.stringify(auth)} }))
 } } };
 const originalFetch = window.fetch;
-window.fetch = (input, options) => String(input).includes('/match-roster')
-  ? Promise.resolve(Response.json(${JSON.stringify(roster)}))
-  : originalFetch(input, options);
+window.fetch = (input, options) => {
+  const path = String(input);
+  if (path.includes('/historical-team-stats')) {
+    const teams = ${JSON.stringify(teams)};
+    if (window.parent.newMatch && !path.includes('/teams/')) {
+      return Promise.resolve(Response.json({ ...${JSON.stringify(context)}, generation: 2, state: 'loading' }));
+    }
+    return Promise.resolve(Response.json(path.includes('/teams/1') ? teams[0] :
+      path.includes('/teams/2') ? teams[1] : ${JSON.stringify(publication)}));
+  }
+  return originalFetch(input, options);
+};
 </script>`
 const server = await createServer({
   root: fileURLToPath(new URL('..', import.meta.url)),
@@ -100,6 +122,11 @@ try {
     if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails))
     return result.result.value
   }
+  async function capture(name) {
+    if (!process.env.STATS_SCREENSHOT_DIR) return
+    const screenshot = await send('Page.captureScreenshot', { format: 'png' })
+    await writeFile(join(process.env.STATS_SCREENSHOT_DIR, name + '.png'), Buffer.from(screenshot.data, 'base64'))
+  }
   const size = (width, height = 600) => send('Emulation.setDeviceMetricsOverride',
     { width, height, deviceScaleFactor: 1, mobile: false })
   const move = (x, y) => send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
@@ -123,6 +150,7 @@ try {
     const iconY = icon.y + icon.height / 2
     await move(iconX, iconY)
     await until(() => expanded(team), 'Hover did not open team ' + team)
+    await until(() => evaluate('document.querySelectorAll("article").length === 5'), 'Missing cards')
     const panel = await panelRect(team)
     await move(panel.x + panel.width / 2, iconY)
     assert.ok(await expanded(team), 'Contiguous icon to panel must stay open')
@@ -136,19 +164,76 @@ try {
   }
   for (const width of [320, 480, 800, 1280]) {
     await size(width)
-    await move(width / 2, 10)
+    await move(width - 5, 10)
     const icon = await rect(1)
     await move(icon.x + icon.width / 2, icon.y + icon.height / 2)
     await until(() => expanded(1), 'Narrow viewport did not open team 1')
     const panel = await panelRect(1)
-    assert.ok(Math.abs(panel.width - width * 0.2) <= 2,
-      'Panel outer width ' + panel.width + ' exceeds the approximately 20% target at ' + width)
+    assert.ok(Math.abs(panel.width - width * 0.4) <= 2,
+      'Panel outer width ' + panel.width + ' exceeds the approximately 40% target at ' + width)
+    await until(() => evaluate('document.querySelectorAll("article").length === 5'), 'Desktop cards unavailable')
+    const clipped = await evaluate(`Array.from(document.querySelectorAll('article strong, article small, article b'))
+      .filter(node => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const text = range.getBoundingClientRect()
+        const card = node.closest('article').getBoundingClientRect()
+        return text.right > card.right + 1 || text.left < card.left - 1
+      }).map(node => node.textContent)`)
+    assert.deepEqual(clipped, [], 'Clipped card values at ' + width)
+    if (width === 1280) await capture('desktop')
     const opposite = await rect(2)
     assert.ok(opposite.right <= width && opposite.left >= 0, 'Opposite control must stay visible')
     console.log('Viewport', width, 'panel width', panel.width)
-    await move(width / 2, 10)
+    await move(width - 5, 10)
     await until(async () => !await expanded(1), 'Panel did not close')
   }
+  await size(390, 844)
+  await send('Page.navigate', { url: origin + '/mobile.html?mode=viewer&platform=mobile' })
+  await until(() => evaluate('document.querySelectorAll("button").length === 2'), 'Mobile controls unavailable')
+  await evaluate('document.querySelector("button").click()')
+  await until(() => evaluate('document.querySelectorAll("article").length === 5'), 'Mobile cards unavailable')
+  await capture('mobile')
+  await evaluate('document.querySelectorAll("article")[4]?.scrollIntoView()')
+  await evaluate('document.querySelectorAll("button")[1].click()')
+  await until(() => evaluate('document.querySelectorAll("article").length === 5 && !document.body.innerText.includes("Linked player")'), 'Switch failed')
+  console.log('Mobile five-card view and team switch passed')
+  await send('Page.navigate', { url: origin + '/mobile.html?mode=viewer&platform=mobile' })
+  await until(() => evaluate('document.querySelectorAll("button").length === 2'), 'Host unavailable')
+  await evaluate(`(() => {
+    document.body.replaceChildren()
+    for (let i = 0; i < 10; i++) {
+      const frame = document.createElement('iframe')
+      frame.src = i < 5 ? '/viewer.html?mode=viewer&platform=web&anchor=video_overlay' : '/mobile.html?mode=viewer&platform=mobile'
+      frame.width = i < 5 ? 1280 : 390
+      frame.height = 720
+      document.body.append(frame)
+    }
+  })()`)
+  await until(() => evaluate('Array.from(frames).every(f => f.document.querySelectorAll("button").length === 2)'),
+    'Ten viewers did not initialize')
+  const measure = async (action, check) => {
+    const values = await send('Runtime.evaluate', { expression: `Promise.all(Array.from(frames, f => new Promise(resolve => {
+      const start = performance.now()
+      const doc = f.document
+      const timeout = setTimeout(() => resolve(12000), 11000)
+      const observer = new MutationObserver(() => {
+        if (${check}) { clearTimeout(timeout); observer.disconnect(); resolve(performance.now() - start) }
+      })
+      observer.observe(doc.body, { childList: true, subtree: true })
+      ${action}
+    })))`, awaitPromise: true, returnByValue: true, timeout: 10000 })
+    return values.result.value.sort((a, b) => a - b)[9]
+  }
+  const open = 'doc.querySelector("button").click()'
+  const closed = '!doc.querySelector("article")'
+  const opened = 'doc.querySelectorAll("article").length === 5'
+  const opening = await measure(open, opened)
+  const closing = await measure('if (f.location.pathname.includes("mobile")) doc.querySelector("button[aria-expanded=true]").click(); else doc.querySelector("button").dispatchEvent(new KeyboardEvent("keydown", {key:"Escape", bubbles:true}))', closed)
+  await measure(open, opened)
+  const changed = await measure('window.newMatch = true', closed)
+  console.log('Ten sessions p95 ms', { opening, closing, changed })
+  assert.ok(opening <= 500 && closing <= 500 && changed <= 10000)
   socket.close()
   child.kill()
   await exited

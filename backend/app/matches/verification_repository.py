@@ -34,6 +34,7 @@ from app.matches.verification_policy import (
     next_verification,
 )
 from app.matches.work_repository import WorkClaim, WorkRepository
+from app.statistics.lineup import discard_candidate, freeze, stage
 
 PendingVerification = tuple[WorkClaim, MatchDetails, int]
 
@@ -60,6 +61,8 @@ def _replace_roster(session: Session, match: Match, outcome: MatchDetails, now_m
             ))
     displaced = apply_precedence(session, match_id, outcome)
 
+    if session.info.get("statistics"):
+        freeze(session, match_id, outcome, now_ms)
     match.lifecycle_state = "ongoing"
     match.gameplay_started_at = max(match.gameplay_started_at or 0, started_at)
     match.roster_valid = 1
@@ -111,6 +114,8 @@ class VerificationRepository:
             start = work.observation_started_at_ms
             if (not has_current_selection(session, claim.match_id) and start is not None
                     and not work.recovery_pending and now_ms >= start + OBSERVATION_MS):
+                if session.info.get("statistics"):
+                    discard_candidate(session, claim.match_id)
                 work.work_state = "exhausted"
                 if work.last_outcome == "invalid":
                     work.last_outcome = "unavailable"
@@ -160,6 +165,10 @@ class VerificationRepository:
                         faceit_match_id=claim.match_id, faceit_player_id=player_id,
                     ).on_conflict_do_nothing())
 
+            if session.info.get("statistics") and not previously_active and outcome.kind == "preparing":
+                if outcome.participant_ids and outcome.membership_complete:
+                    stage(session, claim.match_id, outcome.participant_ids, now_ms)
+
             decision = next_verification(
                 outcome.kind, now_ms=now_ms,
                 observation_started_at_ms=work.observation_started_at_ms,
@@ -182,6 +191,8 @@ class VerificationRepository:
                 work.work_state = "recovering"
                 work.next_due_at_ms = now_ms + BACKOFF_MS[-1]
 
+            if work.work_state == "exhausted" and session.info.get("statistics"):
+                discard_candidate(session, claim.match_id)
             if outcome.kind == "eligible":
                 for match_id in displaced | {claim.match_id}:
                     stop_if_superseded(session, match_id)

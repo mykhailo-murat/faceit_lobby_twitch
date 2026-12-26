@@ -17,7 +17,7 @@ step: "COMMIT"
 
 ## Why (user story)
 
-R12: незбережене підтвердження нового матчу після перезапуску втрачає дані для блокування попереднього ростеру. [Review](../_review/review-2026-12-23-r2.md).
+R12: After a restart, an unpersisted confirmation of a new match loses the evidence needed to suppress the previous roster. [Review](../_review/review-2026-12-23-r2.md).
 
 ## Acceptance criteria
 
@@ -25,12 +25,12 @@ AC-07b, AC-12b — [spec.md §5](../spec.md).
 
 ## Edge cases
 
-Помилка завершення, неоднозначний commit, повторний перезапуск, terminal fence, втрачене спостереження, незалежні канали.
+Completion failure, ambiguous commit, repeated restarts, terminal fence, lost observation and independent channels.
 
 ## Definition of Done
 
 - [x] A confirmed superseding outcome survives publication failure and restart, never re-exposes the displaced roster, preserves unrelated channels and original observation time, and obtains fresh eligibility on recovery.
-- [x] RED, GREEN, GATE збережено та перевірено.
+- [x] RED, GREEN and GATE results saved and verified.
 
 ## Evidence
 

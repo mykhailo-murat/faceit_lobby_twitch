@@ -4,31 +4,41 @@ import type { ViewerHostContext } from './hostContext'
 import type { RosterControllerState } from './useRosterController'
 import { TeamEdgeTrigger } from './TeamEdgeTrigger'
 import { TeamRosterList } from './TeamRosterList'
+import type { StatsView } from './useStatsController'
+import { StatsRosterList } from './TeamRosterList'
 import { RosterStatus } from './RosterStatus'
 import styles from './DesktopRosterOverlay.module.css'
 
 type Position = RosterTeam['team_position']
 
-export function DesktopRosterOverlay({ host, state }: { host: ViewerHostContext; state: RosterControllerState }) {
+export function DesktopRosterOverlay({ host, stats, state = { status: 'ready', revision: 0, snapshot: null } }: {
+  host: ViewerHostContext; state?: RosterControllerState; stats?: StatsView
+}) {
   const [selection, setSelection] = useState<{ position: Position; revision: number } | null>(null)
   const pointer = useRef<{ x: number; y: number; revision: number } | null>(null)
   const prefix = useId()
+  const published = stats?.publication?.state === 'published' ? stats.publication : null
   const roster = state.snapshot?.roster
-  const selected = selection?.revision === state.revision ? selection.position : null
-  const open = (position: Position) => setSelection({ position, revision: state.revision })
-  const close = (position: Position) => setSelection(current => current?.position === position ? null : current)
+  const revision = stats?.revision ?? state.revision
+  const selected = stats ? stats.selected : selection?.revision === revision ? selection.position : null
+  const open = (position: Position) => stats ? stats.select(position) : setSelection({ position, revision })
+  const close = (position: Position) => {
+    if (stats) {
+      if (selected === position) stats.select(null)
+    } else setSelection(current => current?.position === position ? null : current)
+  }
 
   function hover(event: PointerEvent, position: Position) {
     if (event.pointerType === 'touch') return
-    if (pointer.current && pointer.current.revision !== state.revision &&
+    if (pointer.current && pointer.current.revision !== revision &&
         pointer.current.x === event.clientX && pointer.current.y === event.clientY) return
-    pointer.current = { x: event.clientX, y: event.clientY, revision: state.revision }
+    pointer.current = { x: event.clientX, y: event.clientY, revision }
     open(position)
   }
 
   if (!host.visible) return null
   return <main className={styles.overlay} aria-label="FACEIT teams">
-    {roster && host.authorization && roster.teams.map(team => {
+    {host.authorization && (published ?? roster)?.teams.map(team => {
       const position = team.team_position
       const panelId = prefix + '-' + position
       const expanded = selected === position
@@ -46,11 +56,12 @@ export function DesktopRosterOverlay({ host, state }: { host: ViewerHostContext;
           }
         }}>
         <TeamEdgeTrigger team={team} expanded={expanded} panelId={panelId} onOpen={() => open(position)} />
-        {expanded && <div className={styles.panel} tabIndex={0}>
-          <TeamRosterList team={team} linkedPlayerId={roster.linked_faceit_player_id} id={panelId} />
+        {expanded && <div className={stats ? styles.statsPanel : styles.panel} tabIndex={0}>
+          {stats ? <StatsRosterList view={stats} id={panelId} /> :
+            <TeamRosterList team={team as RosterTeam} linkedPlayerId={roster!.linked_faceit_player_id} id={panelId} />}
         </div>}
       </div>
     })}
-    <RosterStatus host={host} state={state} />
+    <RosterStatus host={host} state={state} stats={stats} />
   </main>
 }

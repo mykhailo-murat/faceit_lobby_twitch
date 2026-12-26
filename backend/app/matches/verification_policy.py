@@ -68,6 +68,10 @@ class ProviderAdmission:
             self._starts.popleft()
         return not self._in_flight and now_ms >= self._cooldown_until and len(self._starts) < self._max
 
+    def ready_for_statistics(self, now_ms: int) -> bool:
+        # Reserve capacity for verification that may become due between history requests.
+        return self.ready(now_ms) and len(self._starts) < max(1, self._max - 10)
+
     def try_start(self, now_ms: int) -> bool:
         if not self.ready(now_ms):
             return False

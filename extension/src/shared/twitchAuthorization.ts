@@ -2,6 +2,7 @@ export type AuthorizationContext = {
   channelId: string
   role: string
   token: string
+  expiresAt?: number
 }
 
 type TwitchAuthorization = { channelId: string; token: string }
@@ -50,7 +51,12 @@ export function subscribeToTwitchAuthorization(
           onChange(null)
           return
         }
-        onChange({ channelId, token, role: claims.role })
+        const expiresAt = 'exp' in claims && typeof claims.exp === 'number' ? claims.exp * 1000 : undefined
+        if ('exp' in claims && (expiresAt === undefined || !Number.isFinite(expiresAt) || expiresAt <= Date.now())) {
+          onChange(null)
+          return
+        }
+        onChange({ channelId, token, role: claims.role, ...(expiresAt === undefined ? {} : { expiresAt }) })
       } catch {
         onChange(null)
       }

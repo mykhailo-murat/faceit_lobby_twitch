@@ -11,6 +11,7 @@ from app.matches.models import (
     PlayerMatchSelection,
     SupersededPlayerMatch,
 )
+from app.statistics.lineup import discard_candidate
 
 
 def apply_precedence(session: Session, match_id: str, outcome: MatchDetails) -> set[str]:
@@ -70,6 +71,8 @@ def stop_if_superseded(session: Session, match_id: str) -> bool:
         return False
     if work is not None and work.work_state not in ("stopped_terminal", "stopped_superseded"):
         # Without a selection, equal-start members are indeterminate, not obsolete.
+        if session.info.get("statistics"):
+            discard_candidate(session, match_id)
         work.work_state = "exhausted" if has_unfenced_members(session, match_id) else "stopped_superseded"
         work.generation += 1
         work.claimed_generation = None
