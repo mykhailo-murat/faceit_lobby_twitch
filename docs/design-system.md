@@ -35,6 +35,7 @@ Use shared variables from [tokens.css](../extension/src/shared/styles/tokens.css
 | DesktopRosterOverlay | `extension/src/viewer/DesktopRosterOverlay.tsx:12` | Hidden, team choices, open panel | Keeps the rest of the video interactive |
 | TeamEdgeTrigger | `extension/src/viewer/TeamEdgeTrigger.tsx:5` | Collapsed, expanded, focused | Named team button with expanded state |
 | MobileRosterView | `extension/src/viewer/MobileRosterView.tsx:19` | Hidden, pending, empty, team choices, selected | Retains team choices while the list is open |
+| PlayerStatsCard | `extension/src/viewer/PlayerStatsCard.tsx` | Complete, partial, linked | Shared player profile, map activity and historical metrics |
 | TeamRosterList | `extension/src/viewer/TeamRosterList.tsx:8` | Team list, linked-player highlight | Shared roster order and naming |
 | RosterStatus | `extension/src/viewer/RosterStatus.tsx:6` | Hidden, unavailable, denied, retrying | Respects host visibility |
 | ChannelConfiguration | `extension/src/config/ChannelConfiguration.tsx:52` | Search, linked, pending, error | Broadcaster profile management |

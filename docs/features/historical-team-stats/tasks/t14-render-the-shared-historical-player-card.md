@@ -9,8 +9,8 @@ files_hint: ["extension/src/viewer/PlayerStatsCard.tsx","extension/src/viewer/Pl
 owner: "Frontend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T14 — Render the shared historical player card

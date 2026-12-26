@@ -9,8 +9,8 @@ files_hint: ["extension/src/viewer/useRosterController.ts","extension/src/viewer
 owner: "Frontend Lead"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T13 — Manage publication polling and selection races

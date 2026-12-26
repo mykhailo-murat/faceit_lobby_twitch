@@ -281,7 +281,7 @@
         "extension/src/viewer/useStatsController.test.tsx"
       ],
       "file": "docs/features/historical-team-stats/tasks/t13-manage-publication-polling-and-selection-races.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T14",
@@ -307,7 +307,7 @@
         "extension/src/viewer/TeamRosterList.module.css"
       ],
       "file": "docs/features/historical-team-stats/tasks/t14-render-the-shared-historical-player-card.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T15",

@@ -35,6 +35,17 @@
   border-radius: 0.2rem;
 }
 
+.list .cards li {
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.list .cards .placeholder {
+  min-height: 5rem;
+  background: var(--notice-surface);
+}
+
 .list .linked {
   border-left-color: var(--accent);
   font-weight: 650;
