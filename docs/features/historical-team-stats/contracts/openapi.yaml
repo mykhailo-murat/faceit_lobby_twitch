@@ -15,7 +15,7 @@ paths:
     get:
       operationId: getChannelStatsPublication
       summary: Check statistics availability
-      description: Read on entry and every three seconds with one request in flight. Check the current link on each read. Return absent when there is no confirmed match. A candidate leaves the previous publication in place. A new confirmation returns loading until all ten cards are final. Publish both teams together. Completion, cancellation and substitutions preserve the publication. On context change or loss of access, clear the panel immediately and discard late responses. Both routes read only SQLite. Apply the current channel read limit after authorization. Honor Retry-After following a 429.
+      description: Read on entry and every three seconds with one request in flight. Check the current link on each read. Return absent when there is no confirmed match. A candidate leaves the previous publication in place. A new confirmation returns loading until all ten cards are final. Publish both teams together. Completion, cancellation and substitutions preserve the publication. On context change or loss of access, clear the panel immediately and discard late responses. Both routes read only SQLite. After authorization, apply a separate rolling quota of 300 reads per channel per minute shared across both statistics routes. Clear protected content on 503 until reauthorized. Honor Retry-After following a 429.
       x-sdd-user-stories:
       - US-01
       - US-03
@@ -102,7 +102,7 @@ paths:
     get:
       operationId: getChannelTeamStats
       summary: Read the selected team's player cards
-      description: Send the context from published. Check the JWT, current link, token, match, generation, publication and team position in one read. Return 403 without cards for an invalid or stale selection. On 500, retain only verified cards from the same snapshot while access remains valid. Switching teams cancels the previous request. Discard responses for a different team, an obsolete authorization generation or a closed panel. Each viewer controls their own selection. Apply the current channel read limit after authorization. Honor Retry-After following a 429.
+      description: Send the context from published. Check the JWT, current link, token, match, generation, publication and team position in one read. Return 403 without cards for an invalid or stale selection. On 500, retain only verified cards from the same snapshot while access remains valid. Switching teams cancels the previous request. Discard responses for a different team, an obsolete authorization generation or a closed panel. Each viewer controls their own selection. After authorization, apply a separate rolling quota of 300 reads per channel per minute shared across both statistics routes. Clear protected content on 503 until reauthorized. Honor Retry-After following a 429.
       x-sdd-user-stories:
       - US-01
       - US-02

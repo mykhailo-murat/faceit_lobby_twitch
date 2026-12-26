@@ -137,5 +137,7 @@ Show only public player data for the authorized channel's last confirmed snapsho
 
 [FACEIT data](https://docs.faceit.com/api/data/) describes match history and player results. [Rating](https://support.faceit.com/hc/en-us/articles/26530513602716-FACEIT-Rating-FAQ) and [Round Swing](https://support.faceit.com/hc/en-us/articles/27123235446428-FACEIT-Season-8-Understanding-Round-Swing) require verification against actual match records.
 
-- [ ] Which verified map IDs and short names constitute the current FACEIT CS2 matchmaking pool? Use a versioned list fixed at match start. — owner: Tech Lead, due: before implementation.
-- [ ] Verify the lifetime counts, map pool and availability of Rating and Swing. Wins, K/D/A, K/D, K/R and ADR are required for complete reference histories. Keep unsupported fields unavailable. — owner: Tech Lead, due: before implementation.
+- [x] Which verified map IDs and short names constitute the current FACEIT CS2 matchmaking pool? Use a versioned list fixed at match start. — owner: Tech Lead, due: before implementation.
+- [x] Verify the lifetime counts, map pool and availability of Rating and Swing. Wins, K/D/A, K/D, K/R and ADR are required for complete reference histories. Keep unsupported fields unavailable. — owner: Tech Lead, due: before implementation.
+
+[Approved pool and provider evidence](verification.md#t1--provider-evidence-and-read-policies) define the versioned list and verified fields.

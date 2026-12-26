@@ -19,7 +19,7 @@
         "docs/features/historical-team-stats/contracts/openapi.yaml"
       ],
       "file": "docs/features/historical-team-stats/tasks/t01-verify-faceit-evidence-and-settle-read-policies.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T2",
@@ -42,7 +42,7 @@
         "backend/migrations/env.py"
       ],
       "file": "docs/features/historical-team-stats/tasks/t02-promote-statistics-migrations.md",
-      "status": "todo"
+      "status": "in_progress"
     },
     {
       "id": "T3",
@@ -101,7 +101,7 @@
         "backend/migrations/env.py"
       ],
       "file": "docs/features/historical-team-stats/tasks/t05-map-the-three-statistics-entities.md",
-      "status": "todo"
+      "status": "in_progress"
     },
     {
       "id": "T6",

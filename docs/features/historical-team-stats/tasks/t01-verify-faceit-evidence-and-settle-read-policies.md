@@ -9,8 +9,8 @@ files_hint: ["docs/features/historical-team-stats/verification.md","docs/feature
 owner: "Tech Lead"
 estimate: "4h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T1 — Verify FACEIT evidence and settle read policies

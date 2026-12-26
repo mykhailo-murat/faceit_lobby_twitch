@@ -96,13 +96,13 @@ Column sources refer to the data model. `high` identifies a direct field or JSON
 | US-04 | AC-05, AC-09, AC-10 | getChannelTeamStats 200 for an authorized team, 500 for a temporary failure and 401 or 403 for denied access. Each viewer controls their own panel. |
 | US-05 | AC-06, AC-06b, AC-10 | getChannelStatsPublication 200 absent, loading or published. getChannelTeamStats 403 for stale context. Events.md covers duplicates, candidates, roster changes, completion, retries, expired claims and terminal failures. |
 
-## Open questions
+## Resolved questions
 
 | ID | Owner | Due | Question |
 |---|---|---|---|
-| OQ-01 | sequences | Before contract finalization | Add the 429 branch for both reads. Confirm how the current channel quota is shared between roster and statistics and how the client handles Retry-After. |
-| OQ-02 | sequences | Before contract finalization | Add a 503 branch for unavailable authorization checks. Clarify panel clearing and recovery after successful revalidation. |
-| OQ-03 | sequences | Before contract finalization | Clarify invalid selections and stale tokens. The contract uses 403 without cards. During implementation, check that automatic FastAPI validation does not return its own 422. |
+| OQ-01 | Owner | Approved | Both reads share a separate 300-read rolling channel quota. Honor Retry-After. |
+| OQ-02 | Owner | Approved | Clear protected content until successful reauthorization. |
+| OQ-03 | Owner | Approved | Return 403 without cards for invalid or stale selections, including malformed parameters. |
 
 ## Verification
 

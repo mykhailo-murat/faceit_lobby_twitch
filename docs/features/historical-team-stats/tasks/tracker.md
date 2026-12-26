@@ -4,11 +4,11 @@ The implement stage updates Status and Step after each task. A blocked row recor
 
 | # | Task | Layer | Owner | Estimate | Blocked by | Status | Step |
 |---|---|---|---|---|---|---|---|
-| T1 | [Verify FACEIT evidence and settle read policies](./t01-verify-faceit-evidence-and-settle-read-policies.md) | docs | Tech Lead | 4h | — | todo | — |
-| T2 | [Promote statistics migrations](./t02-promote-statistics-migrations.md) | migration | Backend Lead | 4h | — | todo | — |
+| T1 | [Verify FACEIT evidence and settle read policies](./t01-verify-faceit-evidence-and-settle-read-policies.md) | docs | Tech Lead | 4h | — | done | COMMIT |
+| T2 | [Promote statistics migrations](./t02-promote-statistics-migrations.md) | migration | Backend Lead | 4h | — | in_progress | GATE |
 | T3 | [Compute recent history and contributor counts](./t03-compute-recent-history-and-contributor-counts.md) | domain | Backend Lead | 6h | — | todo | — |
 | T4 | [Aggregate map activity and lifetime totals](./t04-aggregate-map-activity-and-lifetime-totals.md) | domain | Backend Lead | 5h | T1 | todo | — |
-| T5 | [Map the three statistics entities](./t05-map-the-three-statistics-entities.md) | infra | Backend Lead | 4h | T2 | todo | — |
+| T5 | [Map the three statistics entities](./t05-map-the-three-statistics-entities.md) | infra | Backend Lead | 4h | T2 | in_progress | RED |
 | T6 | [Normalize bounded FACEIT history pages](./t06-normalize-bounded-faceit-history-pages.md) | infra | Backend Lead | 8h | T1 | todo | — |
 | T7 | [Freeze lineups and reconcile channel links](./t07-freeze-lineups-and-reconcile-channel-links.md) | infra | Backend Lead | 8h | T4, T5 | todo | — |
 | T8 | [Persist claims and publish both teams atomically](./t08-persist-claims-and-publish-both-teams-atomically.md) | infra | Backend Lead | 7h | T5 | todo | — |
