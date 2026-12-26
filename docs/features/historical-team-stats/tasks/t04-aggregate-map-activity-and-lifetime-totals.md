@@ -9,8 +9,8 @@ files_hint: ["backend/app/statistics/maps.py","backend/tests/test_stats_maps.py"
 owner: "Backend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T4 — Aggregate map activity and lifetime totals

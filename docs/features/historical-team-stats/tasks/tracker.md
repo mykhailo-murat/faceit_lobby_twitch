@@ -6,8 +6,8 @@ The implement stage updates Status and Step after each task. A blocked row recor
 |---|---|---|---|---|---|---|---|
 | T1 | [Verify FACEIT evidence and settle read policies](./t01-verify-faceit-evidence-and-settle-read-policies.md) | docs | Tech Lead | 4h | — | done | COMMIT |
 | T2 | [Promote statistics migrations](./t02-promote-statistics-migrations.md) | migration | Backend Lead | 4h | — | done | COMMIT |
-| T3 | [Compute recent history and contributor counts](./t03-compute-recent-history-and-contributor-counts.md) | domain | Backend Lead | 6h | — | in_progress | GREEN |
-| T4 | [Aggregate map activity and lifetime totals](./t04-aggregate-map-activity-and-lifetime-totals.md) | domain | Backend Lead | 5h | T1 | in_progress | GREEN |
+| T3 | [Compute recent history and contributor counts](./t03-compute-recent-history-and-contributor-counts.md) | domain | Backend Lead | 6h | — | done | COMMIT |
+| T4 | [Aggregate map activity and lifetime totals](./t04-aggregate-map-activity-and-lifetime-totals.md) | domain | Backend Lead | 5h | T1 | done | COMMIT |
 | T5 | [Map the three statistics entities](./t05-map-the-three-statistics-entities.md) | infra | Backend Lead | 4h | T2 | done | COMMIT |
 | T6 | [Normalize bounded FACEIT history pages](./t06-normalize-bounded-faceit-history-pages.md) | infra | Backend Lead | 8h | T1 | todo | — |
 | T7 | [Freeze lineups and reconcile channel links](./t07-freeze-lineups-and-reconcile-channel-links.md) | infra | Backend Lead | 8h | T4, T5 | todo | — |

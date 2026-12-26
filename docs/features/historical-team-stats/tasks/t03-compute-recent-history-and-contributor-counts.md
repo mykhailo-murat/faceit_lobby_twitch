@@ -9,8 +9,8 @@ files_hint: ["backend/app/statistics/recent.py","backend/tests/test_stats_recent
 owner: "Backend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T3 — Compute recent history and contributor counts
