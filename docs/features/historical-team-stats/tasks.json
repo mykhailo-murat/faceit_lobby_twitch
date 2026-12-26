@@ -259,7 +259,7 @@
         "extension/src/viewer/statsApi.test.ts"
       ],
       "file": "docs/features/historical-team-stats/tasks/t12-decode-publication-and-selected-team-responses.md",
-      "status": "in_progress"
+      "status": "done"
     },
     {
       "id": "T13",
@@ -282,7 +282,7 @@
         "extension/src/viewer/useStatsController.test.tsx"
       ],
       "file": "docs/features/historical-team-stats/tasks/t13-manage-publication-polling-and-selection-races.md",
-      "status": "in_progress"
+      "status": "done"
     },
     {
       "id": "T14",
@@ -310,7 +310,7 @@
         "extension/src/viewer/TeamRosterList.module.css"
       ],
       "file": "docs/features/historical-team-stats/tasks/t14-render-the-shared-historical-player-card.md",
-      "status": "in_progress"
+      "status": "done"
     },
     {
       "id": "T15",
@@ -341,7 +341,7 @@
         "extension/src/viewer/RosterStatus.tsx"
       ],
       "file": "docs/features/historical-team-stats/tasks/t15-integrate-desktop-edge-panels.md",
-      "status": "in_progress"
+      "status": "done"
     },
     {
       "id": "T16",
@@ -372,7 +372,7 @@
         "extension/src/viewer/RosterStatus.tsx"
       ],
       "file": "docs/features/historical-team-stats/tasks/t16-integrate-mobile-team-navigation.md",
-      "status": "in_progress"
+      "status": "done"
     },
     {
       "id": "T17",
@@ -430,7 +430,7 @@
         "extension/tests/historical-stats.spec.ts"
       ],
       "file": "docs/features/historical-team-stats/tasks/t18-measure-both-viewer-journeys-and-visual-fidelity.md",
-      "status": "in_progress"
+      "status": "done"
     }
   ]
 }

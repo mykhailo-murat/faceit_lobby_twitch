@@ -4,7 +4,7 @@ title: "Render the shared historical player card"
 layer: "ui"
 deps: ["T12"]
 blocks: ["T15","T16"]
-acs: ["AC-01","AC-03","AC-07","AC-08","AC-11"]
+acs: ["AC-01","AC-02","AC-03","AC-06b","AC-07","AC-08","AC-11"]
 files_hint: ["extension/src/viewer/PlayerStatsCard.tsx","extension/src/viewer/PlayerStatsCard.module.css","extension/src/viewer/TeamRosterList.tsx","extension/src/viewer/PlayerStatsCard.test.tsx","docs/design-system.md","extension/src/viewer/TeamRosterList.module.css"]
 owner: "Frontend Lead"
 estimate: "8h"
@@ -114,11 +114,23 @@ Use Cache-Control no-store and the top-level code and message envelope. Handle 4
 >
 > â€” `spec.md Â§5, AC-01, verbatim` Â· [Full text](../spec.md)
 
+### AC-02 â€” Historical window invariant
+
+> Given 31 distinct completed CS2 matches, a duplicate record and one ongoing match, the seven recent metrics use only the newest 30 completed matches. The ongoing match and the oldest completed match contribute nothing to those metrics. A duplicated match counts only once. All players share the current match start as the reference time. Reopening the panel, switching teams or a subsequent roster change does not advance the reference time or refresh completed statistics.
+>
+> — `spec.md §5, AC-02, verbatim` · [Full text](../spec.md)
+
 ### AC-03 â€” Linked player
 
 > When the selected team includes the linked player, only that card carries the linked-player highlight. A matching nickname alone does not qualify a player for this highlight.
 >
 > â€” `spec.md Â§5, AC-03, verbatim` Â· [Full text](../spec.md)
+
+### AC-06b â€” Frozen lineup
+
+> Freeze the original ten identities and team order at the first complete gameplay confirmation. Departures, returns and substitutions within that match leave the snapshot unchanged. Prepare history in advance when a candidate roster is known. Reconcile it with the confirmed lineup and match start before publishing. If collection fails permanently for a field, publish â€” for it alongside verified values.
+>
+> — `spec.md §5, AC-06b, verbatim` · [Full text](../spec.md)
 
 ### AC-07 â€” Short history
 

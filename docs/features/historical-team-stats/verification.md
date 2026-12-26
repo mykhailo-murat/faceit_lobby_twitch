@@ -38,3 +38,12 @@ Run `node extension/tests/desktop-geometry.mjs` with a local Chromium browser. S
 Timings cover DOM updates in a single headless browser with local fixture responses. The test uses button activation for the concurrent run and separately exercises desktop hover. The screenshot comparison against the [FACEIT card](../../design-concepts/faceit-room-player-card.png) verified the profile header, map grid, separate lower-left Matches counter, metric order and linked marker. Mobile wraps the grid and strip. The Windows browser rendered country emoji as two-letter codes. Synthetic Rating and Swing values exercise formatting only.
 
 Hosted Twitch and end-to-end collection for a live match remain unverified. Docker was unavailable. Local checks used SQLite, the HTTP test client, Vitest and Chromium.
+
+
+## Review follow-up
+
+The scheduler acceptance test uses the production history adapter and a controlled HTTP transport with an injected admission clock. It verifies 42 matches across two maps, the latest 30 for the summary, a broken page after 12 records, cancellation and replacement. The two viewer tests exercise independent selections, the displayed samples, delayed responses across match and channel changes and access expiry. The browser harness checks visible text bounds on all five cards at each desktop width.
+
+An unidentified map leaves exact totals unknown. Verified rating samples remain available with their contributing counts. A missing map never establishes zero activity. Confirmation starts a new history traversal even when the candidate cutoff matches the gameplay start.
+
+The follow-up Chromium run measured p95 opening at 132.1 ms, closure at 28.5 ms and clearing after confirmation at 2,386.8 ms across ten local viewer frames. The backend suite passed 267 tests with seven skipped. The extension passed 96 tests with three skipped. Ruff, ESLint, TypeScript and Python compilation passed. Docker Engine was unavailable.

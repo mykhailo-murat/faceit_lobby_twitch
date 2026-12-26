@@ -85,8 +85,7 @@ export function createStatsApi(origin: string, fetcher: typeof fetch = fetch) {
       '/historical-team-stats' + suffix, { headers: { Authorization: 'Bearer ' + auth.token },
         cache: 'no-store', redirect: 'error', signal })
     if (response.redirected) throw new RosterApiError('read_failed')
-    const value: unknown = await response.json()
-    if (response.status === 200) return value
+    if (response.status === 200) return response.json()
     if (response.status === 401) throw new RosterApiError('invalid_token')
     if (response.status === 403) throw new RosterApiError('access_denied')
     if (response.status === 503) throw new RosterApiError('authorization_unavailable')

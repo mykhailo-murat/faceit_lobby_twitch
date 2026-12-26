@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { decodePublication, decodeTeam } from './statsApi'
+import { createStatsApi, decodePublication, decodeTeam } from './statsApi'
 
 export const published = {
   state: 'published' as const, generation: 1, faceit_match_id: 'match', link_token: 'link',
@@ -29,3 +29,12 @@ it('checks the selected team, membership and samples', () => {
     ...card.metrics, wins: { count: 31, value: 90 },
   } }, ...team.players.slice(1)] }, published, 1)).toBeNull()
 })
+
+
+it.each([[401, 'invalid_token'], [403, 'access_denied'], [503, 'authorization_unavailable']])(
+  'handles empty access response %i before decoding the body', async (status, code) => {
+    const api = createStatsApi('https://example.org', async () => new Response(null, { status }))
+    const auth = { channelId: 'a', token: 'fixture', role: 'viewer' }
+    await expect(api.publication(auth, new AbortController().signal)).rejects.toMatchObject({ code })
+  },
+)

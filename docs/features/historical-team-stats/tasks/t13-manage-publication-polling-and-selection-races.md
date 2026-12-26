@@ -4,7 +4,7 @@ title: "Manage publication polling and selection races"
 layer: "ui"
 deps: ["T12"]
 blocks: ["T15","T16"]
-acs: ["AC-05","AC-06","AC-09","AC-10"]
+acs: ["AC-05","AC-06","AC-06b","AC-09","AC-10"]
 files_hint: ["extension/src/viewer/useRosterController.ts","extension/src/viewer/useStatsController.ts","extension/src/viewer/useStatsController.test.tsx"]
 owner: "Frontend Lead"
 estimate: "7h"
@@ -146,6 +146,12 @@ Use Cache-Control no-store and the top-level code and message envelope. Handle 4
 > After a confirmed match ends or is cancelled, all authorized viewers, including new arrivals, can still open either team from the last published snapshot. A room announcement alone does not replace it. When FACEIT confirms a new ongoing match with a complete roster, close the old panel, clear the selection and discard late data. Show loading until both new teams are ready, then offer both for a fresh selection. A link change clears the previous profile immediately.
 >
 > — `spec.md §5, AC-06, verbatim` · [Full text](../spec.md)
+
+### AC-06b — Frozen lineup
+
+> Freeze the original ten identities and team order at the first complete gameplay confirmation. Departures, returns and substitutions within that match leave the snapshot unchanged. Prepare history in advance when a candidate roster is known. Reconcile it with the confirmed lineup and match start before publishing. If collection fails permanently for a field, publish — for it alongside verified values.
+>
+> � `spec.md �5, AC-06b, verbatim` � [Full text](../spec.md)
 
 ### AC-09 — Switching teams
 

@@ -47,7 +47,7 @@ const teams = roster.roster.teams.map(team => ({ ...context, team_position: team
     metrics: Object.fromEntries(['wins', 'rating', 'swing', 'kills', 'deaths', 'assists', 'kd', 'kr', 'adr']
       .map(name => [name, { ...sample, value: ({ wins: 70, kills: 23, deaths: 14, assists: 4, swing: 6.51, adr: 111.7 })[name] ?? 1.66 }])) })),
 }))
-const auth = 'fixture.' + Buffer.from(JSON.stringify({ role: 'viewer', channel_id: 'geometry' })).toString('base64url') + '.signature'
+const auth = 'fixture.' + Buffer.from(JSON.stringify({ role: 'viewer', channel_id: 'geometry', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url') + '.signature'
 const helper = `<script>
 window.Twitch = { ext: { onAuthorized(callback) {
   queueMicrotask(() => callback({ channelId: 'geometry', token: ${JSON.stringify(auth)} }))
@@ -171,10 +171,17 @@ try {
     const panel = await panelRect(1)
     assert.ok(Math.abs(panel.width - width * 0.4) <= 2,
       'Panel outer width ' + panel.width + ' exceeds the approximately 40% target at ' + width)
-    if (width === 1280) {
-      await until(() => evaluate('document.querySelectorAll("article").length === 5'), 'Desktop cards unavailable')
-      await capture('desktop')
-    }
+    await until(() => evaluate('document.querySelectorAll("article").length === 5'), 'Desktop cards unavailable')
+    const clipped = await evaluate(`Array.from(document.querySelectorAll('article strong, article small, article b'))
+      .filter(node => {
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        const text = range.getBoundingClientRect()
+        const card = node.closest('article').getBoundingClientRect()
+        return text.right > card.right + 1 || text.left < card.left - 1
+      }).map(node => node.textContent)`)
+    assert.deepEqual(clipped, [], 'Clipped card values at ' + width)
+    if (width === 1280) await capture('desktop')
     const opposite = await rect(2)
     assert.ok(opposite.right <= width && opposite.left >= 0, 'Opposite control must stay visible')
     console.log('Viewport', width, 'panel width', panel.width)

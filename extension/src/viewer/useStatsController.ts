@@ -19,11 +19,12 @@ function identity(pub: Publication | null) {
 export function useStatsController(api: StatsApi, host: ViewerHostContext) {
   const [view, show] = useState(initial)
   const action = useRef<(position: Position | null) => void>(() => {})
-  const auth = host.authorization
+  const { channelId, role, token, expiresAt } = host.authorization ?? {}
   useLayoutEffect(() => {
     let current = { ...initial }
     let active = true
     let timer: ReturnType<typeof setTimeout>
+    let expiry: ReturnType<typeof setTimeout>
     let polling: AbortController | undefined
     let selection: AbortController | undefined
     let retryAt = 0
@@ -38,8 +39,26 @@ export function useStatsController(api: StatsApi, host: ViewerHostContext) {
       update({ ...initial, publication: pub, error, revision: current.revision + 1 })
     }
     reset(null)
-    if (!host.visible || !auth) return
-    const context = auth
+    if (!host.visible || !channelId || !role || !token) return
+    const context = { channelId, role, token, expiresAt }
+    function stop() {
+      active = false
+      clearTimeout(timer)
+      clearTimeout(expiry)
+      polling?.abort()
+      selection?.abort()
+      action.current = () => {}
+    }
+    function checkExpiry() {
+      if (!active || expiresAt === undefined) return
+      const remaining = expiresAt - Date.now()
+      if (remaining > 0) {
+        expiry = setTimeout(checkExpiry, Math.min(remaining, 2_147_483_647))
+        return
+      }
+      stop()
+      reset(null, 'invalid_token')
+    }
     function failure(error: unknown) {
       if (error instanceof RosterApiError) {
         if (['access_denied', 'invalid_token', 'authorization_unavailable'].includes(error.code)) {
@@ -67,7 +86,7 @@ export function useStatsController(api: StatsApi, host: ViewerHostContext) {
       }
     }
     action.current = position => {
-      if (current.selected === position) return
+      if (!active || current.selected === position) return
       selection?.abort()
       selection = undefined
       const pub = current.publication
@@ -99,15 +118,10 @@ export function useStatsController(api: StatsApi, host: ViewerHostContext) {
         if (active) timer = setTimeout(poll, Math.max(0, start + 3000 - Date.now(), retryAt - Date.now()))
       }
     }
-    void poll()
-    return () => {
-      active = false
-      clearTimeout(timer)
-      polling?.abort()
-      selection?.abort()
-      action.current = () => {}
-    }
-  }, [api, host.visible, auth])
+    checkExpiry()
+    if (active) void poll()
+    return stop
+  }, [api, host.visible, channelId, role, token, expiresAt])
   return { ...view, select: (position: Position | null) => action.current(position) }
 }
 
