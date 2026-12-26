@@ -4,6 +4,7 @@ from sqlalchemy import create_engine, pool
 from app.channels import models  # noqa: F401 -- register channel tables
 from app.db import Base, enable_sqlite_foreign_keys, get_database_url
 from app.matches import models as match_models  # noqa: F401 -- register match tables
+from app.statistics import models as stats_models  # noqa: F401
 
 database_url = context.config.attributes.get("database_url", get_database_url())
 

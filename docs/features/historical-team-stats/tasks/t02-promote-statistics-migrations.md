@@ -9,8 +9,8 @@ files_hint: ["docs/features/historical-team-stats/migrations/01_create_match_sta
 owner: "Backend Lead"
 estimate: "4h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T2 — Promote statistics migrations

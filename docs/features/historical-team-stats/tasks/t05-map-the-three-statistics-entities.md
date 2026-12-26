@@ -9,8 +9,8 @@ files_hint: ["backend/app/statistics/models.py","backend/app/matches/models.py",
 owner: "Backend Lead"
 estimate: "4h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T5 — Map the three statistics entities
