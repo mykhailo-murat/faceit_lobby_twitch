@@ -9,8 +9,8 @@ files_hint: ["extension/src/viewer/statsApi.ts","extension/src/viewer/statsApi.t
 owner: "Frontend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T12 — Decode publication and selected-team responses

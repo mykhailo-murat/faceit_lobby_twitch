@@ -194,7 +194,7 @@
         "backend/tests/test_stats_worker.py"
       ],
       "file": "docs/features/historical-team-stats/tasks/t09-collect-player-history-with-bounded-retries.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T10",
@@ -216,7 +216,7 @@
         "backend/app/matches/verification_policy.py"
       ],
       "file": "docs/features/historical-team-stats/tasks/t10-integrate-statistics-with-the-ebs-scheduler.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T11",
@@ -241,7 +241,7 @@
         "backend/app/matches/errors.py"
       ],
       "file": "docs/features/historical-team-stats/tasks/t11-expose-authorized-publication-and-team-reads.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T12",
@@ -259,7 +259,7 @@
         "extension/src/viewer/statsApi.test.ts"
       ],
       "file": "docs/features/historical-team-stats/tasks/t12-decode-publication-and-selected-team-responses.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T13",
