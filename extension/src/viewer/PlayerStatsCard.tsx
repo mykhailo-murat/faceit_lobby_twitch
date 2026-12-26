@@ -27,7 +27,7 @@ export function PlayerStatsCard({ player, linked }: { player: PlayerCard; linked
     <div className={styles.profile}>
       {player.avatar_url?.startsWith('https://') ? <img src={player.avatar_url} alt="" referrerPolicy="no-referrer" />
         : <span className={styles.avatar}>—</span>}
-      <span aria-label={player.country ?? 'Country unavailable'}>{flag(player.country)}</span>
+      <span aria-label={player.country ?? 'Country unavailable'} role="img">{flag(player.country)}</span>
       <strong>{player.nickname}</strong>
       {linked && <span className={styles.marker}>Linked player</span>}
       <span>Elo {player.elo ?? '—'}</span><span>Level {player.skill_level ?? '—'}</span>

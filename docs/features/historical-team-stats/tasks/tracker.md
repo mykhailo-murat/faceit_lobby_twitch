@@ -18,9 +18,9 @@ The implement stage updates Status and Step after each task. A blocked row recor
 | T12 | [Decode publication and selected-team responses](./t12-decode-publication-and-selected-team-responses.md) | ui | Frontend Lead | 6h | — | done | COMMIT |
 | T13 | [Manage publication polling and selection races](./t13-manage-publication-polling-and-selection-races.md) | ui | Frontend Lead | 7h | T12 | done | COMMIT |
 | T14 | [Render the shared historical player card](./t14-render-the-shared-historical-player-card.md) | ui | Frontend Lead | 8h | T12 | done | COMMIT |
-| T15 | [Integrate desktop edge panels](./t15-integrate-desktop-edge-panels.md) | ui | Frontend Lead | 6h | T13, T14 | todo | — |
-| T16 | [Integrate mobile team navigation](./t16-integrate-mobile-team-navigation.md) | ui | Frontend Lead | 5h | T13, T14 | todo | — |
-| T17 | [Verify the integrated statistics lifecycle](./t17-verify-the-integrated-statistics-lifecycle.md) | tests | Backend Lead | 8h | T11 | todo | — |
-| T18 | [Measure both viewer journeys and visual fidelity](./t18-measure-both-viewer-journeys-and-visual-fidelity.md) | tests | QA Lead | 8h | T15, T16, T17 | todo | — |
+| T15 | [Integrate desktop edge panels](./t15-integrate-desktop-edge-panels.md) | ui | Frontend Lead | 6h | T13, T14 | done | COMMIT |
+| T16 | [Integrate mobile team navigation](./t16-integrate-mobile-team-navigation.md) | ui | Frontend Lead | 5h | T13, T14 | done | COMMIT |
+| T17 | [Verify the integrated statistics lifecycle](./t17-verify-the-integrated-statistics-lifecycle.md) | tests | Backend Lead | 8h | T11 | in_progress | RED |
+| T18 | [Measure both viewer journeys and visual fidelity](./t18-measure-both-viewer-journeys-and-visual-fidelity.md) | tests | QA Lead | 8h | T15, T16, T17 | in_progress | RED |
 
 **Total:** 18 tasks, 115 hours.

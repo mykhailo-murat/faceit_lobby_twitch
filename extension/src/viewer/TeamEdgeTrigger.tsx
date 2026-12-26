@@ -3,7 +3,7 @@ import { teamName } from './TeamRosterList'
 import styles from './DesktopRosterOverlay.module.css'
 
 export function TeamEdgeTrigger({ team, expanded, panelId, onOpen }: {
-  team: RosterTeam; expanded: boolean; panelId: string; onOpen: () => void
+  team: Pick<RosterTeam, 'team_position' | 'team_name'>; expanded: boolean; panelId: string; onOpen: () => void
 }) {
   return <button type="button" className={styles.trigger}
     aria-label={'Show ' + teamName(team) + ' roster'}

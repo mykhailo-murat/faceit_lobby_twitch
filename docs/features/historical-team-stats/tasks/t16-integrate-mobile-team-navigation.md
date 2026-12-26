@@ -9,8 +9,8 @@ files_hint: ["extension/src/viewer/MobileRosterView.tsx","extension/src/viewer/M
 owner: "Frontend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T16 — Integrate mobile team navigation

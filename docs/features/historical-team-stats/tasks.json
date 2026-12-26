@@ -333,7 +333,7 @@
         "extension/src/viewer/RosterStatus.tsx"
       ],
       "file": "docs/features/historical-team-stats/tasks/t15-integrate-desktop-edge-panels.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T16",
@@ -359,7 +359,7 @@
         "extension/src/viewer/RosterStatus.tsx"
       ],
       "file": "docs/features/historical-team-stats/tasks/t16-integrate-mobile-team-navigation.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T17",
@@ -385,7 +385,7 @@
         "backend/tests/test_stats_performance.py"
       ],
       "file": "docs/features/historical-team-stats/tasks/t17-verify-the-integrated-statistics-lifecycle.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T18",
@@ -412,7 +412,7 @@
         "extension/tests/historical-stats.spec.ts"
       ],
       "file": "docs/features/historical-team-stats/tasks/t18-measure-both-viewer-journeys-and-visual-fidelity.md",
-      "status": "todo"
+      "status": "{status}"
     }
   ]
 }

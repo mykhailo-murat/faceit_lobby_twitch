@@ -232,4 +232,4 @@ Display notices inline in the open mobile extension or in the desktop top-center
 
 | Component | Why no existing primitive fits | Registered in design-system |
 |---|---|---|
-| NEW: PlayerStatsCard | TeamRosterList provides ordered names and the linked marker. Profile details, recent outcomes, map rows and per-metric counts need a shared card inside each list item. | pending |
+| NEW: PlayerStatsCard | TeamRosterList provides ordered names and the linked marker. Profile details, recent outcomes, map rows and per-metric counts need a shared card inside each list item. | done |

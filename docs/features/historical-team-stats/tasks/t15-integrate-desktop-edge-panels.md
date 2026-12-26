@@ -9,8 +9,8 @@ files_hint: ["extension/src/viewer/DesktopRosterOverlay.tsx","extension/src/view
 owner: "Frontend Lead"
 estimate: "6h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T15 — Integrate desktop edge panels
