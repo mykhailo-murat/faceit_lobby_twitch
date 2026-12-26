@@ -9,8 +9,8 @@ files_hint: ["backend/app/statistics/routes.py","backend/app/statistics/schemas.
 owner: "Backend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T11 — Expose authorized publication and team reads

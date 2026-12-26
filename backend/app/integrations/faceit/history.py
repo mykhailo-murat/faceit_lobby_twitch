@@ -83,7 +83,10 @@ class FaceitHistory:
             if data.get("player_id") != player:
                 raise ValueError("Profile mismatch")
             game = data.get("games", {}).get("cs2", {})
-            state["profile"] = {"avatar_url": data.get("avatar") or None, "country": data.get("country") or None,
+            avatar = data.get("avatar")
+            country = data.get("country")
+            state["profile"] = {"avatar_url": avatar if isinstance(avatar, str) and avatar.startswith("https://") else None,
+                                "country": country if isinstance(country, str) and country.strip() else None,
                                 "elo": count(game.get("faceit_elo")), "skill_level": count(game.get("skill_level"))}
             state["stage"] = "cs2"
         elif stage in ("cs2", "csgo"):

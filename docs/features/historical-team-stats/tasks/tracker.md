@@ -12,9 +12,9 @@ The implement stage updates Status and Step after each task. A blocked row recor
 | T6 | [Normalize bounded FACEIT history pages](./t06-normalize-bounded-faceit-history-pages.md) | infra | Backend Lead | 8h | T1 | done | COMMIT |
 | T7 | [Freeze lineups and reconcile channel links](./t07-freeze-lineups-and-reconcile-channel-links.md) | infra | Backend Lead | 8h | T4, T5 | done | COMMIT |
 | T8 | [Persist claims and publish both teams atomically](./t08-persist-claims-and-publish-both-teams-atomically.md) | infra | Backend Lead | 7h | T5 | done | COMMIT |
-| T9 | [Collect player history with bounded retries](./t09-collect-player-history-with-bounded-retries.md) | app | Backend Lead | 8h | T3, T4, T6, T7, T8 | in_progress | GREEN |
-| T10 | [Integrate statistics with the EBS scheduler](./t10-integrate-statistics-with-the-ebs-scheduler.md) | wiring | Backend Lead | 5h | T9 | in_progress | GREEN |
-| T11 | [Expose authorized publication and team reads](./t11-expose-authorized-publication-and-team-reads.md) | ports | Backend Lead | 8h | T10 | in_progress | GREEN |
+| T9 | [Collect player history with bounded retries](./t09-collect-player-history-with-bounded-retries.md) | app | Backend Lead | 8h | T3, T4, T6, T7, T8 | done | COMMIT |
+| T10 | [Integrate statistics with the EBS scheduler](./t10-integrate-statistics-with-the-ebs-scheduler.md) | wiring | Backend Lead | 5h | T9 | done | COMMIT |
+| T11 | [Expose authorized publication and team reads](./t11-expose-authorized-publication-and-team-reads.md) | ports | Backend Lead | 8h | T10 | done | COMMIT |
 | T12 | [Decode publication and selected-team responses](./t12-decode-publication-and-selected-team-responses.md) | ui | Frontend Lead | 6h | — | done | COMMIT |
 | T13 | [Manage publication polling and selection races](./t13-manage-publication-polling-and-selection-races.md) | ui | Frontend Lead | 7h | T12 | todo | — |
 | T14 | [Render the shared historical player card](./t14-render-the-shared-historical-player-card.md) | ui | Frontend Lead | 8h | T12 | todo | — |

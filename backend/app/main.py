@@ -35,6 +35,8 @@ from app.matches.scheduler import MatchScheduler, utc_clock_ms
 from app.matches.schemas import publish_match_contract
 from app.matches.settings import MatchSettings
 from app.matches.verification_policy import ProviderAdmission
+from app.statistics.routes import publish_stats_contract
+from app.statistics.routes import router as stats_router
 
 
 def create_app(database_url: str | URL | None = None, *,
@@ -65,7 +67,10 @@ def create_app(database_url: str | URL | None = None, *,
         try:
             enable_sqlite_foreign_keys(engine)
             configure_sqlite_journal(engine)
-            app.state.session_factory = sessionmaker(engine)
+            app.state.stats_available = await asyncio.to_thread(
+                lambda: inspect(engine).has_table("channel_stats_publications"))
+            app.state.stats_quota = RollingQuota(300)
+            app.state.session_factory = sessionmaker(engine, info={"statistics": app.state.stats_available})
             try:
                 authorization = TwitchAuthorization(settings.twitch_secret)
             except ValueError:
@@ -135,8 +140,10 @@ def create_app(database_url: str | URL | None = None, *,
     register_channel_errors(app)
     app.include_router(channels_router)
     app.include_router(matches_router)
+    app.include_router(stats_router)
     publish_channel_contract(app)
     publish_match_contract(app)
+    publish_stats_contract(app)
 
     @app.get("/health")
     def health() -> dict[str, str]:

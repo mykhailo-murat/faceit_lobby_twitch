@@ -9,8 +9,8 @@ files_hint: ["backend/app/statistics/worker.py","backend/tests/test_stats_worker
 owner: "Backend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T9 — Collect player history with bounded retries

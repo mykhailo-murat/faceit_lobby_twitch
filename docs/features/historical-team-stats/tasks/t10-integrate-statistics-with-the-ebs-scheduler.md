@@ -9,8 +9,8 @@ files_hint: ["backend/app/main.py","backend/app/matches/scheduler.py","backend/t
 owner: "Backend Lead"
 estimate: "5h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T10 — Integrate statistics with the EBS scheduler
