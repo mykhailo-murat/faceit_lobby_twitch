@@ -34,6 +34,7 @@ from app.matches.verification_policy import (
     next_verification,
 )
 from app.matches.work_repository import WorkClaim, WorkRepository
+from app.statistics.lineup import freeze, stage
 
 PendingVerification = tuple[WorkClaim, MatchDetails, int]
 
@@ -60,6 +61,8 @@ def _replace_roster(session: Session, match: Match, outcome: MatchDetails, now_m
             ))
     displaced = apply_precedence(session, match_id, outcome)
 
+    if session.info.get("statistics"):
+        freeze(session, match_id, outcome, now_ms)
     match.lifecycle_state = "ongoing"
     match.gameplay_started_at = max(match.gameplay_started_at or 0, started_at)
     match.roster_valid = 1
@@ -159,6 +162,10 @@ class VerificationRepository:
                     session.execute(insert(MatchCandidatePlayer).values(
                         faceit_match_id=claim.match_id, faceit_player_id=player_id,
                     ).on_conflict_do_nothing())
+
+            if session.info.get("statistics") and not previously_active and outcome.kind == "preparing":
+                if outcome.participant_ids and outcome.membership_complete:
+                    stage(session, claim.match_id, outcome.participant_ids, now_ms)
 
             decision = next_verification(
                 outcome.kind, now_ms=now_ms,

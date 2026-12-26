@@ -9,8 +9,8 @@ files_hint: ["backend/app/statistics/work.py","backend/tests/test_stats_work.py"
 owner: "Backend Lead"
 estimate: "7h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T8 — Persist claims and publish both teams atomically

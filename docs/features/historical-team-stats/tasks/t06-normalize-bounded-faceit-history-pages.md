@@ -9,8 +9,8 @@ files_hint: ["backend/app/statistics/history.py","backend/app/integrations/facei
 owner: "Backend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T6 — Normalize bounded FACEIT history pages

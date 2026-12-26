@@ -9,8 +9,8 @@ files_hint: ["backend/app/statistics/lineup.py","backend/app/matches/verificatio
 owner: "Backend Lead"
 estimate: "8h"
 context_budget: "M"
-status: "todo"
-step: ""
+status: "done"
+step: "COMMIT"
 ---
 
 # T7 — Freeze lineups and reconcile channel links

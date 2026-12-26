@@ -9,9 +9,9 @@ The implement stage updates Status and Step after each task. A blocked row recor
 | T3 | [Compute recent history and contributor counts](./t03-compute-recent-history-and-contributor-counts.md) | domain | Backend Lead | 6h | — | done | COMMIT |
 | T4 | [Aggregate map activity and lifetime totals](./t04-aggregate-map-activity-and-lifetime-totals.md) | domain | Backend Lead | 5h | T1 | done | COMMIT |
 | T5 | [Map the three statistics entities](./t05-map-the-three-statistics-entities.md) | infra | Backend Lead | 4h | T2 | done | COMMIT |
-| T6 | [Normalize bounded FACEIT history pages](./t06-normalize-bounded-faceit-history-pages.md) | infra | Backend Lead | 8h | T1 | todo | — |
-| T7 | [Freeze lineups and reconcile channel links](./t07-freeze-lineups-and-reconcile-channel-links.md) | infra | Backend Lead | 8h | T4, T5 | todo | — |
-| T8 | [Persist claims and publish both teams atomically](./t08-persist-claims-and-publish-both-teams-atomically.md) | infra | Backend Lead | 7h | T5 | todo | — |
+| T6 | [Normalize bounded FACEIT history pages](./t06-normalize-bounded-faceit-history-pages.md) | infra | Backend Lead | 8h | T1 | done | COMMIT |
+| T7 | [Freeze lineups and reconcile channel links](./t07-freeze-lineups-and-reconcile-channel-links.md) | infra | Backend Lead | 8h | T4, T5 | done | COMMIT |
+| T8 | [Persist claims and publish both teams atomically](./t08-persist-claims-and-publish-both-teams-atomically.md) | infra | Backend Lead | 7h | T5 | done | COMMIT |
 | T9 | [Collect player history with bounded retries](./t09-collect-player-history-with-bounded-retries.md) | app | Backend Lead | 8h | T3, T4, T6, T7, T8 | todo | — |
 | T10 | [Integrate statistics with the EBS scheduler](./t10-integrate-statistics-with-the-ebs-scheduler.md) | wiring | Backend Lead | 5h | T9 | todo | — |
 | T11 | [Expose authorized publication and team reads](./t11-expose-authorized-publication-and-team-reads.md) | ports | Backend Lead | 8h | T10 | todo | — |

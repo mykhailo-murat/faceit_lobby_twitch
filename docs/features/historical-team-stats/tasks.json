@@ -123,7 +123,7 @@
         "backend/tests/test_stats_history.py"
       ],
       "file": "docs/features/historical-team-stats/tasks/t06-normalize-bounded-faceit-history-pages.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T7",
@@ -148,7 +148,7 @@
         "backend/app/channels/service.py"
       ],
       "file": "docs/features/historical-team-stats/tasks/t07-freeze-lineups-and-reconcile-channel-links.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T8",
@@ -168,7 +168,7 @@
         "backend/tests/test_stats_work.py"
       ],
       "file": "docs/features/historical-team-stats/tasks/t08-persist-claims-and-publish-both-teams-atomically.md",
-      "status": "todo"
+      "status": "{status}"
     },
     {
       "id": "T9",
