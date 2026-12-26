@@ -1,0 +1,130 @@
+name: CI and VPS deployment
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, 'codex/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+        with:
+          version: '0.10.10'
+      - name: Install locked dependencies
+        run: uv sync --locked --project backend
+      - name: Lint and test
+        run: |
+          backend/.venv/bin/ruff check backend
+          backend/.venv/bin/python -m pytest -q backend/tests
+
+  extension:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@94527f2e458b27549849d47d273a16bec83a01e9 # v7
+        with:
+          version: '0.10.10'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - name: Install dependencies
+        run: |
+          uv sync --locked --project backend
+          npm --prefix extension ci
+      - name: Lint and test
+        run: |
+          npm --prefix extension run lint
+          npm --prefix extension test -- --maxWorkers=2
+      - name: Build Twitch assets
+        env:
+          VITE_EBS_ORIGIN: ${{ vars.VITE_EBS_ORIGIN || 'http://127.0.0.1:8000' }}
+        run: |
+          npm --prefix extension run build
+          test -f extension/dist/viewer.html
+          test -f extension/dist/mobile.html
+          test -f extension/dist/config.html
+      - name: Package Twitch upload
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.VITE_EBS_ORIGIN != ''
+        env:
+          VITE_EBS_ORIGIN: ${{ vars.VITE_EBS_ORIGIN }}
+        run: |
+          node -e 'const u = new URL(process.env.VITE_EBS_ORIGIN); if (u.protocol !== "https:" || u.origin !== process.env.VITE_EBS_ORIGIN) throw Error("Expected a public HTTPS origin without a path")'
+          cd extension/dist
+          zip -qr "$RUNNER_TEMP/faceit-lobby-$GITHUB_SHA.zip" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.VITE_EBS_ORIGIN != ''
+        with:
+          path: ${{ runner.temp }}/faceit-lobby-${{ github.sha }}.zip
+          if-no-files-found: error
+          archive: false
+
+  docker-smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Validate scripts and test a disposable deployment
+        run: |
+          for script in scripts/*.sh; do bash -n "$script"; done
+          bash scripts/ci-smoke.sh
+
+  production:
+    needs: [backend, extension, docker-smoke]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PRODUCTION_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    environment: production
+    permissions: {}
+    concurrency:
+      group: faceit-lobby-production
+      cancel-in-progress: false
+    steps:
+      - name: Deploy the tested commit over SSH
+        shell: bash
+        env:
+          VPS_HOST: ${{ vars.VPS_HOST }}
+          VPS_PORT: ${{ vars.VPS_PORT || '22' }}
+          VPS_USER: ${{ vars.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${VPS_HOST:?}" "${VPS_USER:?}" "${VPS_SSH_KEY:?}" "${VPS_KNOWN_HOSTS:?}"
+          [[ "$VPS_HOST" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]]
+          [[ "$VPS_USER" =~ ^[a-z_][a-z0-9_-]*$ ]]
+          [[ "$VPS_PORT" =~ ^[1-9][0-9]{0,4}$ ]] && (( VPS_PORT <= 65535 ))
+          keys=$(mktemp -d)
+          trap 'rm -rf -- "$keys"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" > "$keys/id"
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > "$keys/known_hosts"
+          unset VPS_SSH_KEY VPS_KNOWN_HOSTS
+          ssh -F /dev/null -T -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$keys/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null -o ConnectTimeout=15 \
+            -o ServerAliveInterval=20 -o ServerAliveCountMax=3 \
+            -i "$keys/id" -p "$VPS_PORT" "$VPS_USER@$VPS_HOST" "deploy $GITHUB_SHA"
