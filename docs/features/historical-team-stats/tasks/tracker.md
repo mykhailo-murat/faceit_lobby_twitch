@@ -15,12 +15,12 @@ The implement stage updates Status and Step after each task. A blocked row recor
 | T9 | [Collect player history with bounded retries](./t09-collect-player-history-with-bounded-retries.md) | app | Backend Lead | 8h | T3, T4, T6, T7, T8 | done | COMMIT |
 | T10 | [Integrate statistics with the EBS scheduler](./t10-integrate-statistics-with-the-ebs-scheduler.md) | wiring | Backend Lead | 5h | T9 | done | COMMIT |
 | T11 | [Expose authorized publication and team reads](./t11-expose-authorized-publication-and-team-reads.md) | ports | Backend Lead | 8h | T10 | done | COMMIT |
-| T12 | [Decode publication and selected-team responses](./t12-decode-publication-and-selected-team-responses.md) | ui | Frontend Lead | 6h | — | done | COMMIT |
-| T13 | [Manage publication polling and selection races](./t13-manage-publication-polling-and-selection-races.md) | ui | Frontend Lead | 7h | T12 | done | COMMIT |
-| T14 | [Render the shared historical player card](./t14-render-the-shared-historical-player-card.md) | ui | Frontend Lead | 8h | T12 | done | COMMIT |
-| T15 | [Integrate desktop edge panels](./t15-integrate-desktop-edge-panels.md) | ui | Frontend Lead | 6h | T13, T14 | done | COMMIT |
-| T16 | [Integrate mobile team navigation](./t16-integrate-mobile-team-navigation.md) | ui | Frontend Lead | 5h | T13, T14 | done | COMMIT |
+| T12 | [Decode publication and selected-team responses](./t12-decode-publication-and-selected-team-responses.md) | ui | Frontend Lead | 6h | — | in_progress | GATE |
+| T13 | [Manage publication polling and selection races](./t13-manage-publication-polling-and-selection-races.md) | ui | Frontend Lead | 7h | T12 | in_progress | GATE |
+| T14 | [Render the shared historical player card](./t14-render-the-shared-historical-player-card.md) | ui | Frontend Lead | 8h | T12 | in_progress | GATE |
+| T15 | [Integrate desktop edge panels](./t15-integrate-desktop-edge-panels.md) | ui | Frontend Lead | 6h | T13, T14 | in_progress | GATE |
+| T16 | [Integrate mobile team navigation](./t16-integrate-mobile-team-navigation.md) | ui | Frontend Lead | 5h | T13, T14 | in_progress | GATE |
 | T17 | [Verify the integrated statistics lifecycle](./t17-verify-the-integrated-statistics-lifecycle.md) | tests | Backend Lead | 8h | T11 | done | COMMIT |
-| T18 | [Measure both viewer journeys and visual fidelity](./t18-measure-both-viewer-journeys-and-visual-fidelity.md) | tests | QA Lead | 8h | T15, T16, T17 | done | COMMIT |
+| T18 | [Measure both viewer journeys and visual fidelity](./t18-measure-both-viewer-journeys-and-visual-fidelity.md) | tests | QA Lead | 8h | T15, T16, T17 | in_progress | GATE |
 
 **Total:** 18 tasks, 115 hours.

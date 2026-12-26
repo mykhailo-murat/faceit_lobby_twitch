@@ -15,3 +15,10 @@ def test_map_window_and_coverage():
     assert maps[1]["matches"] == 0
     assert breakdown(rows, start, POOL, False)[1]["matches"] is None
     assert breakdown(rows + [{"finished_at": start}], start, POOL, True)[1]["matches"] is None
+
+
+def test_unknown_map_keeps_verified_rating_samples():
+    rows = [{"map_id": "de_dust2", "finished_at": 10, "rating": 1.66}, {"finished_at": 9}]
+    dust = breakdown(rows, 10, POOL, True)[0]
+    assert dust["matches"] is None
+    assert dust["rating"] == {"value": 1.66, "count": 1}

@@ -10,19 +10,33 @@ from app.statistics.work import settle
 def resume(job, now):
     state = job.progress
     if not state:
-        return new_progress(job.start or now // 1000)
-    if job.start is not None and state["start"] != job.start:
-        fresh = new_progress(job.start)
-        fresh["profile"] = state["profile"]
-        fresh["lifetime"] = state["lifetime"]
-        if state["stage"] in ("history", "stats", "done"):
-            fresh["stage"] = "history"
-            fresh["rows"] = {key: row for key, row in state["rows"].items()
-                             if row["finished_at"] <= job.start and "map_id" in row}
-        else:
-            fresh["stage"] = state["stage"]
-        return fresh
-    return deepcopy(state)
+        state = new_progress(job.start or now // 1000)
+        state["confirmed"] = job.start is not None
+        return state
+    if job.start is None or (state.get("confirmed") and state["start"] == job.start):
+        return deepcopy(state)
+
+    # Recheck coverage from the first page even when the candidate cutoff matches.
+    fresh = new_progress(job.start)
+    fresh.update(confirmed=True, profile=state["profile"], lifetime=state["lifetime"])
+    if state["stage"] in ("history", "stats", "done"):
+        fresh["stage"] = "history"
+        fresh["cached"] = {key: row for key, row in state["rows"].items()
+                           if row["finished_at"] <= job.start and "map_id" in row}
+    else:
+        fresh["stage"] = state["stage"]
+    return fresh
+
+
+def skip_failed_step(state):
+    state["failed"] = True
+    stage = state["stage"]
+    if stage == "stats":
+        state["pending"].pop(0)
+        if not state["pending"]:
+            state["stage"] = "done"
+    else:
+        state["stage"] = {"profile": "cs2", "cs2": "csgo", "csgo": "history", "history": "done"}[stage]
 
 
 def result(job, state):
@@ -34,7 +48,6 @@ def result(job, state):
 
 async def process(sessions, job, provider, clock):
     state = resume(job, clock())
-    failed = False
     delay = None
     try:
         if job.attempts > 3:
@@ -47,18 +60,14 @@ async def process(sessions, job, provider, clock):
             retry = now + max((5, 30)[job.attempts - 1], delay or 0) * 1000
             settle(sessions, job, now, progress=resume(job, now), retry=retry)
             return delay
-        failed = True
+        skip_failed_step(state)
     except (ValueError, TypeError, KeyError, AttributeError, OverflowError):
-        failed = True
-    if job.start is None:
-        # Candidates retain reusable evidence but cannot become a published snapshot.
-        if failed or state["stage"] == "done":
-            state["stage"] = "history"
-            settle(sessions, job, clock(), progress=state, retry=2**62)
-        else:
-            settle(sessions, job, clock(), progress=state)
-    elif failed or state["stage"] == "done":
-        settle(sessions, job, clock(), outcome=result(job, state), progress=state, failed=failed)
-    else:
+        skip_failed_step(state)
+    if state["stage"] != "done":
         settle(sessions, job, clock(), progress=state)
+    elif job.start is None:
+        # Park completed candidates until confirmation resets their coverage.
+        settle(sessions, job, clock(), progress=state, retry=2**62)
+    else:
+        settle(sessions, job, clock(), outcome=result(job, state), progress=state, failed=state.get("failed", False))
     return delay

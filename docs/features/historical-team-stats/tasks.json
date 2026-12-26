@@ -259,7 +259,7 @@
         "extension/src/viewer/statsApi.test.ts"
       ],
       "file": "docs/features/historical-team-stats/tasks/t12-decode-publication-and-selected-team-responses.md",
-      "status": "done"
+      "status": "in_progress"
     },
     {
       "id": "T13",
@@ -271,6 +271,7 @@
       "acs": [
         "AC-05",
         "AC-06",
+        "AC-06b",
         "AC-09",
         "AC-10"
       ],
@@ -281,7 +282,7 @@
         "extension/src/viewer/useStatsController.test.tsx"
       ],
       "file": "docs/features/historical-team-stats/tasks/t13-manage-publication-polling-and-selection-races.md",
-      "status": "done"
+      "status": "in_progress"
     },
     {
       "id": "T14",
@@ -292,7 +293,9 @@
       ],
       "acs": [
         "AC-01",
+        "AC-02",
         "AC-03",
+        "AC-06b",
         "AC-07",
         "AC-08",
         "AC-11"
@@ -307,7 +310,7 @@
         "extension/src/viewer/TeamRosterList.module.css"
       ],
       "file": "docs/features/historical-team-stats/tasks/t14-render-the-shared-historical-player-card.md",
-      "status": "done"
+      "status": "in_progress"
     },
     {
       "id": "T15",
@@ -319,10 +322,15 @@
       ],
       "acs": [
         "AC-01",
+        "AC-02",
         "AC-05",
         "AC-06",
+        "AC-06b",
+        "AC-07",
+        "AC-08",
         "AC-09",
-        "AC-10"
+        "AC-10",
+        "AC-11"
       ],
       "dod": "Desktop tests cover both edges, pointer transfer, Escape, stale selection, loading and denial. Screenshots verify 38–42% width.",
       "files_hint": [
@@ -333,7 +341,7 @@
         "extension/src/viewer/RosterStatus.tsx"
       ],
       "file": "docs/features/historical-team-stats/tasks/t15-integrate-desktop-edge-panels.md",
-      "status": "done"
+      "status": "in_progress"
     },
     {
       "id": "T16",
@@ -344,12 +352,17 @@
         "T14"
       ],
       "acs": [
+        "AC-02",
         "AC-03",
         "AC-04",
         "AC-05",
         "AC-06",
+        "AC-06b",
+        "AC-07",
+        "AC-08",
         "AC-09",
-        "AC-10"
+        "AC-10",
+        "AC-11"
       ],
       "dod": "Mobile tests reach the fifth card, switch during a pending read, dismiss the list and verify clearing on access loss.",
       "files_hint": [
@@ -359,7 +372,7 @@
         "extension/src/viewer/RosterStatus.tsx"
       ],
       "file": "docs/features/historical-team-stats/tasks/t16-integrate-mobile-team-navigation.md",
-      "status": "done"
+      "status": "in_progress"
     },
     {
       "id": "T17",
@@ -398,12 +411,17 @@
       ],
       "acs": [
         "AC-01",
+        "AC-02",
         "AC-03",
         "AC-04",
         "AC-05",
         "AC-06",
+        "AC-06b",
+        "AC-07",
+        "AC-08",
         "AC-09",
-        "AC-10"
+        "AC-10",
+        "AC-11"
       ],
       "dod": "Browser tests and screenshots verify five cards per interaction, 38–42% desktop width, zero cross-channel exposure and the p95 targets across ten sessions.",
       "files_hint": [
@@ -412,7 +430,7 @@
         "extension/tests/historical-stats.spec.ts"
       ],
       "file": "docs/features/historical-team-stats/tasks/t18-measure-both-viewer-journeys-and-visual-fidelity.md",
-      "status": "done"
+      "status": "in_progress"
     }
   ]
 }

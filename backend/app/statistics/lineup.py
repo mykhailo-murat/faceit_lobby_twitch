@@ -18,6 +18,12 @@ def discard(session: Session, match_id: str):
     session.delete(snapshot)
 
 
+def discard_candidate(session, match_id):
+    snapshot = session.get(Snapshot, match_id)
+    if snapshot and snapshot.gameplay_started_at is None:
+        discard(session, match_id)
+
+
 def stage(session, match_id, players, now):
     snapshot = session.get(Snapshot, match_id)
     if snapshot and snapshot.gameplay_started_at is not None:

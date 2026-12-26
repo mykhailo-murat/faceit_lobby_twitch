@@ -1,6 +1,15 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    HttpUrl,
+    TypeAdapter,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 
 Text = Annotated[str, Field(min_length=1, pattern=r"\S")]
 Count = Annotated[int, Field(ge=0)]
@@ -90,6 +99,15 @@ class Lifetime(Closed):
     csgo: Count | None
 
 
+def avatar_url(value):
+    if isinstance(value, str) and value.startswith("https://"):
+        try:
+            return str(HttpUrl(value))
+        except ValidationError:
+            return None
+    return None
+
+
 class Card(Closed):
     faceit_player_id: Text
     nickname: Text
@@ -101,6 +119,11 @@ class Card(Closed):
     metrics: Metrics
     maps: Annotated[list[MapStats], Field(min_length=1)]
     lifetime: Lifetime
+
+    @field_validator("avatar_url", mode="before")
+    @classmethod
+    def validate_avatar(cls, value):
+        return avatar_url(value)
 
 
 class SelectedTeam(Context):

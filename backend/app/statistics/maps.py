@@ -10,11 +10,13 @@ WINDOW_SECONDS = 30 * 86400
 
 def breakdown(rows, start, pool, complete):
     result = []
-    complete = complete and all(row.get("map_id") for row in rows
-                                if start - WINDOW_SECONDS <= row["finished_at"] <= start)
+    window = [row for row in rows if start - WINDOW_SECONDS <= row["finished_at"] <= start]
+    known_counts = complete and all(row.get("map_id") for row in window)
     for map_id, name in pool:
-        matches = [row for row in rows if row.get("map_id") == map_id
-                   and start - WINDOW_SECONDS <= row["finished_at"] <= start]
-        result.append({"map_id": map_id, "short_name": name, "matches": len(matches) if complete else None,
-                       "rating": average((row.get("rating") for row in matches), complete)})
+        matches = [row for row in window if row.get("map_id") == map_id]
+        ratings = [row.get("rating") for row in matches]
+        # A missing map can change any total, but cannot invalidate verified ratings.
+        known_sample = complete and (known_counts or any(value is not None for value in ratings))
+        result.append({"map_id": map_id, "short_name": name, "matches": len(matches) if known_counts else None,
+                       "rating": average(ratings, known_sample)})
     return result

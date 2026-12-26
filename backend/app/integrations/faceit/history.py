@@ -4,6 +4,7 @@ from urllib.parse import quote
 from app.integrations.faceit.client import FaceitClient, ProviderError
 from app.statistics.history import page_complete
 from app.statistics.maps import WINDOW_SECONDS
+from app.statistics.schemas import avatar_url
 
 
 def number(value):
@@ -74,9 +75,10 @@ class FaceitHistory:
             if type(finished) is not int or finished <= 0 or not isinstance(match_id, str) or not match_id:
                 raise ValueError("Invalid history entry")
             if finished <= state["start"]:
-                cached = state["rows"].get(match_id)
+                cached = state["rows"].get(match_id) or state.get("cached", {}).get(match_id)
                 if not cached or cached["finished_at"] != finished:
-                    state["rows"][match_id] = {"match_id": match_id, "finished_at": finished}
+                    cached = {"match_id": match_id, "finished_at": finished}
+                state["rows"][match_id] = cached
         state["pages"] += 1
         page_complete(state, items)
 
@@ -88,9 +90,8 @@ class FaceitHistory:
             if data.get("player_id") != player:
                 raise ValueError("Profile mismatch")
             game = data.get("games", {}).get("cs2", {})
-            avatar = data.get("avatar")
             country = data.get("country")
-            state["profile"] = {"avatar_url": avatar if isinstance(avatar, str) and avatar.startswith("https://") else None,
+            state["profile"] = {"avatar_url": avatar_url(data.get("avatar")),
                                 "country": country if isinstance(country, str) and country.strip() else None,
                                 "elo": count(game.get("faceit_elo")), "skill_level": count(game.get("skill_level"))}
             state["stage"] = "cs2"
@@ -105,6 +106,7 @@ class FaceitHistory:
         elif stage == "history":
             await self.page(player, state)
             if state["complete"]:
+                state.pop("cached", None)
                 rows = sorted(state["rows"].values(), key=lambda r: (r["finished_at"], r["match_id"]), reverse=True)
                 state["pending"] = [r["match_id"] for i, r in enumerate(rows)
                                     if "map_id" not in r and
