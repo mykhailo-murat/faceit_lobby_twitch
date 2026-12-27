@@ -69,3 +69,11 @@ class Publication(Base):
     faceit_player_id: Mapped[str] = mapped_column(Text)
     link_token: Mapped[str] = mapped_column(Text)
     faceit_match_id: Mapped[str] = mapped_column(Text)
+
+
+class ChannelDemo(Base):
+    __tablename__ = "channel_demos"
+
+    twitch_channel_id: Mapped[str] = mapped_column(Text, primary_key=True)
+    token: Mapped[str] = mapped_column(Text)
+    expires_at_ms: Mapped[int] = mapped_column(Integer)

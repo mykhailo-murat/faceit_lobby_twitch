@@ -4,7 +4,7 @@ import { RosterApiError } from './api'
 
 export type Position = 1 | 2
 type Context = { faceit_match_id: string; link_token: string; generation: number }
-export type Published = Context & { state: 'published'; teams: { team_position: Position; team_name: string | null }[] }
+export type Published = Context & { state: 'published'; demo_expires_at_ms?: number; teams: { team_position: Position; team_name: string | null }[] }
 export type Publication = Published | { state: 'absent' } | (Context & { state: 'loading' })
 export type Metric = { value: number | null; count: number | null }
 export type PlayerCard = {
@@ -36,7 +36,10 @@ function context(x: Record<string, unknown>) {
 export function decodePublication(x: unknown): Publication | null {
   if (exact(x, ['state']) && x.state === 'absent') return { state: 'absent' }
   if (exact(x, [...contextKeys, 'state']) && x.state === 'loading' && context(x)) return x as Publication
-  if (!exact(x, [...contextKeys, 'state', 'teams']) || !context(x) || x.state !== 'published' ||
+  const demo = typeof x === 'object' && x !== null && Object.hasOwn(x, 'demo_expires_at_ms')
+  if (!exact(x, [...contextKeys, 'state', 'teams', ...(demo ? ['demo_expires_at_ms'] : [])]) ||
+    (demo && (!count(x.demo_expires_at_ms) || x.demo_expires_at_ms === 0)) ||
+    !context(x) || x.state !== 'published' ||
     !Array.isArray(x.teams) || x.teams.length !== 2 || !x.teams.every((t, i) =>
       exact(t, ['team_position', 'team_name']) && t.team_position === i + 1 &&
       (t.team_name === null || text(t.team_name)))) return null

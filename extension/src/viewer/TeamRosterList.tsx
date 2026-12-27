@@ -13,7 +13,8 @@ export function StatsRosterList({ view, id }: { view: StatsView; id: string }) {
     ? view.publication.teams.find(item => item.team_position === view.selected) : undefined
   if (!team) return null
   return <section id={id} className={styles.list} aria-label={teamName(team) + ' roster'}>
-    <h2>{teamName(team)}</h2>
+    <h2>{view.publication?.state === 'published' && view.publication.demo_expires_at_ms ? 'Demo · ' : ''}
+      {teamName(team)}</h2>
     {view.error && <StatusNotice error>Statistics temporarily unavailable.</StatusNotice>}
     {view.team ? <ol className={styles.cards}>
       {view.team.players.map(player => <li key={player.faceit_player_id}>

@@ -35,6 +35,16 @@ it('mobile keeps team controls available and dismisses the list', () => {
 })
 
 
+it.each(['desktop', 'mobile'] as const)('labels the demo on %s even outside native highlight', surface => {
+  const host = { authorization: auth, visible: true, highlighted: false, surface }
+  const stats = { ...view, publication: { ...published, demo_expires_at_ms: Date.now() + 1800000 } }
+  render(surface === 'desktop' ? <DesktopRosterOverlay host={host} stats={stats} />
+    : <MobileRosterView host={host} stats={stats} />)
+  expect(screen.getByText('Demo · Sample statistics')).toBeTruthy()
+  expect(screen.getByRole('heading', { name: 'Demo · Alpha' })).toBeTruthy()
+  expect(screen.getAllByRole('article')).toHaveLength(5)
+})
+
 const complete = {
   ...team.players[0], nickname: 'Complete', recent: ['L', 'W', 'L', 'W', 'L'],
   metrics: { ...team.players[0].metrics, kills: { count: 30, value: 14.5 } },

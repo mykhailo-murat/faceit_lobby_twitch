@@ -133,3 +133,27 @@ it('reports a stalled publication and recovers on the next poll', async () => {
     vi.useRealTimers()
   }
 })
+
+
+it('clears demo cards on expiry even while publication polling is delayed', async () => {
+  vi.useFakeTimers()
+  const api = {
+    publication: vi.fn().mockResolvedValue({ ...published, demo_expires_at_ms: Date.now() + 1000 }),
+    team: vi.fn().mockResolvedValue(team),
+  }
+  const host = { visible: true, surface: 'mobile' as const, highlighted: false,
+    authorization: { channelId: 'a', role: 'viewer', token: 'token' } }
+  const view = renderHook(() => useStatsController(api, host))
+  try {
+    await act(async () => {})
+    await act(async () => view.result.current.select(1))
+    expect(view.result.current.team).toEqual(team)
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+    expect(view.result.current.publication).toBeNull()
+    expect(view.result.current.selected).toBeNull()
+    expect(view.result.current.team).toBeNull()
+  } finally {
+    view.unmount()
+    vi.useRealTimers()
+  }
+})

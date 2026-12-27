@@ -49,7 +49,7 @@ def test_sqlite_migration_cycle(tmp_path: Path) -> None:
     app = create_app(database_url)
     with TestClient(app) as client, app.state.session_factory() as session:
         assert client.get("/health").status_code == 200
-        assert MigrationContext.configure(session.connection()).get_current_revision() == "0012"
+        assert MigrationContext.configure(session.connection()).get_current_revision() == "0013"
         assert session.execute(text("SELECT count(*) FROM channel_links")).scalar_one() == 0
 
 
@@ -239,7 +239,7 @@ def test_stats_migrations_preserve_links(tmp_path: Path) -> None:
         command.upgrade(config, "head")
         schema = inspect(engine)
         assert set(schema.get_table_names()) - original == {
-            "match_stats_snapshots", "match_stats_players", "channel_stats_publications",
+            "match_stats_snapshots", "match_stats_players", "channel_stats_publications", "channel_demos",
         }
         assert {i["name"] for i in schema.get_indexes("match_stats_players")} == {
             "ix_match_stats_players_due", "ix_match_stats_players_lease",
@@ -247,6 +247,9 @@ def test_stats_migrations_preserve_links(tmp_path: Path) -> None:
         assert len(schema.get_foreign_keys("channel_stats_publications")) == 2
         assert len(schema.get_foreign_keys("match_stats_players")) == 1
         assert len(schema.get_foreign_keys("match_stats_snapshots")) == 1
+        before = set(schema.get_table_names())
+        command.downgrade(config, "0012")
+        assert set(inspect(engine).get_table_names()) == before - {"channel_demos"}
         command.downgrade(config, "0009")
         assert set(inspect(engine).get_table_names()) == original
         with engine.connect() as connection:
