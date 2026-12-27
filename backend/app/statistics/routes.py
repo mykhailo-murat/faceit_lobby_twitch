@@ -4,10 +4,13 @@ from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.channels.authorization import AuthorizationError
+from app.channels.routes import OwnerChannel
 from app.matches.errors import ERRORS
+from app.matches.intake_repository import MatchCommitUnknown, MatchWriteFailed
 from app.matches.scheduler import database_call
+from app.statistics.demo import configure
 from app.statistics.read import read
-from app.statistics.schemas import publication, team
+from app.statistics.schemas import DemoStatus, publication, team
 
 router = APIRouter()
 PATH = "/api/v1/channels/{channel_id}/historical-team-stats"
@@ -56,7 +59,7 @@ async def respond(request, channel, position=None):
     if position is not None and selected is None:
         return error("access_denied")
     try:
-        data = await database_call(read, state.session_factory, channel, selected)
+        data = await database_call(read, state.session_factory, channel, selected, state.match_clock())
         if data is None:
             return error("access_denied")
         model = (team if selected else publication).validate_python(data)
@@ -73,6 +76,21 @@ async def publication_read(request: Request, channel_id: str):
 @router.get(PATH + "/teams/{team_position}", operation_id="getChannelTeamStats")
 async def team_read(request: Request, channel_id: str, team_position: str):
     return await respond(request, channel_id, team_position)
+
+
+@router.get(PATH + "/demo", response_model=DemoStatus, operation_id="getChannelDemo")
+@router.put(PATH + "/demo", response_model=DemoStatus, operation_id="startChannelDemo")
+@router.delete(PATH + "/demo", response_model=DemoStatus, operation_id="endChannelDemo")
+async def channel_demo(request: Request, owner: OwnerChannel):
+    state = request.app.state
+    if not state.demo_available:
+        return error("authorization_unavailable")
+    try:
+        data = await database_call(configure, state.session_factory, owner, request.method, state.match_clock())
+    except (SQLAlchemyError, MatchWriteFailed, MatchCommitUnknown):
+        return error("storage_read_failed")
+    return JSONResponse(data, headers={"Cache-Control": "no-store"})
+
 
 def publish_stats_contract(app):
     generate = app.openapi

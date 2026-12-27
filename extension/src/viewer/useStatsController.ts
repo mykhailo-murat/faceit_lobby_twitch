@@ -25,6 +25,7 @@ export function useStatsController(api: StatsApi, host: ViewerHostContext) {
     let active = true
     let timer: ReturnType<typeof setTimeout>
     let expiry: ReturnType<typeof setTimeout>
+    let demoExpiry: ReturnType<typeof setTimeout>
     let polling: AbortController | undefined
     let selection: AbortController | undefined
     let retryAt = 0
@@ -35,7 +36,13 @@ export function useStatsController(api: StatsApi, host: ViewerHostContext) {
     }
     function reset(pub: Publication | null, error: string | null = null) {
       selection?.abort()
+      clearTimeout(demoExpiry)
       cache.clear()
+      if (pub?.state === 'published' && pub.demo_expires_at_ms) {
+        const remaining = pub.demo_expires_at_ms - Date.now()
+        if (remaining <= 0) pub = null
+        else demoExpiry = setTimeout(() => reset(null), remaining)
+      }
       update({ ...initial, publication: pub, error, revision: current.revision + 1 })
     }
     reset(null)
@@ -45,6 +52,7 @@ export function useStatsController(api: StatsApi, host: ViewerHostContext) {
       active = false
       clearTimeout(timer)
       clearTimeout(expiry)
+      clearTimeout(demoExpiry)
       polling?.abort()
       selection?.abort()
       action.current = () => {}

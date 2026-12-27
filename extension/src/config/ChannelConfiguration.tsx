@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ExtensionView } from '../shared/ui/ExtensionView'
 import { ApiError, type ChannelApi, type ChannelLink, type Preview } from './api'
 import type { AuthorizationContext } from './twitchAuthorization'
+import { DemoControls } from './DemoControls'
 import { ProfileSearchForm } from './ProfileSearchForm'
 import { ProfileSummary } from './ProfileSummary'
 import { StatusNotice } from './StatusNotice'
@@ -370,6 +371,7 @@ function OwnerConfiguration({ api, authorization }: { api: ChannelApi; authoriza
 
   return <>
     {resultNotice}
+    {!removal && <DemoControls api={api} authorization={authorization} />}
     {retryRestriction && <StatusNotice error>{retryRestriction.message}</StatusNotice>}
     {actionNotice && <StatusNotice error={actionError}>{actionNotice}</StatusNotice>}
     {link ? <section className={styles.section} aria-label="Linked FACEIT profile">

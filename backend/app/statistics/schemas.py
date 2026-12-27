@@ -50,6 +50,14 @@ class Published(Context):
         return self
 
 
+class DemoPublished(Published):
+    demo_expires_at_ms: Annotated[int, Field(gt=0)]
+
+
+class DemoStatus(Closed):
+    expires_at_ms: Count | None
+
+
 class Metric(Closed):
     value: float | None
     count: Count | None
@@ -143,5 +151,5 @@ class SelectedTeam(Context):
         return self
 
 
-publication = TypeAdapter(Absent | Loading | Published)
+publication = TypeAdapter(Absent | Loading | Published | DemoPublished)
 team = TypeAdapter(SelectedTeam)

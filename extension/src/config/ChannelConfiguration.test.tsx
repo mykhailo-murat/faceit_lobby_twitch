@@ -13,7 +13,7 @@ const link = {
 }
 
 function client(): ChannelApi {
-  return { read: vi.fn(), preview: vi.fn(), confirm: vi.fn(), unlink: vi.fn() }
+  return { demo: vi.fn().mockResolvedValue(null), read: vi.fn(), preview: vi.fn(), confirm: vi.fn(), unlink: vi.fn() }
 }
 
 test('loads a linked profile with the uniform prerequisite', async () => {

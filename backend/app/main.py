@@ -70,8 +70,11 @@ def create_app(database_url: str | URL | None = None, *,
             configure_sqlite_journal(engine)
             app.state.stats_available = await asyncio.to_thread(
                 lambda: inspect(engine).has_table("channel_stats_publications"))
+            app.state.demo_available = app.state.stats_available and await asyncio.to_thread(
+                lambda: inspect(engine).has_table("channel_demos"))
             app.state.stats_quota = RollingQuota(300)
-            app.state.session_factory = sessionmaker(engine, info={"statistics": app.state.stats_available})
+            app.state.session_factory = sessionmaker(
+                engine, info={"statistics": app.state.stats_available, "demo": app.state.demo_available})
             try:
                 authorization = TwitchAuthorization(settings.twitch_secret)
             except ValueError:

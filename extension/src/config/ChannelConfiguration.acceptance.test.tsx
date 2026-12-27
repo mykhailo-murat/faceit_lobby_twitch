@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { expect, test } from 'vitest'
+import { createStatsApi } from '../viewer/statsApi'
 import { createChannelApi } from './api'
 import { ChannelConfiguration } from './ChannelConfiguration'
 import type { AuthorizationContext } from './twitchAuthorization'
@@ -55,7 +56,7 @@ test('real configuration journey through the typed client, signed authorization,
     let deliveredRemovals = 0
     let delayedDelivery: Promise<Response> | undefined
     const api = createChannelApi(fixture.origin, async (input, options) => {
-      if (options?.method === 'DELETE') {
+      if (options?.method === 'DELETE' && !String(input).endsWith('/demo')) {
         removals++
         if (lostMode === 'before-delete') {
           lostMode = null
@@ -86,6 +87,21 @@ test('real configuration journey through the typed client, signed authorization,
 
     let view = render(<ChannelConfiguration api={api} authorization={fixture.owner} />)
     expect(await screen.findByText(/No FACEIT profile linked/i)).toBeTruthy()
+
+    const stats = createStatsApi(fixture.origin)
+    const signal = new AbortController().signal
+    fireEvent.click(await screen.findByRole('button', { name: 'Start demo match' }))
+    await screen.findByRole('button', { name: 'End demo' })
+    const demo = await stats.publication(fixture.viewer, signal)
+    expect(demo.state).toBe('published')
+    if (demo.state !== 'published') throw new Error('Demo publication missing')
+    expect(demo.demo_expires_at_ms).toBeGreaterThan(Date.now())
+    for (const position of [1, 2] as const) {
+      expect((await stats.team(fixture.viewer, demo, position, signal)).players).toHaveLength(5)
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'End demo' }))
+    await screen.findByRole('button', { name: 'Start demo match' })
+    expect(await stats.publication(fixture.viewer, signal)).toEqual({ state: 'absent' })
 
     async function search(name: string) {
       fireEvent.change(screen.getByLabelText('FACEIT nickname'), { target: { value: name } })

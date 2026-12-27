@@ -3,12 +3,15 @@ import json
 from sqlalchemy import select, text
 
 from app.channels.models import ChannelLink
+from app.statistics.demo import active_demo, demo_read
 from app.statistics.models import PlayerStats, Publication, Snapshot
 
 
-def read(sessions, channel, selection=None):
+def read(sessions, channel, selection=None, now=None):
     with sessions() as session:
         session.execute(text("BEGIN"))
+        if now is not None and (demo := active_demo(session, channel, now)):
+            return demo_read(demo, selection)
         found = session.execute(select(Publication, Snapshot).join(
             ChannelLink, (ChannelLink.twitch_channel_id == Publication.twitch_channel_id)
             & (ChannelLink.faceit_player_id == Publication.faceit_player_id)

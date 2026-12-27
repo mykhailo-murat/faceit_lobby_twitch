@@ -45,6 +45,7 @@ export class ApiError extends Error {
 }
 
 export interface ChannelApi {
+  demo(context: AuthorizationContext, method: 'GET' | 'PUT' | 'DELETE'): Promise<number | null>
   read(context: AuthorizationContext): Promise<LinkState>
   preview(context: AuthorizationContext, nickname: string): Promise<Preview>
   confirm(context: AuthorizationContext, playerId: string, proof: string): Promise<LinkState>
@@ -135,6 +136,7 @@ function parseError(value: unknown, response: Response, context: AuthorizationCo
 export function createChannelApi(origin: string, fetcher: typeof fetch = fetch): ChannelApi {
   async function request(context: AuthorizationContext, method: Method, suffix = '', body?: object) {
     const mutation = method === 'PUT' || method === 'DELETE'
+    const demo = suffix === '/historical-team-stats/demo'
     const ambiguous = () => new ApiError(
       mutation ? 'unknown_result' : 'request_failed', 'Could not establish the operation result.', mutation,
     )
@@ -150,7 +152,7 @@ export function createChannelApi(origin: string, fetcher: typeof fetch = fetch):
     const timer = setTimeout(() => controller.abort(), 15_000)
     try {
       response = await fetcher(base.origin + '/api/v1/channels/' + encodeURIComponent(context.channelId) +
-        '/faceit-link' + suffix, {
+        (demo ? suffix : '/faceit-link' + suffix), {
         method, headers: { Authorization: 'Bearer ' + context.token,
           ...(body ? { 'Content-Type': 'application/json' } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}), cache: 'no-store', redirect: 'error', signal: controller.signal,
@@ -164,12 +166,21 @@ export function createChannelApi(origin: string, fetcher: typeof fetch = fetch):
     if (response.status !== 200) {
       throw parseError(value, response, context, method) ?? ambiguous()
     }
+    if (demo) {
+      if (!record(value) || !exactKeys(value, ['expires_at_ms'])) throw ambiguous()
+      const expires = value.expires_at_ms
+      if (expires === null && method !== 'PUT') return null
+      if (method !== 'DELETE' && typeof expires === 'number' && Number.isSafeInteger(expires) && expires > 0)
+        return expires
+      throw ambiguous()
+    }
     const parsed = method === 'POST' ? parsePreview(value) : parseState(value, context.channelId, method)
     if (!parsed) throw ambiguous()
     return parsed
   }
 
   return {
+    demo: (context, method) => request(context, method, '/historical-team-stats/demo') as Promise<number | null>,
     read: (context) => request(context, 'GET') as Promise<LinkState>,
     preview: (context, nickname) => request(context, 'POST', '/preview', { nickname }) as Promise<Preview>,
     confirm: async (context, playerId, proof) => {

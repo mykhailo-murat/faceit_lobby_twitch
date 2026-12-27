@@ -134,6 +134,12 @@ def test_scheduler_collects_both_windows_and_retains_cancelled_match(tmp_path):
         assert interrupted["metrics"]["kills"] == {"value": None, "count": None}
         assert interrupted["maps"][0]["matches"] is None
         assert interrupted["lifetime"] == {"cs2": 100, "csgo": 100}
+        demo = path + "/demo"
+        assert client.put(demo, headers=headers("a")).status_code == 200
+        assert "demo_expires_at_ms" in client.get(path, headers=auth).json()
+        assert client.get(path + "/teams/1", headers=auth, params=params).status_code == 403
+        assert client.delete(demo, headers=headers("a")).status_code == 200
+        assert client.get(path + "/teams/1", headers=auth, params=params).json() == team
         fixture.notify(client, "match_status_aborted")
         assert client.get(path, headers=auth).json() == pub
         assert client.get(path + "/teams/1", headers=auth, params=params).json() == team

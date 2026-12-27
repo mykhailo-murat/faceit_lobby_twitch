@@ -16,6 +16,10 @@
   min-width: 0;
 }
 
+.section p {
+  margin: 0;
+}
+
 .section h2 {
   margin: 0;
   font-size: 1rem;

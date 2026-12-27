@@ -7,8 +7,9 @@ import styles from './RosterStatus.module.css'
 export function RosterStatus({ host, state, stats }: { host: ViewerHostContext; state: RosterControllerState; stats?: StatsView }) {
   if (stats && host.visible) {
     const loading = stats.publication?.state === 'loading'
-    if (!loading && host.surface === 'desktop' && !host.highlighted) return null
-    const message = loading ? 'Preparing team statistics…'
+    const demo = stats.publication?.state === 'published' && stats.publication.demo_expires_at_ms
+    if (!loading && !demo && host.surface === 'desktop' && !host.highlighted) return null
+    const message = demo ? 'Demo · Sample statistics' : loading ? 'Preparing team statistics…'
       : stats.error === 'access_denied' ? 'Roster access denied for this channel.'
       : stats.error === 'invalid_token' || stats.error === 'authorization_unavailable' || host.authorization === null
         ? 'Twitch authorization unavailable.'
